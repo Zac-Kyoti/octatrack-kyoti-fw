@@ -288,10 +288,13 @@ def splice(img, blob, syms, detours, pokes, context, returns, ui=None):
     return written
 
 
-def check_manifest_reference(manifest, blob):
-    """The octabam module's `reference` must be this unit (refused otherwise)."""
+def check_manifest_reference(manifest, blob, key=None):
+    """The octabam module's `reference` must be this unit (refused otherwise). key: one entry of the manifest's
+    reference table (`"<key>": (0x..., "<sha256>")`, octabam-modules/varispeed: plain / vem_bp) instead of a single
+    `reference=(0x..., "<sha256>")`."""
     man = manifest.read_text()
-    m = re.search(r'reference=\(0x([0-9a-f]+),\s*"([0-9a-f]{64})"\)', man)
+    m = (re.search(rf'"{key}":\s*\(0x([0-9a-f]+),\s*"([0-9a-f]{{64}})"\)', man) if key else
+         re.search(r'reference=\(0x([0-9a-f]+),\s*"([0-9a-f]{64})"\)', man))
     sha = hashlib.sha256(blob).hexdigest()
     rel = manifest.relative_to(ROOT)
     if not m or (int(m.group(1), 16), m.group(2)) != (CAVE, sha):

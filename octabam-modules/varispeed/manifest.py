@@ -32,6 +32,11 @@ claimed below). An older build's park in NEIGHBOR's '---' bytes is moved in at f
 cleared there, on a track whose NEIGHBOR bytes hold nothing else.
 
 PLACE. DRAM (the default) or CAVE (the classic cave, where the standalone puts it).
+BESIDE BLACKPYRAMIDS_303 (2026-11-25) the unit is assembled with VEM_BP: vh_bptake / vh_bpback, which the voice's
+ot_assign calls before it takes a track (FLEX off VARI, a TSTR of VARI remembered) and after it gives one back (TSTR
+VARI again); its weak symbols resolve to these in the platform runtime's one link, so this needs PLACE DRAM (CAVE is
+refused beside it). Its own reference ("vem_bp" below, the author's build at the same address). Without
+BLACKPYRAMIDS_303 the unit is the plain one, byte for byte.
 The ledger refuses this module beside VARISPEED_EMUS or any other that writes the STATIC /
 FLEX TSTR words or the same sites: one design at a time.
 
@@ -65,24 +70,48 @@ _UI_SWITCH = os.path.join(_HERE, os.pardir, os.pardir, "tools", "ui_switch.s")
 _UI_INCLUDE = '        .include "ui_switch.s"\n'
 
 
-def _shared_source(_modules):
+_BP = "BLACKPYRAMIDS_303"
+
+
+def _shared_source(modules):
     """remix.inc: the VARISPEED_EMUS source, which varispeed.s assembles with VEM_EMUS = 0, with
-    tools/ui_switch.s in place of its `.include`."""
+    tools/ui_switch.s in place of its `.include`. Beside BLACKPYRAMIDS_303, with VEM_BP: vh_bptake /
+    vh_bpback, which the voice's ot_assign calls (its weak symbols, resolved in the platform runtime's link)."""
     with open(_SHARED) as f:
         text = f.read()
     with open(_UI_SWITCH) as f:
         ui = f.read()
     if text.count(_UI_INCLUDE) != 1:
         raise ValueError("varispeed_emus.s: expected one `.include \"ui_switch.s\"`")
-    return text.replace(_UI_INCLUDE, ui)
+    text = text.replace(_UI_INCLUDE, ui)
+    return ("        .equ    VEM_BP, 1\n" + text) if _BP in modules else text
+
+
+def _shared_source_cave(modules):
+    """PLACE=CAVE: the same, refused beside BLACKPYRAMIDS_303 -- its runtime is a DRAM unit and finds vh_bptake /
+    vh_bpback only in the platform runtime's own link, so in the cave they would stay unresolved and a VARI track
+    taken by the voice would lose its PTCH / TSTR."""
+    if _BP in modules:
+        raise ValueError("VARISPEED PLACE=CAVE beside BLACKPYRAMIDS_303: the voice reaches VARISPEED's vh_bptake / "
+                         "vh_bpback only in DRAM -- set PLACE to DRAM")
+    return _shared_source(modules)
+
+
+# the unit linked at the standalone image's address, as the author's build links it (tools/build_varispeed.py
+# checks both): plain, and beside BLACKPYRAMIDS_303 (VEM_BP)
+_REFERENCES = {
+    "plain": (0x400d6500, "3aa1d4302fa46adda87bfdef82bdcf43cacc22a74162e0b51c5afe2c67dcee15"),
+    "vem_bp": (0x400d6500, "b09e9aa74d869faec638c9552a333458f236c9589f3dabe8bbd49941613f7ab4"),
+}
+
+
+def _reference(modules):
+    return _REFERENCES["vem_bp" if _BP in modules else "plain"]
 
 
 U = "vari_cf"
 LINKED = (
-    Linked(U, os.path.join(_HERE, "varispeed.s"),
-           reference=(0x400d6500,
-                      "3aa1d4302fa46adda87bfdef82bdcf43cacc22a74162e0b51c5afe2c67dcee15"),
-           include=_shared_source),
+    Linked(U, os.path.join(_HERE, "varispeed.s"), reference=_reference, include=_shared_source_cave),
     # STORE's partclear / partsaved handlers (vs_st_*), octabam only: no standalone twin.
     Linked("vari_store", os.path.join(_HERE, "varispeed_store.s")),
 )
@@ -141,13 +170,17 @@ _PARKS = tuple(
     for base, k, slot, what in ((0x2a, 30, 14, "STATIC PTCH park"), (0x2a, 30, 17, "FLEX PTCH park"),
                                 (0x2ca, 5, 2, "STATIC side byte"), (0x2ca, 5, 3, "FLEX side byte")))
 
+# DRAM: the units in octabam's platform runtime, vari_cf with the include that serves BLACKPYRAMIDS_303 too
+_DRAM_LINKED = tuple(dataclasses.replace(u, dram=True, include=_shared_source if u.label == U else u.include)
+                     for u in LINKED)
+
 PLACES = ("DRAM", "CAVE")
 
 
 def _variant(values):
     """PLACE -> vari_cf's placement (DRAM: octabam's platform runtime; CAVE: a ROM run)."""
     if values["PLACE"] == "DRAM":
-        return {"linked": tuple(dataclasses.replace(u, dram=True) for u in LINKED)}
+        return {"linked": _DRAM_LINKED}
     return {}
 
 
@@ -163,7 +196,7 @@ MODULE = Module(
     kind=Kind.CF_PATCH,
     doc="STATIC/FLEX TSTR VARI: dry, tempo-locked varispeed with QUAN ratios on PTCH "
         "(the plain build of VARISPEED_EMUS: nothing emulated, stock DSP).",
-    linked=LINKED if Setting is not None else tuple(dataclasses.replace(u, dram=True) for u in LINKED),
+    linked=LINKED if Setting is not None else _DRAM_LINKED,
     detours=DETOURS,
     pokes=POKES,
     symbol_refs=SYMBOL_REFS,

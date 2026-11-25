@@ -171,7 +171,24 @@ def main():
             sys.exit(f"{WRAPPER.relative_to(ROOT)} (+ remix.inc, -mcpu={cpu}) does not assemble "
                      "to this unit -- refusing")
     print(f"  = {WRAPPER.relative_to(ROOT)} + remix.inc (the octabam form): the same bytes")
-    L.check_manifest_reference(MANIFEST, blob)
+    L.check_manifest_reference(MANIFEST, blob, "plain")
+    # The octabam form beside BLACKPYRAMIDS_303 (2026-11-25): the same source with VEM_BP, whose vh_bptake /
+    # vh_bpback the voice's ot_assign calls (weak symbols, resolved in octabam's DRAM link); its own reference,
+    # "vem_bp" in the manifest's table (WIP: no standalone image carries it; KYOTI V1.8BC links its own at another
+    # address). Built and checked here; the image above is untouched.
+    bpw = ROOT / "out/vari_build_vem_bp"
+    bpw.mkdir(parents=True, exist_ok=True)
+    bblob, bsyms, _ = L.build_unit(SRC, bpw, SWITCH + (("VEM_BP", 1),))
+    if "vh_bptake" not in bsyms or "vh_bpback" not in bsyms:
+        sys.exit("the VEM_BP unit has no vh_bptake / vh_bpback")
+    (inc / "remix.inc").write_text("        .equ    VEM_BP, 1\n" + L.octabam_shared_source(SRC))
+    for cpu in ("5407", "54455"):
+        wb, wsyms = L.link_unit(WRAPPER, bpw, cpu, L.CAVE, f"octabam_bp_{cpu}", incdir=inc, tools_inc=False)
+        if wb != bblob or wsyms != bsyms:
+            sys.exit(f"{WRAPPER.relative_to(ROOT)} (+ remix.inc with VEM_BP, -mcpu={cpu}) does not assemble "
+                     "to the VEM_BP unit -- refusing")
+    print(f"  octabam reference beside BLACKPYRAMIDS_303: {len(bblob)} B, sha256 {hashlib.sha256(bblob).hexdigest()}")
+    L.check_manifest_reference(MANIFEST, bblob, "vem_bp")
 
     L.wrap(OUT, ELEK, OUT_SYX, OUT_BIN, VERSTR)
 
