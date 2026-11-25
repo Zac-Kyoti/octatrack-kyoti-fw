@@ -111,7 +111,7 @@ def _reference(modules):
 
 U = "vari_cf"
 LINKED = (
-    Linked(U, os.path.join(_HERE, "varispeed.s"), reference=_reference, include=_shared_source_cave),
+    Linked(U, os.path.join(_HERE, "varispeed.s"), reference=_reference, include=_shared_source),
     # STORE's partclear / partsaved handlers (vs_st_*), octabam only: no standalone twin.
     Linked("vari_store", os.path.join(_HERE, "varispeed_store.s")),
 )
@@ -170,9 +170,10 @@ _PARKS = tuple(
     for base, k, slot, what in ((0x2a, 30, 14, "STATIC PTCH park"), (0x2a, 30, 17, "FLEX PTCH park"),
                                 (0x2ca, 5, 2, "STATIC side byte"), (0x2ca, 5, 3, "FLEX side byte")))
 
-# DRAM: the units in octabam's platform runtime, vari_cf with the include that serves BLACKPYRAMIDS_303 too
-_DRAM_LINKED = tuple(dataclasses.replace(u, dram=True, include=_shared_source if u.label == U else u.include)
-                     for u in LINKED)
+# DRAM: the units in octabam's platform runtime; CAVE: vari_cf with the include that refuses BLACKPYRAMIDS_303 (only
+# the variant refuses: a tool reading MODULE.linked without a variant gets the plain include, never an error)
+_DRAM_LINKED = tuple(dataclasses.replace(u, dram=True) for u in LINKED)
+_CAVE_LINKED = tuple(dataclasses.replace(u, include=_shared_source_cave) if u.label == U else u for u in LINKED)
 
 PLACES = ("DRAM", "CAVE")
 
@@ -181,7 +182,7 @@ def _variant(values):
     """PLACE -> vari_cf's placement (DRAM: octabam's platform runtime; CAVE: a ROM run)."""
     if values["PLACE"] == "DRAM":
         return {"linked": _DRAM_LINKED}
-    return {}
+    return {"linked": _CAVE_LINKED}
 
 
 _SETTINGS = {} if Setting is None else dict(

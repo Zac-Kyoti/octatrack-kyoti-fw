@@ -51,6 +51,11 @@ MEASURED. The unit, linked at the standalone image's address, is that image's by
 (5407 and 54455 alike). On the standalone image, in ot_emu with real hardware-exported
 projects: its behaviour tests (reference/handoffs/VARISPEED_IMPL.md). On hardware: the
 author's MKI, 15 Oct 2026 (the VEM10 build).
+
+NOT WIRED FOR BLACKPYRAMIDS_303 (2026-11-25): the shared source's vh_bptake / vh_bpback (VEM_BP), which the voice's
+ot_assign calls, are assembled only into octabam-modules/varispeed beside it (its include and "vem_bp" reference).
+This manifest has no VEM_BP form and there is no octabam form of VARISPEED_EMUS today; one beside BLACKPYRAMIDS_303
+would need the same include + reference wiring.
 """
 
 import dataclasses

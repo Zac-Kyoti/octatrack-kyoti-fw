@@ -181,9 +181,11 @@ def main():
     bblob, bsyms, _ = L.build_unit(SRC, bpw, SWITCH + (("VEM_BP", 1),))
     if "vh_bptake" not in bsyms or "vh_bpback" not in bsyms:
         sys.exit("the VEM_BP unit has no vh_bptake / vh_bpback")
-    (inc / "remix.inc").write_text("        .equ    VEM_BP, 1\n" + L.octabam_shared_source(SRC))
+    binc = bpw / "octabam_inc"                          # its own remix.inc (the plain one above stays as it was)
+    binc.mkdir(parents=True, exist_ok=True)
+    (binc / "remix.inc").write_text("        .equ    VEM_BP, 1\n" + L.octabam_shared_source(SRC))
     for cpu in ("5407", "54455"):
-        wb, wsyms = L.link_unit(WRAPPER, bpw, cpu, L.CAVE, f"octabam_bp_{cpu}", incdir=inc, tools_inc=False)
+        wb, wsyms = L.link_unit(WRAPPER, bpw, cpu, L.CAVE, f"octabam_bp_{cpu}", incdir=binc, tools_inc=False)
         if wb != bblob or wsyms != bsyms:
             sys.exit(f"{WRAPPER.relative_to(ROOT)} (+ remix.inc with VEM_BP, -mcpu={cpu}) does not assemble "
                      "to the VEM_BP unit -- refusing")
