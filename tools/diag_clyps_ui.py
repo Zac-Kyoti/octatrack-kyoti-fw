@@ -2879,6 +2879,67 @@ def main(argv):
         tap(NO)
         closed_ok("[NO]")
 
+    if "5" in a.only and "cl_nclip" in syms:
+        # --- 5: CLYPS 2 (the author, 2026-11-25; scope §10.3): names follow stock's COPY / PASTE / CLEAR ([FUNC] + REC /
+        # STOP / PLAY; GRID REC: the track, else the pattern) and their UNDO (the second press), outside Clyps
+        print("5: names follow stock's track / pattern copy, paste, clear and their undo")
+        REC_, PLAY_, STOP_ = 0x29, 0x28, 0x27
+        NAMES_ = syms["cl_bss"] + 16 * BANKSZ + 16 * TRAC_A
+        act = rd(0x800065BE, 1)
+        nad = lambda pat, t: NAMES_ + ((bank * 16 + pat) * 16 + t) * 10
+        nget = lambda pat, t: bytes(u.mem_read(nad(pat, t), 10)).split(b"\0")[0].decode(errors="replace")
+        nset = lambda pat, t, v: u.mem_write(nad(pat, t), v.encode().ljust(10, b"\0"))
+
+        def fk(k):
+            key(FUNC, 1)
+            tap(k)
+            key(FUNC, 0)
+            rt.run(ms=200)
+        check(rd(syms["cl_namesok"], 1) == 1, "names are on (cl_namesok)")
+        tap(0x10)
+        tap(REC_)                          # GRID REC on
+        check(rd(0x460D1736, 4) != 0, "GRID REC on")
+        nset(act, 0, "ABC")
+        nset(act, 1, "OLD")
+        fk(REC_)                           # COPY TRACK (T1)
+        tap(0x11)
+        fk(STOP_)                          # PASTE TRACK onto T2
+        check(nget(act, 1) == "ABC", f"T1 copied, pasted on T2: T2's name {nget(act, 1)!r}")
+        fk(STOP_)                          # the second press: UNDO
+        check(nget(act, 1) == "OLD", f"... paste undone: T2's name back {nget(act, 1)!r}")
+        fk(STOP_)                          # a third: pasted again
+        check(nget(act, 1) == "ABC", f"... pasted again: {nget(act, 1)!r}")
+        fk(PLAY_)                          # CLEAR TRACK TRIGS (T2)
+        check(nget(act, 1) == "", f"T2 cleared: no name ({nget(act, 1)!r})")
+        fk(PLAY_)
+        check(nget(act, 1) == "ABC", f"... clear undone: {nget(act, 1)!r}")
+        tap(REC_)                          # GRID REC off: the pattern operations
+        check(rd(0x460D1736, 4) == 0, "GRID REC off")
+        q = next(n for n in range(16) if n != act)
+        for t in range(16):
+            nset(act, t, f"P{t:02d}")
+            nset(q, t, "" if t % 2 else f"Q{t:02d}")
+        qold = [nget(q, t) for t in range(16)]
+        fk(REC_)                           # COPY PATTERN (the one you are on)
+        key(PTN, 1)
+        tap(q)
+        key(PTN, 0)
+        rt.run(ms=300)
+        check(rd(0x800065BE, 1) == q, f"on pattern {q + 1}")
+        fk(STOP_)                          # PASTE PATTERN
+        check([nget(q, t) for t in range(16)] == [f"P{t:02d}" for t in range(16)],
+              f"pattern {act + 1} pasted on {q + 1}: its 16 names {[nget(q, t) for t in range(4)]}...")
+        fk(STOP_)
+        check([nget(q, t) for t in range(16)] == qold, f"... undone: {q + 1}'s names back {[nget(q, t) for t in range(4)]}...")
+        fk(PLAY_)                          # CLEAR PATTERN
+        check(all(nget(q, t) == "" for t in range(16)), "CLEAR PATTERN: no names")
+        fk(PLAY_)
+        check([nget(q, t) for t in range(16)] == qold, "... undone: the names back")
+        key(PTN, 1)
+        tap(act)
+        key(PTN, 0)
+        rt.run(ms=300)
+
     if "8" in a.only:
         # --- 8 (CL38): SETUP set before entering Clyps -> the first peek at that page shows SETUP (rule b)
         posttail[0] = True
