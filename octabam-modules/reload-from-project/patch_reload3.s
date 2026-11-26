@@ -1921,7 +1921,7 @@ rl_req:
     bsr.w   rq_fresh
     moveq   #1,%d0
     move.b  %d0,rq_ptn
-    bra.b   rq_post
+    bra.w   rq_post
 rq_trk:
     moveq   #0,%d3
     move.b  ACT_PAT,%d3                | a track reload aims at the playing pattern
