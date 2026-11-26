@@ -2089,7 +2089,7 @@ cb_cq:
     moveq   #1,%d3
 |   CLYPS 2 (the author, 2026-11-26): ONE clock for every blink in Clyps, locked to stock's locked-trig flash (cl_blink,
 |   the LED tick, restarts it: ~0.5 s): on (cl_cph) the first 20 UI ticks (a cued text shows, flashing LEDs lit), off the rest; and the
-|   arrows' red / yellow on the highlight / the select box (cl_rph) red the first 15, yellow the last 15. The grid is
+|   arrows on the highlight / the select box (cl_rph) yellow the first 3, red the rest (stock's p-locked trig). The grid is
 |   painted from these phases (cl_paint, at the UI tail: cl_lrq), so the LEDs and the screen turn on together.
 cb_clk:
     moveq   #0,%d0
@@ -2101,7 +2101,7 @@ cb_clk:
 cb_k:
     move.b  %d0,cl_bt
     moveq   #0,%d1
-    cmpi.l  #15,%d0
+    cmpi.l  #3,%d0                      | the arrows' yellow flick: 3 ticks at the on edge (stock's p-locked trig)
     bcc.b   cb_r
     moveq   #1,%d1
 cb_r:
@@ -2589,6 +2589,7 @@ cl_cueload:
     bne.b   lo_go
 lo_same:
     jsr     cl_provset
+    jsr     cl_nsame                    | CLYPS 2: its name comes all the same (a rename shows with the next load)
     bra.w   lo_cancel
 lo_go:
     moveq   #1,%d0                      | CLYPS 2: a load that changes something (the undo's commit, cl_ucommit)
@@ -3681,6 +3682,12 @@ pl_cnt:
 pl_counted:
     cmpi.l  #8,%d1
     bcs.w   pl_go
+    move.l  (%sp),%d0                   | CLYPS 2 (the author's report, 2026-11-26): stock's job 5 (0x400256b8 -> 0x400228dc,
+    cmpi.l  #0x40084d66,%d0             | the loader from 0x40084d60: every bank but the UI one) is the power-on resume and
+    bne.b   pl_proj                     | LOAD PROJECT's second command -- but it also runs at other times (measured: a stock
+    tst.b   cl_nproj                    | PATTERN PASTE, via its message 9): with a project in place already it is no
+    bne.w   pl_go                       | project load (the names, temp saves, arrows, cues stay; its banks' originals are
+pl_proj:                                | retaken, cl_ldexit)
     movea.l #NAMES,%a0                  | a project load: the names go (they live in memory only, for
     move.l  #(4096*NAME_W+16*NAME_W+4096*NAME_W)/4,%d0 | now) -- every sequence's, every saved one's, and the
                                         | names as loaded (NAMESNAP, right after: a bank this load does not
@@ -4026,6 +4033,62 @@ ap_none:
 ap_out:
     movem.l (%sp),%d2-%d7/%a2-%a5
     lea     40(%sp),%sp
+    rts
+
+| cl_nsame (d3 = t, d2 = the load's code; cl_cueload's same-data path): CLYPS 2 (the author, 2026-11-26) -- a load
+| whose data already plays still brings its source's NAME (a sequence named / renamed after it was loaded comes with
+| the next load of it); a changed name is a change for the undo (cl_uchg). Keeps every register but d0-d1/a0-a1.
+cl_nsame:
+    lea     -12(%sp),%sp
+    movem.l %d2/%d6-%d7,(%sp)
+    move.l  %d3,%d6                     | t
+    moveq   #0,%d7
+    move.b  %d2,%d7                     | spat
+    lsr.l   #8,%d2
+    andi.l  #0xff,%d2                   | sbank / SRC_*
+    move.l  %d6,%d0                     | the destination's name as it is
+    jsr     cl_nlname
+    lea     cl_nold,%a1
+    moveq   #NAME_W,%d1
+ns_k:
+    move.b  (%a0)+,(%a1)+
+    subq.l  #1,%d1
+    bne.b   ns_k
+    jsr     cl_nload
+    move.l  %d6,%d0
+    jsr     cl_nlname
+    lea     cl_nold,%a1
+    moveq   #NAME_W,%d1
+ns_c:
+    move.b  (%a0)+,%d0
+    cmp.b   (%a1)+,%d0
+    bne.b   ns_chg
+    subq.l  #1,%d1
+    bne.b   ns_c
+    bra.b   ns_out
+ns_chg:
+    moveq   #1,%d0
+    move.b  %d0,cl_uchg
+    move.b  %d0,cl_drq                  | the view shows it
+ns_out:
+    movem.l (%sp),%d2/%d6-%d7
+    lea     12(%sp),%sp
+    rts
+| cl_nlname (d0 = t) -> a0 = the playing pattern's name of t. Uses d0-d1/a0.
+cl_nlname:
+    move.l  %d0,-(%sp)
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    lsl.l   #4,%d0
+    moveq   #0,%d1
+    move.b  ACT_PAT,%d1
+    add.l   %d1,%d0
+    lsl.l   #4,%d0
+    add.l   (%sp)+,%d0
+    moveq   #NAME_W,%d1
+    muls.l  %d1,%d0
+    movea.l #NAMES,%a0
+    adda.l  %d0,%a0
     rts
 
 | cl_nload (d6 = t, d2 = sbank or SRC_*, d7 = spat): the source's name -> the playing pattern's
@@ -9401,11 +9464,10 @@ pc_out:
 | no args: stock calls it from 0x4007e998 / its rebuilds. Per slot of the shown bank, first match
 | (the user, 2026-11-04):
 |   yellow, flashing   the active track's cued sequence (cl_blink: off half of every period)
-|   red / yellow       the arrows on the highlight or on the select box (CLYPS 2: cl_blink, half the period each)
+|   red / yellow       the arrows on the highlight or on the select box (CLYPS 2: red, a 3-tick yellow flick at the on edge)
 |   yellow             the arrows elsewhere (always shown, CLYPS 2)
-|   red, flashing      the select box: where what the track plays was loaded from (cl_srccode; CLYPS 2: red / off
-|                      at the cue's rate) -- the pattern's own (the highlight alone) is solid red (CL47)
-|   red                the pattern you are on
+|   red                the pattern you are on (it wins over the select box, CLYPS 2)
+|   dim red            the select box: where what the track plays was loaded from (cl_srccode; CLYPS 2: steady, level 7)
 |   green 15 / 7       a slot with sample/note trigs / other data only; off = empty
 cl_paint:
     lea     -36(%sp),%sp
@@ -9461,15 +9523,29 @@ cp_lp:
     cmp.l   %d2,%d1
     bne.w   cp_yellow                   | elsewhere: solid yellow
 cp_ry:
-    tst.b   cl_rph                      | ... on the highlight / the select box: red, then yellow (half each)
-    bne.w   cp_red
-    bra.w   cp_yellow
+    tst.b   cl_rph                      | ... on the highlight / the select box: red with a yellow flick
+    bne.w   cp_yellow
+    bra.w   cp_red
 cp_nps:
+    move.b  cl_bank,%d1                 | the highlight wins over the select box (the author): solid red
+    cmp.b   PLAY_BANK,%d1
+    bne.b   cp_nhl
+    moveq   #0,%d1
+    move.b  ACT_PAT,%d1
+    cmp.l   %d2,%d1
+    beq.w   cp_red
+cp_nhl:
     cmp.l   %d5,%d0
     bne.b   cp_nsel
-    tst.b   cl_cph                      | the select box: red / off
-    bne.w   cp_red
-    bra.w   cp_dark
+    pea     7                           | the select box: dim red, steady (the trigless locks' dim green level)
+    move.l  %d3,-(%sp)
+    jsr     (%a3)
+    move.l  %d3,(%sp)
+    jsr     (%a4)
+    move.l  %d4,(%sp)
+    jsr     (%a5)
+    addq.l  #8,%sp
+    bra.w   cp_next
 cp_nsel:
     move.b  cl_bank,%d0
     cmp.b   PLAY_BANK,%d0
@@ -10144,7 +10220,8 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_lastk:   .byte 0                     | CLYPS 2: the TRACK key pressed last, 0..15 (cl_trkp)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
-cl_rph:     .byte 0                     | CLYPS 2: the blink clock's red half (the arrows' red / yellow)
+cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
+cl_nold:    .space NAME_W               | CLYPS 2: cl_nsame's name before
 cl_lrq:     .byte 0                     | CLYPS 2: the clock changed phase: the grid repainted at the UI tail
 cl_uok:     .byte 0                     | CLYPS 2: an undo is there (set cl_uidx) ...
 cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it (cl_upset)

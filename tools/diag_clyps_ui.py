@@ -2895,6 +2895,16 @@ def main(argv):
             tap(k)
             key(FUNC, 0)
             rt.run(ms=200)
+        ld0_ = []
+        hl_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: ld0_.append(hex(rd(uc.reg_read(er.eb.UC_M68K_REG_A7), 4))),
+                         begin=syms["cl_projload"], end=syms["cl_projload"])
+        for _ in range(40):                # the project load's second command (every bank but the current one, from
+            rt.run(ms=250)                 # 0x40084d60) may still be pending in the emulator: let it land first
+            if ld0_:
+                rt.run(ms=1500)
+                break
+        u.hook_del(hl_)
+        print(f"      bank loads before the test: {ld0_}", flush=True)
         check(rd(syms["cl_namesok"], 1) == 1, "names are on (cl_namesok)")
         tap(0x10)
         tap(REC_)                          # GRID REC on
@@ -2920,13 +2930,39 @@ def main(argv):
             nset(act, t, f"P{t:02d}")
             nset(q, t, "" if t % 2 else f"Q{t:02d}")
         qold = [nget(q, t) for t in range(16)]
+        nclip = lambda: [bytes(u.mem_read(syms["cl_nclip"] + 10 * t, 10)).split(b"\0")[0].decode(errors="replace")
+                         for t in range(4)]
+        print(f"      before COPY PATTERN: q {[nget(q, t) for t in range(4)]} act {[nget(act, t) for t in range(4)]} "
+              f"clip {nclip()} kind {rd(0x460D0FFA, 4)}", flush=True)
         fk(REC_)                           # COPY PATTERN (the one you are on)
+        print(f"      after COPY: clip {nclip()} kind {rd(0x460D0FFA, 4)} undo op {rd(0x460C80F4, 4)}", flush=True)
         key(PTN, 1)
         tap(q)
         key(PTN, 0)
         rt.run(ms=300)
+        print(f"      after the pick: q {[nget(q, t) for t in range(4)]} clip {nclip()}", flush=True)
         check(rd(0x800065BE, 1) == q, f"on pattern {q + 1}")
+        hits_ = []
+        hk_ = [u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud, n_=n_: hits_.append(
+            (n_, hex(ad), [rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + o, 4) for o in (0, 4, 8, 12)])),
+            begin=syms[n_], end=syms[n_]) for n_ in ("cl_npsp", "cl_nunp", "cl_nclp", "cl_ncpp") if n_ in syms]
+        hk_ += [u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: hits_.append(("stock", hex(ad), [])), begin=a_, end=a_)
+                for a_ in (0x4002ba9c, 0x4002ba2c, 0x40026ef0, 0x4002b9b0)]
+        wq_ = []
+        hk_.append(u.hook_add(er.eb.UC_HOOK_MEM_WRITE, lambda uc, acc, ad, sz, val, ud: wq_.append(
+            (hex(uc.reg_read(er.eb.UC_M68K_REG_PC)), hex(ad - nad(q, 0)), val, sz))
+            if len(wq_) < 60 and uc.reg_read(er.eb.UC_M68K_REG_PC) != syms["nm_cp"] else None,
+            begin=nad(q, 0), end=nad(q, 0) + 160 - 1))
+        ldq_ = []
+        hk_.append(u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: ldq_.append(
+            [hex(rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + o, 4)) for o in (0, 4, 8, 12)]),
+            begin=syms["cl_projload"], end=syms["cl_projload"]))
         fk(STOP_)                          # PASTE PATTERN
+        print(f"      the bank loader during the paste (ret, ctx, mask, ..): {ldq_}", flush=True)
+        print(f"      writes into pattern {q + 1}'s names: {wq_[:3]}", flush=True)
+        for h_ in hk_:
+            u.hook_del(h_)
+        print(f"      PASTE PATTERN calls: {hits_}; q now {[nget(q, t) for t in range(4)]}", flush=True)
         check([nget(q, t) for t in range(16)] == [f"P{t:02d}" for t in range(16)],
               f"pattern {act + 1} pasted on {q + 1}: its 16 names {[nget(q, t) for t in range(4)]}...")
         fk(STOP_)
