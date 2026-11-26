@@ -1184,10 +1184,10 @@ r3r_stock:
 |   "TRK SEQ RELOADED" / "TRK SEQ + PART" / "RELOADED" / "SAVE PART FIRST!" set is gone with the
 |   RAM Part reload.
 rl3_lines_seq:
-    .long   rl3_tline                  | 1 = [PTN]  + [TRACK n]: "T3 SEQ" / "TRK SEQS" (rl_tline)
+    .long   rl3_tline                  | 1 = [PTN]  + [TRACK n]: "T3 SEQ" (rl_tline)
     .long   rl3_s_proj
 rl3_lines_full:
-    .long   rl3_tline                  | 2 = [BANK] + [TRACK n]: "T3 FULL" / "TRKS FULL"
+    .long   rl3_tline                  | 2 = [BANK] + [TRACK n]: "T3 FULL"
     .long   rl3_s_proj
 |   Session 93: shown when the verify in rld_skip finds the copy did not hold. Two lines
 |   so it cannot be mistaken for the success message at a glance.
@@ -1197,7 +1197,7 @@ rl3_lines_lost:
 |   2026-11-08: [BANK] + [TRACK n] read the sequence but not the Part chunk (a card error after
 |   the sequence had landed): say exactly that.
 rl3_lines_nopart:
-    .long   rl3_tline                  | 5: "T3 SEQ RELOADED" / "TRK SEQS RELOADED"
+    .long   rl3_tline                  | 5: "T3 SEQ RELOADED"
     .long   rl3_s_nopart
 rl3_lines_ptn:
     .long   rl3_pline                  | 6 = "PATTERN A05" / "RELOADED FROM PROJ"
@@ -1216,14 +1216,6 @@ rl3_s_k2:
     .asciz  "FULL"
 rl3_s_k5:
     .asciz  "SEQ RELOADED"
-rl3_s_m1:
-    .asciz  "TRK SEQS"
-rl3_s_m2:
-    .asciz  "TRKS FULL"
-rl3_s_m3:
-    .asciz  "TRKS SEQ+FULL"
-rl3_s_m5:
-    .asciz  "TRK SEQS RELOADED"
 rl3_s_proj:
     .asciz  "RELOADED FROM PROJ"
 rl3_msg_lost1:
@@ -1239,6 +1231,9 @@ rl3_pline:
     .space  24
 rl3_tline:
     .space  24
+rl_lastt:
+    .byte   0
+    .align  2
 
 | ---- rl_arm_trk: arm a TRK SEQ reload of the currently-addressed track ----
 | Reads CUR_TRACK (0x80000000) + MIDI_MODE (0x80000012), sets G_TRK / G_TMIDI /
@@ -1355,9 +1350,9 @@ rld_out:
     jmp     DONE_EPILOG                | skip the whole-bank reload entirely
 
 | rl_tline (d2 = the message, d3 = the tracks that landed, d4 = those with their slice; rl_follow): 2026-11-25 (the
-| author, with CLYPS 2) -- a track message's line 1 names what it reloaded: one track "T3 SEQ" / "M2 FULL" ("T3 SEQ
-| RELOADED" over PART NOT READ!), several (several [TRACK] keys under one [PTN] / [BANK]) "TRK SEQS" / "TRKS FULL"
-| ("TRKS SEQ+FULL" when both kinds landed together; "TRK SEQS RELOADED"). Other messages: nothing. Uses d0-d1/a0-a1.
+| author, with CLYPS 2) -- a track message's line 1 names the track: the one that landed, or of several landing
+| together the one asked last (rl_lastt) -- "T3 SEQ" / "M2 FULL" ("T3 SEQ RELOADED" over PART NOT READ!). Other
+| messages: nothing. Uses d0-d1/a0-a1.
 rl_tline:
     cmpi.l  #1,%d2
     beq.b   rtl_go
@@ -1366,13 +1361,20 @@ rl_tline:
     cmpi.l  #5,%d2
     bne.w   rtl_out
 rtl_go:
+    moveq   #0,%d1
+    move.b  rl_lastt,%d1
+    btst    %d1,%d3
+    bne.b   rtl_t                      | the one asked last landed: it
+    moveq   #-1,%d1
     move.l  %d3,%d0
-    subq.l  #1,%d0
-    and.l   %d3,%d0
-    bne.b   rtl_many                   | more than one bit
+rtl_ix:
+    addq.l  #1,%d1
+    lsr.l   #1,%d0
+    bcc.b   rtl_ix                     | else the lowest that landed
+rtl_t:
     lea     rl3_s_k1,%a1               | "SEQ"
-    cmpi.l  #2,%d2
-    bne.b   rtl_k
+    btst    %d1,%d4
+    beq.b   rtl_k
     lea     rl3_s_k2,%a1               | "FULL"
 rtl_k:
     cmpi.l  #5,%d2
@@ -1380,12 +1382,6 @@ rtl_k:
     lea     rl3_s_k5,%a1               | "SEQ RELOADED"
 rtl_k2:
     move.l  %a1,-(%sp)
-    moveq   #-1,%d1
-    move.l  %d3,%d0
-rtl_ix:
-    addq.l  #1,%d1
-    lsr.l   #1,%d0
-    bcc.b   rtl_ix                     | d1 = the track 0..15 (MIDI 8..15)
     move.l  %d1,%d0
     andi.l  #7,%d0
     addq.l  #1,%d0
@@ -1400,26 +1396,6 @@ rtl_c:
     pea     rl3_tline
     jsr     SPRINTF
     lea     20(%sp),%sp
-    rts
-rtl_many:
-    lea     rl3_s_m1,%a0               | "TRK SEQS"
-    cmpi.l  #5,%d2
-    bne.b   rtl_m2
-    lea     rl3_s_m5,%a0               | "TRK SEQS RELOADED"
-    bra.b   rtl_cp
-rtl_m2:
-    cmpi.l  #2,%d2
-    bne.b   rtl_cp
-    lea     rl3_s_m2,%a0               | "TRKS FULL"
-    cmp.w   %d3,%d4
-    beq.b   rtl_cp
-    lea     rl3_s_m3,%a0               | "TRKS SEQ+FULL"
-rtl_cp:
-    lea     rl3_tline,%a1
-rtl_cl:
-    move.b  (%a0)+,%d0
-    move.b  %d0,(%a1)+
-    bne.b   rtl_cl
 rtl_out:
     rts
 
@@ -1961,6 +1937,7 @@ rq_trk:
 rq_new:
     bsr.w   rq_fresh
 rq_add:
+    move.b  %d5,rl_lastt               | 2026-11-25 (the author): the toast names the track asked last
     moveq   #1,%d1
     lsl.l   %d5,%d1                    | d1 = the track's bit
     move.w  rq_fullm,%d0
