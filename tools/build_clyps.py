@@ -157,6 +157,21 @@ DETOURS = [  # (site, symbol, stock bytes, length[, opcode: jmp unless given])
     (0x40035432, "cl_ptnpat", "71b9100b14d0", 6, "4eb9"),    # mvzb 0x100b14d0,d0: the red one (16: none)
     # CL44 (the user, 2026-11-22): stock's [BANK] + bank trig + pattern trig inside Clyps -- the view pages to that bank
     (0x4007b37c, "cl_bkpick", "4eb9400a1030", 6, "4eb9"),    # jsr 0x400a1030(bank, pattern) in the [BANK] layer
+    # CLYPS 2 (the author, 2026-11-25; scope §10.3): names follow stock's copy / paste / clear and their undo
+    (0x4002994e, "cl_ncpt", "42b9460c80f4", 6, "4eb9"),      # COPY TRACK (audio): clr.l 0x460c80f4
+    (0x40029742, "cl_ncpm", "42b9460c80f4", 6, "4eb9"),      # COPY MIDI TRACK
+    (0x4002b9a8, "cl_npst", "70014fef000c4e75", 8),          # PASTE TRACK success: moveq #1,d0; lea 12(sp); rts
+    (0x4002b64c, "cl_npsm", "70014fef000c4e75", 8),          # PASTE MIDI TRACK success
+    (0x4002b96c, "cl_nunt", "42b9460c80f4", 6, "4eb9"),      # UNDO TRACK (a paste)
+    (0x4002b610, "cl_nunm", "42b9460c80f4", 6, "4eb9"),      # UNDO MIDI TRACK
+    (0x4005f128, "cl_nclt", "4eb940039df4", 6, "4eb9"),      # CLEAR TRACK TRIGS: jsr 0x40039df4(pat, trk, flags)
+    (0x4005f0ac, "cl_nclm", "4eb940039b00", 6, "4eb9"),      # CLEAR MIDI TRACK TRIGS: jsr 0x40039b00
+    (0x4002b450, "cl_nuct", "42b9460c80f4", 6, "4eb9"),      # UNDO TRACK TRIGS (a clear)
+    (0x4002b392, "cl_nucm", "42b9460c80f4", 6, "4eb9"),      # UNDO MIDI TRACK TRIGS
+    (0x40026edc, "cl_ncpp", "42b9460c80f4", 6, "4eb9"),      # COPY PATTERN
+    (0x4002bab8, "cl_npsp", "7001508f4e75", 6),              # PASTE PATTERN success: moveq #1,d0; addq #8,sp; rts
+    (0x4002ba82, "cl_nunp", "42b9460c80f4", 6, "4eb9"),      # UNDO PATTERN (a paste or a clear)
+    (0x40060e52, "cl_nclp", "4eb94003a244", 6, "4eb9"),      # CLEAR PATTERN: jsr 0x4003a244(pat)
 ]
 
 

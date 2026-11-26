@@ -9226,6 +9226,254 @@ cl_nidx:
     add.l   (%sp)+,%d0
     rts
 
+| ================================================================ CLYPS 2: names follow stock copy / paste / clear
+| (the author, 2026-11-25; scope §10.3). Stock's TRACK and PATTERN COPY / PASTE / CLEAR ([FUNC] + REC / STOP / PLAY: in
+| GRID REC the track, else the pattern) act on the UI bank 0x80000002, pattern 0x100b14d0, track 0x100b14cc (the MIDI
+| routines: + 8). Stock's clipboard 0x460c8122 keeps no source, so cl_nclip keeps the names it holds (taken at COPY);
+| cl_nund the names its undo buffer 0x460bf218 puts back (taken at the paste / clear: stock's own snapshot is taken in
+| the same handler; a failed paste never reaches the success sites). Paste UNDO brings the old names back; CLEAR clears
+| them (the author: ORIG and card loads bring their own back). Sites and stacks: the RE of 2026-11-25 (NOTES). UI task,
+| long after the DRAM part is in place. Every register kept.
+    .global cl_ncpt, cl_ncpm, cl_npst, cl_npsm, cl_nunt, cl_nunm, cl_nclt, cl_nclm, cl_nuct, cl_nucm
+    .global cl_ncpp, cl_npsp, cl_nunp, cl_nclp
+    .macro NSAVE
+    lea     -16(%sp),%sp
+    movem.l %d0-%d1/%a0-%a1,(%sp)
+    .endm
+    .macro NREST
+    movem.l (%sp),%d0-%d1/%a0-%a1
+    lea     16(%sp),%sp
+    .endm
+| nm_at (d0 = pattern, d1 = track 0..15) -> a0 = that name, in the UI bank. Uses d0-d1/a0.
+nm_at:
+    move.l  %d1,-(%sp)
+    moveq   #0,%d1
+    move.b  UI_BANK,%d1
+    lsl.l   #4,%d1
+    add.l   %d0,%d1
+    lsl.l   #4,%d1
+    add.l   (%sp)+,%d1
+    move.l  %d1,%d0
+    jmp     cl_nptr
+| nm_cp (a0 = from, a1 = to, d0 = bytes). Uses d0/a0-a1.
+nm_cp:
+    move.b  (%a0)+,(%a1)+
+    subq.l  #1,%d0
+    bne.b   nm_cp
+    rts
+| nm_redraw: the Clyps view shows names -- redrawn at the UI tail when open. Uses d0.
+nm_redraw:
+    moveq   #1,%d0
+    move.b  %d0,cl_drq
+    rts
+| COPY TRACK (0x4002994e audio / 0x40029742 MIDI, jsr over `clr.l 0x460c80f4`; 4(sp) the clipboard, 8 pattern, 12
+| track): its name -> cl_nclip
+cl_ncpm:
+    clr.l   0x460c80f4
+    NSAVE
+    moveq   #8,%d1
+    bra.b   ncp_go
+cl_ncpt:
+    clr.l   0x460c80f4
+    NSAVE
+    moveq   #0,%d1
+ncp_go:
+    tst.b   cl_namesok
+    beq.b   ncp_out
+    add.l   28(%sp),%d1
+    move.l  24(%sp),%d0
+    bsr.w   nm_at
+    lea     cl_nclip,%a1
+    moveq   #NAME_W,%d0
+    bsr.w   nm_cp
+ncp_out:
+    NREST
+    rts
+| PASTE TRACK, success (0x4002b9a8 audio / 0x4002b64c MIDI, jmp over `moveq #1,d0; lea 12(sp),sp; rts`; 0(sp) the
+| clipboard, 4 pattern, 8 track): the old name -> cl_nund, cl_nclip's -> the track
+cl_npsm:
+    NSAVE
+    moveq   #8,%d1
+    bra.b   nps_go
+cl_npst:
+    NSAVE
+    moveq   #0,%d1
+nps_go:
+    tst.b   cl_namesok
+    beq.b   nps_out
+    add.l   24(%sp),%d1
+    move.l  20(%sp),%d0
+    bsr.w   nm_at
+    move.l  %a0,-(%sp)
+    lea     cl_nund,%a1
+    moveq   #NAME_W,%d0
+    bsr.w   nm_cp
+    movea.l (%sp)+,%a1
+    lea     cl_nclip,%a0
+    moveq   #NAME_W,%d0
+    bsr.w   nm_cp
+    bsr.w   nm_redraw
+nps_out:
+    NREST
+    moveq   #1,%d0
+    lea     12(%sp),%sp
+    rts
+| UNDO of a track paste (0x4002b96c audio / 0x4002b610 MIDI, jsr over `clr.l 0x460c80f4`; 8(sp) pattern, 12 track) and
+| of a track clear (0x4002b450 / 0x4002b392: 56(sp) pattern, 60 track): cl_nund -> the track
+cl_nunm:
+    clr.l   0x460c80f4
+    NSAVE
+    moveq   #8,%d1
+    bra.b   nun_go
+cl_nunt:
+    clr.l   0x460c80f4
+    NSAVE
+    moveq   #0,%d1
+nun_go:
+    move.l  24(%sp),%d0
+    add.l   28(%sp),%d1
+    bra.b   nun_do
+cl_nucm:
+    clr.l   0x460c80f4
+    NSAVE
+    moveq   #8,%d1
+    bra.b   nuc_go
+cl_nuct:
+    clr.l   0x460c80f4
+    NSAVE
+    moveq   #0,%d1
+nuc_go:
+    move.l  72(%sp),%d0
+    add.l   76(%sp),%d1
+nun_do:
+    tst.b   cl_namesok
+    beq.b   nun_out
+    bsr.w   nm_at
+    movea.l %a0,%a1
+    lea     cl_nund,%a0
+    moveq   #NAME_W,%d0
+    bsr.w   nm_cp
+    bsr.w   nm_redraw
+nun_out:
+    NREST
+    rts
+| CLEAR TRACK (0x4005f128 audio / 0x4005f0ac MIDI, jsr over `jsr 0x40039df4` / `jsr 0x40039b00`; 4(sp) pattern, 8
+| track, 12 flags: 0xf the whole sequence, 1 its TRACK TRIGS variant -- names stay then): the name -> cl_nund, cleared;
+| then stock's clear (a tail call: its arguments and our return in place)
+cl_nclm:
+    NSAVE
+    moveq   #8,%d1
+    pea     0x40039b00
+    bra.b   ncl_go
+cl_nclt:
+    NSAVE
+    moveq   #0,%d1
+    pea     0x40039df4
+ncl_go:
+    tst.b   cl_namesok
+    beq.b   ncl_out
+    moveq   #0xf,%d0
+    cmp.l   32(%sp),%d0
+    bne.b   ncl_out
+    add.l   28(%sp),%d1
+    move.l  24(%sp),%d0
+    bsr.w   nm_at
+    move.l  %a0,-(%sp)
+    lea     cl_nund,%a1
+    moveq   #NAME_W,%d0
+    bsr.w   nm_cp
+    movea.l (%sp)+,%a0
+    moveq   #NAME_W,%d0
+ncl_z:
+    clr.b   (%a0)+
+    subq.l  #1,%d0
+    bne.b   ncl_z
+    bsr.w   nm_redraw
+ncl_out:
+    movea.l (%sp)+,%a1                  | stock's clear
+    move.l  %a1,cl_ntail
+    NREST
+    move.l  cl_ntail,-(%sp)
+    rts                                 | -> stock's clear, returning to the site + 6
+| COPY PATTERN (0x40026edc, jsr over `clr.l 0x460c80f4`; 20(sp) the pattern): its 16 names -> cl_nclip
+cl_ncpp:
+    clr.l   0x460c80f4
+    NSAVE
+    tst.b   cl_namesok
+    beq.b   ncpp_out
+    move.l  36(%sp),%d0
+    moveq   #0,%d1
+    bsr.w   nm_at
+    lea     cl_nclip,%a1
+    move.l  #16*NAME_W,%d0
+    bsr.w   nm_cp
+ncpp_out:
+    NREST
+    rts
+| PASTE PATTERN, success (0x4002bab8, jmp over `moveq #1,d0; addq.l #8,sp; rts`; 4(sp) the pattern): its 16 names ->
+| cl_nund, cl_nclip's -> the pattern
+cl_npsp:
+    NSAVE
+    tst.b   cl_namesok
+    beq.b   npsp_out
+    move.l  20(%sp),%d0
+    moveq   #0,%d1
+    bsr.w   nm_at
+    move.l  %a0,-(%sp)
+    lea     cl_nund,%a1
+    move.l  #16*NAME_W,%d0
+    bsr.w   nm_cp
+    movea.l (%sp)+,%a1
+    lea     cl_nclip,%a0
+    move.l  #16*NAME_W,%d0
+    bsr.w   nm_cp
+    bsr.w   nm_redraw
+npsp_out:
+    NREST
+    moveq   #1,%d0
+    addq.l  #8,%sp
+    rts
+| UNDO of a pattern paste / clear (0x4002ba82, jsr over `clr.l 0x460c80f4`; 8(sp) the pattern): cl_nund -> its 16 names
+cl_nunp:
+    clr.l   0x460c80f4
+    NSAVE
+    tst.b   cl_namesok
+    beq.b   nunp_out
+    move.l  24(%sp),%d0
+    moveq   #0,%d1
+    bsr.w   nm_at
+    movea.l %a0,%a1
+    lea     cl_nund,%a0
+    move.l  #16*NAME_W,%d0
+    bsr.w   nm_cp
+    bsr.w   nm_redraw
+nunp_out:
+    NREST
+    rts
+| CLEAR PATTERN (0x40060e52, jsr over `jsr 0x4003a244`; 4(sp) the pattern): its 16 names -> cl_nund, cleared; then
+| stock's clear (a tail call)
+cl_nclp:
+    NSAVE
+    tst.b   cl_namesok
+    beq.b   nclp_out
+    move.l  20(%sp),%d0
+    moveq   #0,%d1
+    bsr.w   nm_at
+    move.l  %a0,-(%sp)
+    lea     cl_nund,%a1
+    move.l  #16*NAME_W,%d0
+    bsr.w   nm_cp
+    movea.l (%sp)+,%a0
+    move.l  #16*NAME_W,%d0
+nclp_z:
+    clr.b   (%a0)+
+    subq.l  #1,%d0
+    bne.b   nclp_z
+    bsr.w   nm_redraw
+nclp_out:
+    NREST
+    jmp     0x4003a244
+
 | cl_nptr (d0 = a name index) -> a0 = that name (NAME_W bytes, NUL-terminated; "" = none). d0-d1/a0.
 cl_nptr:
     moveq   #NAME_W,%d1
@@ -10406,6 +10654,10 @@ cl_s_tsv:   .asciz "TEMP SAVED"
 cl_s_trl:   .asciz "TEMP RELOADED"
 cl_s_undo:  .asciz "UNDO LOAD"
 cl_s_nundo: .asciz "NOTHING TO UNDO"
+            .align 2
+cl_ntail:   .long 0                     | CLYPS 2: cl_nclt / cl_nclm's stock clear (its tail call)
+cl_nclip:   .space 16*NAME_W            | CLYPS 2: the names stock's clipboard holds (COPY)
+cl_nund:    .space 16*NAME_W            | ... and those its undo buffer puts back (PASTE / CLEAR)
 cl_tbuf:    .space 24
 .ifdef BP_CLASH
             .align 2
