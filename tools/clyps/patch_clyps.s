@@ -10312,7 +10312,7 @@ cl_s_ttrk:  .asciz "TEMP TRK"             | CL44b: the execution headers (header
 cl_s_ttrks: .asciz "TEMP TRKS"            | CL45: several tracks held, 34 px
 cl_s_pseq:  .asciz "PROJ TRK SEQ"         | 45 px
 cl_s_pfull: .asciz "PROJ TRK FULL"        | 49 px: after "Tn LOAD:" its box ends at x 85 (BNK's box: 88)
-cl_s_saved: .asciz "SAVED TRK"           | 34 px: the slot label after a temp reload (the user, 2026-11-02)
+cl_s_saved: .asciz "TEMP SAVE"           | 34 px: the slot label after a temp reload (CLYPS 2, the author; was SAVED TRK)
 cl_fmt_srct:.asciz "%c%02d %02d TR"       | 33 px: "B14 06 TR" (the user, 2026-10-29)
 cl_fmt_srcl:.asciz "%c%02d %02d LK"       | as cl_fmt_lk
 cl_fmt_srce:.asciz "%c%02d ---"
