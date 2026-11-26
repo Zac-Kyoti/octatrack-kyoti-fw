@@ -2796,7 +2796,7 @@ def main(argv):
 
     if "4" in a.only and "cl_undo" in syms:
         # --- 4: CLYPS 2 (the author, 2026-11-25): [FUNC]+[NO] undoes the last load made since Clyps opened (stopped: at once)
-        print("4: [FUNC]+[NO] = undo the last load (slot SEQ, FULL, a card jump, an original jump; one level; per opening)")
+        print("4: [FUNC]+[NO] = undo the last load (slot SEQ, FULL; a pattern switch resets it; one level; per opening)")
         ACT_, PB_ = 0x800065BE, 0x800065BD
         tap(0x10)
         act = rd(ACT_, 1)
@@ -2845,41 +2845,29 @@ def main(argv):
             check(changed and slab(act) == s0 and bytes(u.mem_read(partbase(bank, act), PARTSZ)) == p0,
                   f"[FUNC] + trig {qf + 1} (FULL, its sound changed {changed}): undone, the slab and the whole Part as before")
         qd = next(n for n in range(16) if n != act and hasdata(oslab(n)))
-        ad = BLOB + bank * BANKSTRIDE + qd * PATSTRIDE
-        u.mem_write(ad, bytes([rd(ad, 1) ^ 0x81]))          # an edit of pattern qd the jump replaces
-        sq = slab(qd)
+        tap(q)                             # a load (an undo point), then a pattern switch: it resets the undo
+        tailmsg()
         key(FUNC, 1)
         key(PTN, 1)
-        tap(qd)
+        tap(qd)                            # (a jump to qd's original: a switch, no undo point of its own)
         key(PTN, 0)
         key(FUNC, 0)
         rt.run(ms=400)
         tailmsg()
-        on_ = rd(ACT_, 1) == qd and seq_eq(slab(qd), oslab(qd))
+        on_, sq = rd(ACT_, 1) == qd, slab(qd)
         undo()
-        rt.run(ms=400)
-        check(on_ and rd(ACT_, 1) == act and rd(PB_, 1) == bank and slab(qd) == sq,
-              f"[FUNC]+[PTN] + trig {qd + 1} (landed {on_}), undone: back on {act + 1} (now {rd(ACT_, 1) + 1}), "
-              f"pattern {qd + 1} as it was before the jump (its edit back)")
-        u.mem_write(ad, bytes([rd(ad, 1) ^ 0x81]))
-        sq = slab(qd)
-        key(PTN, 1)
-        key(BANK, 1)
-        tap(qd)                            # the card's pattern qd: a jump
-        key(BANK, 0)
+        check(on_ and rd(ACT_, 1) == qd and slab(qd) == sq and rd(syms["cl_uok"], 1) == 0,
+              f"a load, then a jump to {qd + 1} (landed {on_}): [FUNC]+[NO] does nothing (NOTHING TO UNDO), still on {qd + 1}")
+        key(PTN, 1)                        # back with a stock pick: no undo either
+        tap(act)
         key(PTN, 0)
-        for _ in range(60):
-            rt.run(ms=100)
-            if rd(ACT_, 1) == qd and not rd(syms["rq_busy"], 1):
-                break
-        rt.run(ms=400)
+        rt.run(ms=300)
         tailmsg()
-        on_ = rd(ACT_, 1) == qd
+        s2 = slab(act)
         undo()
-        rt.run(ms=400)
-        check(on_ and rd(ACT_, 1) == act and slab(qd) == sq,
-              f"[PTN]+[BANK] + trig {qd + 1} (landed {on_}), undone: back on {act + 1}, pattern {qd + 1} as before")
-        u.mem_write(ad, bytes([rd(ad, 1) ^ 0x81]))          # (the edit out again)
+        check(rd(ACT_, 1) == act and slab(act) == s2, f"a stock pick back to {act + 1}: still nothing to undo")
+        tap(act)                           # T1 back to its original (in place: an undo point again)
+        tailmsg()
         tap(q)
         tailmsg()
         tap(NO)                            # close, open again: nothing to undo

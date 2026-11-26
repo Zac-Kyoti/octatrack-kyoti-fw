@@ -672,19 +672,14 @@ cl_k_trig:
 | kt_card (d0 = bank << 8 | N): that pattern from the card -- the chord + trig, and (CLYPS 2) the chord + [YES] for
 | the pattern you are on
 kt_card:
-    move.l  %d0,-(%sp)                  | CLYPS 2: what the reload will change, for the undo
-    moveq   #15,%d1
-    and.l   %d0,%d1
-    lsr.l   #8,%d0
-    jsr     cl_usave
-    move.l  (%sp),%d0                   | another pattern than the one you are on: a jump, always a change
-    moveq   #0,%d1
+    move.l  %d0,-(%sp)                  | CLYPS 2: the pattern you are on: an undo point (another pattern is a
+    moveq   #0,%d1                      | pattern switch: that resets the undo, cl_uitail)
     move.b  PLAY_BANK,%d1
     lsl.l   #8,%d1
     move.b  ACT_PAT,%d1
     cmp.l   %d1,%d0
-    beq.b   kc_nj
-    jsr     cl_uchgd
+    bne.b   kc_nj
+    jsr     cl_uplay
 kc_nj:
     move.l  (%sp)+,%d0
     clr.l   -(%sp)                      | (no track)
@@ -750,12 +745,7 @@ kto_go:
     or.l    %d1,%d0
     move.l  %d0,-(%sp)                  | 0(sp) = bank << 8 | N
     move.l  4(%sp),%d0
-    move.l  %d1,-(%sp)
-    jsr     cl_usave                    | CLYPS 2: what the jump changes, for the undo
-    jsr     cl_uchgd
-    move.l  (%sp)+,%d1
-    move.l  4(%sp),%d0
-    jsr     cl_origpat                  | d0 = bank, d1 = N
+    jsr     cl_origpat                  | d0 = bank, d1 = N (a pattern switch: no undo point, CLYPS 2)
     move.l  (%sp),%d0
     addq.l  #8,%sp
     jsr     cl_flcode                   | its slot flashes; its cue then blinks (stock's pending pattern)
@@ -5008,15 +4998,14 @@ op_out:
 | ---------------------------------------------------------------- CLYPS 2: undo the last load ([FUNC]+[NO])
 | The author, 2026-11-25: [FUNC]+[NO] puts back the state just before the last load made inside Clyps since it opened
 | that CHANGED something (one level; none: nothing). Every load first takes cl_usave of the pattern it changes -- the
-| pattern you are on, or for a jump (card / original of another pattern) that pattern -- its slab, its Part, its names,
+| pattern you are on (a pattern switch resets the undo; jumps are switches) -- its slab, its Part, its names,
 | every track's provenance and that pattern's select-box row, into the spare of two sets (UNDO_A / UNDO_B). It becomes
-| THE undo only once something really changes (cl_uchg: a load cl_cueload did not skip as already playing, a jump), at
+| THE undo only once something really changes (cl_uchg: a load cl_cueload did not skip as already playing), at
 | the UI tail; a gesture that loads nothing leaves the previous undo as it was. The undo, on the pattern you are on:
 | staged in the card stage and landed as the card's reload of it lands (cl_togarm SRC_CARD: in place, legato, the next
-| step its tracks share; no card toast), the provenance put back once it is out (cl_undop); a jump that landed also
-| goes back to where you were (stock's cue / DIRECT JUMP). Another pattern (a jump still cued, or you moved on):
-| written back now (cl_pwrite) and its cue cancelled. A card read in progress (it writes the stage): refused this time.
-    .equ U_BK,        0                 | a set: bank, pattern; the pattern playing at the load (bank, pattern);
+| step its tracks share; no card toast), the provenance put back once it is out (cl_undop). A card read in progress
+| (it writes the stage): refused this time.
+    .equ U_BK,        0                 | a set: the pattern's bank, pattern (2 spare);
     .equ U_BX,        4                 | that pattern's select-box row (16); cl_src + cl_home (64); the 16
     .equ U_PV,        20                | names; the Part; the slab (small fields first: d16 displacements)
     .equ U_NAMES,     84
@@ -5049,10 +5038,6 @@ cl_usave:
     movea.l %a0,%a3                     | a3 = the spare set
     move.b  %d2,U_BK(%a3)
     move.b  %d3,U_BK+1(%a3)
-    move.b  PLAY_BANK,%d0
-    move.b  %d0,U_BK+2(%a3)
-    move.b  ACT_PAT,%d0
-    move.b  %d0,U_BK+3(%a3)
     move.l  %d3,-(%sp)
     move.l  %d2,-(%sp)
     jsr     cl_slab
@@ -5108,11 +5093,6 @@ us_pv:
     movem.l (%sp),%d2-%d3/%a2-%a3
     lea     16(%sp),%sp
     rts
-| cl_uchgd: a jump (always a change). Uses d0.
-cl_uchgd:
-    moveq   #1,%d0
-    move.b  %d0,cl_uchg
-    rts
 | cl_ucommit (the UI tail): a candidate whose load changed something becomes the undo. Uses d0.
 cl_ucommit:
     tst.b   cl_unew
@@ -5157,35 +5137,30 @@ up_bx:
     moveq   #1,%d0
     move.l  %d0,RDRAW
     rts
-| cl_undo ([FUNC]+[NO] in Clyps)
+| cl_undo ([FUNC]+[NO] in Clyps). Nothing to undo (none since the open, or a pattern switch since: cl_uitail resets
+| it) -> "NOTHING TO UNDO" (the author). A card read in progress: nothing (try again).
 cl_undo:
     clr.b   cl_unew                     | a pending candidate is no undo any more (the undo's own landings change)
-    tst.b   cl_uok
-    beq.w   ud_out
     tst.b   rq_busy
     bne.w   ud_out                      | a card read is writing the stage: not now
-    clr.b   cl_uok
-    lea     -40(%sp),%sp
-    movem.l %d2-%d7/%a2-%a5,(%sp)
-    jsr     cl_cardvoid
+    tst.b   cl_uok
+    beq.w   ud_none
     moveq   #0,%d0
     move.b  cl_uidx,%d0
     bsr.w   cl_uset
+    move.b  U_BK(%a0),%d0               | (a set of another pattern: a switch it missed -- nothing)
+    cmp.b   PLAY_BANK,%d0
+    bne.w   ud_none
+    move.b  U_BK+1(%a0),%d0
+    cmp.b   ACT_PAT,%d0
+    bne.w   ud_none
+    clr.b   cl_uok
+    lea     -12(%sp),%sp
+    movem.l %d2/%a2/%a4,(%sp)
     movea.l %a0,%a4                     | a4 = the undo's set
     move.l  %a4,cl_upset
-    moveq   #0,%d6
-    move.b  U_BK(%a4),%d6               | d6 = bank
-    moveq   #0,%d7
-    move.b  U_BK+1(%a4),%d7             | d7 = pattern
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    cmp.l   %d6,%d0
-    bne.w   ud_away
-    moveq   #0,%d0
-    move.b  ACT_PAT,%d0
-    cmp.l   %d7,%d0
-    bne.w   ud_away
-|   the pattern you are on: in place, as the card's reload of it
+    jsr     cl_cardvoid
+|   in place, as the card's reload of the pattern you are on
     pea     PATSTRIDE
     pea     U_SLAB(%a4)
     pea     RQ_SLAB
@@ -5215,49 +5190,23 @@ cl_undo:
     clr.b   cl_unew
     moveq   #1,%d0
     move.b  %d0,cl_undop                | the provenance back once it is out (cl_uitail)
-    move.b  U_BK+2(%a4),%d0             | a jump that landed: back where you were
-    cmp.b   %d6,%d0
-    bne.b   ud_back
-    move.b  U_BK+3(%a4),%d0
-    cmp.b   %d7,%d0
-    beq.b   ud_fx
-ud_back:
-    move.b  U_BK+2(%a4),%d0
-    move.b  %d0,rq_jbk
-    moveq   #0,%d0
-    move.b  U_BK+3(%a4),%d0
-    ori.l   #0x80,%d0
-    move.b  %d0,cl_ptngo
-    jsr     cl_ptnswitch
-    bra.b   ud_fx
-|   another pattern: written back now, a cued change to it cancelled
-ud_away:
-    move.b  PEND_BANK,%d0
-    cmp.b   %d6,%d0
-    bne.b   ud_w
-    move.b  PEND_PAT,%d0
-    cmp.b   %d7,%d0
-    bne.b   ud_w
-    jsr     cl_ptncancel
-ud_w:
-    lea     U_SLAB(%a4),%a3
-    lea     U_PART(%a4),%a5
-    lea     U_NAMES(%a4),%a2
-    jsr     cl_pwrite
-    movea.l %a4,%a0
-    jsr     cl_uprov
-ud_fx:
-    clr.b   cl_unew
-    move.l  %d6,%d0                     | its slot flashes; "UNDO LOAD" (the author)
+    moveq   #0,%d0                      | the pattern's slot flashes; "UNDO LOAD" (the author)
+    move.b  PLAY_BANK,%d0
     lsl.l   #8,%d0
-    or.l    %d7,%d0
+    move.b  ACT_PAT,%d0
     jsr     cl_flcode
-    pea     TOAST_DUR
+    movem.l (%sp),%d2/%a2/%a4
+    lea     12(%sp),%sp
     pea     cl_s_undo
+    bra.b   ud_toast
+ud_none:
+    pea     cl_s_nundo
+ud_toast:
+    move.l  (%sp)+,%a0
+    pea     TOAST_DUR
+    move.l  %a0,-(%sp)
     jsr     TOAST
     addq.l  #8,%sp
-    movem.l (%sp),%d2-%d7/%a2-%a5
-    lea     40(%sp),%sp
     jmp     cl_refresh
 ud_out:
     rts
@@ -8134,6 +8083,8 @@ ut_run:
     cmp.w   cl_lasth,%d0
     beq.b   ut_run2
     move.w  %d0,cl_lasth
+    clr.b   cl_uok                      | CLYPS 2 (the author): a pattern switch resets the undo -- a new load makes
+    clr.b   cl_unew                     | the next undo point
     andi.l  #15,%d0
     jsr     cl_phide
 ut_run2:
@@ -10454,6 +10405,7 @@ cl_fmt_tmp: .asciz "%c%d %s"              | CLYPS 2: "T3 TEMP SAVED" / "M2 TEMP 
 cl_s_tsv:   .asciz "TEMP SAVED"
 cl_s_trl:   .asciz "TEMP RELOADED"
 cl_s_undo:  .asciz "UNDO LOAD"
+cl_s_nundo: .asciz "NOTHING TO UNDO"
 cl_tbuf:    .space 24
 .ifdef BP_CLASH
             .align 2
