@@ -163,7 +163,6 @@
     .equ KPOST,       0x40000c3c        | CL39b: kernel post(queue, msg) -- from a task only (CLAUDE.md)
     .equ UITICK_RES,  0x40056c2e       | after `move.l 0x460d1e6c,%d0` (stock's beq follows)
     .equ CL_BLINK,    30                | the flash period: stock's trig LED tick (0x400340e4, period 30)
-    .equ LED_FLASH,   0x40013784        | (die, n): invert the die for n LED ticks -- stock's p-lock
                                         | flash: its trig tick gives a locked trig's green die 3 ticks
                                         | every period, so the red trig blinks yellow
     .equ CUE_TRK,     0x40083dc4        | stock [CUE] + TRACK: cue toggle
@@ -2055,7 +2054,7 @@ cl_bkpick:
 bk4_out:
     rts
 
-| cl_cblink (the UI task's 1/60 s tick, cl_uitick; Clyps open): while the active track has a load cued, its slot
+| cl_cblink (the UI task's 1/60 s tick, cl_uitick; Clyps open): the blink clock (CLYPS 2: the grid's too). While the active track has a load cued, its slot
 | blinks (CL46: its text; CL40-CL45 the box's frame; until CL39c its arrows) at a fixed 120 BPM whatever the tempo (the user,
 | 2026-11-13: as the grid's red / yellow flash) -- a 0.5 s period of 30 ticks, shown for the first two thirds (20 ticks), hidden for the last (10); each cue starts shown. The
 | screen is redrawn when the phase changes, and once more when the cue ends. CL39 (the user, 2026-11-20): a stock
@@ -2065,52 +2064,78 @@ bk4_out:
 | another track's) redraws too. Uses d0-d1/a0-a1.
 cl_cblink:
     tst.b   cl_open
-    beq.b   cb_out
+    beq.w   cb_out
+    lea     -8(%sp),%sp
+    movem.l %d2-%d3,(%sp)
     jsr     cl_pcue
-    moveq   #0,%d1                      | d1 = 1: redraw (the stock cue changed)
+    moveq   #0,%d2                      | d2 = 1: redraw the screen (a cue started, changed, landed or went)
     cmp.w   cl_pcq,%d0
     beq.b   cb_pk
     move.w  %d0,cl_pcq
-    moveq   #1,%d1
+    moveq   #1,%d2
 cb_pk:
-    move.l  %d1,-(%sp)
     jsr     cl_cueslot
     cmp.l   cl_cq,%d0                   | CL46: not the track cue drawn last: redraw
     beq.b   cb_tq
-    moveq   #1,%d1
-    move.l  %d1,(%sp)
+    moveq   #1,%d2
 cb_tq:
-    moveq   #0,%d1
+    moveq   #0,%d3                      | d3 = something cued shows (its text blinks)
     tst.l   %d0
-    bpl.b   cb_cue                      | the active track's load is cued
+    bpl.b   cb_cq
     move.w  cl_pcq,%d0
     cmpi.w  #-1,%d0
-    beq.b   cb_none                     | and no stock cue either
-cb_cue:
+    beq.b   cb_clk
+cb_cq:
+    moveq   #1,%d3
+|   CLYPS 2 (the author, 2026-11-26): ONE clock for every blink in Clyps, locked to stock's locked-trig flash (cl_blink,
+|   the LED tick, restarts it: ~0.5 s): on (cl_cph) the first 20 UI ticks (a cued text shows, flashing LEDs lit), off the rest; and the
+|   arrows' red / yellow on the highlight / the select box (cl_rph) red the first 15, yellow the last 15. The grid is
+|   painted from these phases (cl_paint, at the UI tail: cl_lrq), so the LEDs and the screen turn on together.
+cb_clk:
     moveq   #0,%d0
     move.b  cl_bt,%d0
     addq.l  #1,%d0
-    cmpi.l  #30,%d0
+    cmpi.l  #60,%d0                     | (cl_blink restarts it every ~30; free-running only if its tick stops)
     bcs.b   cb_k
     moveq   #0,%d0
 cb_k:
     move.b  %d0,cl_bt
-    cmpi.l  #20,%d0
-    bcc.b   cb_set                      | the last third: hidden
+    moveq   #0,%d1
+    cmpi.l  #15,%d0
+    bcc.b   cb_r
     moveq   #1,%d1
-    bra.b   cb_set
-cb_none:
-    clr.b   cl_bt                       | the next cue starts shown
-    moveq   #1,%d1                      | CL46: nothing cued -- every text shown (a cue that ends in the off phase redraws)
-cb_set:
-    move.l  (%sp)+,%d0                  | the stock cue changed: redraw in any case
+cb_r:
+    cmp.b   cl_rph,%d1
+    beq.b   cb_r2
+    move.b  %d1,cl_rph
+    moveq   #1,%d1
+    move.b  %d1,cl_lrq                  | the grid repainted at the UI tail
+cb_r2:
+    moveq   #0,%d1
+    cmpi.l  #20,%d0
+    bcc.b   cb_p
+    moveq   #1,%d1
+cb_p:
     cmp.b   cl_cph,%d1
-    bne.b   cb_draw
-    tst.l   %d0
-    beq.b   cb_out
-cb_draw:
+    beq.b   cb_p2
     move.b  %d1,cl_cph
-    jmp     cl_dreq                     | CL39b: the sys task draws (cl_uitail), never this UI task
+    moveq   #1,%d1
+    move.b  %d1,cl_lrq
+    or.l    %d3,%d2                     | the screen too, when a cued text shows
+cb_p2:
+    tst.l   %d2
+    beq.b   cb_nd
+    moveq   #1,%d0
+    move.b  %d0,cl_drq                  | CL39b: the sys task draws (cl_uitail), never this UI task
+cb_nd:
+    movem.l (%sp),%d2-%d3
+    addq.l  #8,%sp
+    tst.b   cl_drq
+    bne.b   cb_post
+    tst.b   cl_lrq
+    beq.b   cb_out
+cb_post:
+    jmp     cl_dpost
 cb_out:
     rts
 
@@ -4720,8 +4745,6 @@ op_hn:
     addq.l  #2,%a0
     subq.l  #1,%d1
     bne.b   op_hl
-    moveq   #1,%d0
-    move.b  %d0,cl_boxreq
 |   and the OT goes to it (the card's own switch, at once here: nothing is left to wait for)
     move.b  %d6,%d0
     move.b  %d0,rq_jbk
@@ -7754,6 +7777,15 @@ cl_uitail:
     clr.b   cl_drq
     jsr     cl_draw                     | (Clyps closed meanwhile: cl_draw draws nothing)
 ut_ndq:
+    tst.b   cl_lrq                      | CLYPS 2: the blink clock changed phase -- the grid follows
+    beq.b   ut_nlq
+    clr.b   cl_lrq
+    tst.b   cl_open
+    beq.b   ut_nlq
+    clr.l   -(%sp)
+    jsr     LED_PAINT
+    addq.l  #4,%sp
+ut_nlq:
     tst.b   cl_rfq                      | CLYPS 2: a card landing -- the view refreshed (its slot classes)
     beq.b   ut_nrf
     clr.b   cl_rfq
@@ -7882,11 +7914,6 @@ ut_post:
     addq.l  #4,%sp
     tst.b   cl_open
     beq.b   ut_out
-    tst.b   cl_boxreq                   | a card reload: the box / LEDs go to the active track's sequence --
-    beq.b   ut_rf                       | not while the arrows show: they stay (the user, 2026-11-07); the view
-                                        | stays too (CL41: cl_boxhome keeps the bank shown)
-    clr.b   cl_boxreq
-ut_rf:
     jsr     cl_refresh                  | a landing: the slot labels and the grid follow
 ut_out:
     tst.l   RDRAW                       | displaced; stock's beq.w follows on these flags
@@ -7954,131 +7981,10 @@ cv_m:
 | the context of the QLREC crash: LED bits only, CLAUDE.md; ROM, as tick-path code): the active track's cued slot, if it is shown and is not the pattern you are on,
 | alternates yellow / off
 cl_blink:
-|   (the user, 2026-11-04) every period: the active track's sequence (cl_srccode: red, cl_paint) gets its
-|   green die for 3 LED ticks (LED_FLASH, stock's own call) -- a red / yellow flash, as stock's p-locked
-|   trig; its cued sequence (yellow) goes off for half the period -- flashing yellow. With the [PTN]+[BANK]
-|   chord held (the pattern view), the cued pattern flashes the same way.
-    move.l  %d2,-(%sp)
-    tst.l   PTN_HELD
-    beq.b   bl_box
-    tst.l   BANK_HELD
-    beq.b   bl_box
-    tst.l   RUNNING                     | the pattern view: the cued pattern of the playing bank
-    beq.w   bl_page
-    move.b  PEND_BANK,%d0
-    cmp.b   PLAY_BANK,%d0
-    bne.w   bl_page
-    moveq   #0,%d1
-    move.b  PEND_PAT,%d1
-    move.b  ACT_PAT,%d0
-    cmp.b   %d1,%d0
-    beq.w   bl_page
-    andi.l  #15,%d1
-    bsr.w   bl_yel
-    bra.w   bl_page
-bl_box:
-|   CLYPS 2 (the author, 2026-11-25), at the cued yellow's rate (half the period each): the cued slot flashes yellow /
-|   off (bl_yel); the select box's slot red / off (its red die off half the period); the arrows' slot, when it is the
-|   highlight's or the select box's, red / yellow evenly (its green die on half the period; cl_paint lights it red).
-|   The cue's slot shows only its cue.
-    lea     -8(%sp),%sp
-    movem.l %d3-%d4,(%sp)
-    moveq   #0,%d0                      | the active track's cue
-    move.b  CUR_TRACK,%d0
-    andi.l  #7,%d0
-    tst.l   MIDI_MODE
-    beq.b   bl_trk
-    addq.l  #8,%d0
-bl_trk:
-    add.l   %d0,%d0
-    lea     cl_cue,%a0
-    moveq   #0,%d1
-    move.w  (%a0,%d0.l),%d1
-    moveq   #-1,%d2                     | d2 = the cue's slot code (-1: none shown)
-    move.l  %d1,%d0
-    lsr.l   #8,%d0
-    cmp.b   cl_bank,%d0
-    bne.b   bl_nc                       | none (0xffff) / in another bank
-    move.l  %d1,%d2
-    andi.l  #0x0f0f,%d2
-    andi.l  #15,%d1
-    bsr.w   bl_yel
-bl_nc:
-    moveq   #0,%d3                      | d3 = the highlight's code
-    move.b  PLAY_BANK,%d3
-    lsl.l   #8,%d3
-    move.b  ACT_PAT,%d3
-    jsr     cl_srccode
-    andi.l  #0x0f0f,%d0
-    move.l  %d0,%d4                     | d4 = the select box's (none: the highlight's own)
-    moveq   #0,%d1                      | the arrows (always shown, in the bank viewed)
-    move.b  cl_bank,%d1
-    lsl.l   #8,%d1
-    move.b  cl_cur,%d1
-    cmp.l   %d2,%d1
-    beq.b   bl_sb                       | under the cue: its cue
-    cmp.l   %d3,%d1
-    beq.b   bl_ry
-    cmp.l   %d4,%d1
-    bne.b   bl_sb
-bl_ry:
-    moveq   #15,%d0                     | on the highlight / the select box: red / yellow
-    and.l   %d1,%d0
-    lea     LED_TBL,%a0
-    move.l  (%a0,%d0.l*4),%d0
-    addq.l  #1,%d0                      | its green die
-    pea     CL_BLINK/2
-    move.l  %d0,-(%sp)
-    jsr     LED_FLASH
-    addq.l  #8,%sp
-bl_sb:
-    cmp.l   %d3,%d4
-    beq.b   bl_done                     | no select box (the highlight alone: solid red)
-    cmp.l   %d2,%d4
-    beq.b   bl_done                     | cued again (a FULL re-load): its cue only
-    moveq   #0,%d0
-    move.b  cl_cur,%d0
-    move.b  cl_bank,%d1
-    lsl.l   #8,%d1
-    or.l    %d1,%d0
-    andi.l  #0x0f0f,%d0
-    cmp.l   %d4,%d0
-    beq.b   bl_done                     | the arrows on it: red / yellow (above)
-    move.l  %d4,%d1
-    lsr.l   #8,%d1
-    cmp.b   cl_bank,%d1
-    bne.b   bl_done                     | in another bank
-    moveq   #15,%d0
-    and.l   %d4,%d0
-    lea     LED_TBL,%a0
-    move.l  (%a0,%d0.l*4),%d0           | its red die: off half the period
-    pea     CL_BLINK/2
-    move.l  %d0,-(%sp)
-    jsr     LED_FLASH
-    addq.l  #8,%sp
-bl_done:
-    movem.l (%sp),%d3-%d4
-    addq.l  #8,%sp
-    bra.w   bl_page
-bl_yel:                                 | d1 = a slot: both its dies off for half the period. Keeps d2.
-    lea     LED_TBL,%a0
-    move.l  (%a0,%d1.l*4),%d0
-    move.l  %d0,-(%sp)                  | (the red die, kept for the green one)
-    pea     CL_BLINK/2
-    move.l  %d0,-(%sp)
-    jsr     LED_FLASH
-    addq.l  #8,%sp
-    move.l  (%sp)+,%d0
-    addq.l  #1,%d0
-    pea     CL_BLINK/2
-    move.l  %d0,-(%sp)
-    jsr     LED_FLASH
-    addq.l  #8,%sp
-    rts
-bl_page:
-bl_out:
-    move.l  (%sp)+,%d2
-    rts
+    clr.b   cl_bt                       | CLYPS 2 (the author, 2026-11-26): the clock's on edge is stock's own LED
+    rts                                 | tick for slot 0 -- the period, and the phase, of stock's locked-trig flash
+                                        | (0x400340e4: the same counter 0x460e7698, CL_BLINK = 30 ticks ~ 0.5 s). A byte
+                                        | only: this is the LED tick's context (CLAUDE.md); cl_cblink does the rest
 
 | the UI task's 1/60 s tick (0x40056c28, the toast countdown, called once per tick message from
 | task 0x40056c40; replaces `move.l 0x460d1e6c,%d0`, 6 B: stock's beq follows on its flags) drives
@@ -9542,22 +9448,29 @@ cp_lp:
     lsl.l   #8,%d0
     or.l    %d2,%d0                     | d0 = this slot
     cmp.l   %a2,%d0
-    beq.b   cp_yellow                   | cued (cl_blink flashes it)
+    beq.w   cp_cue                      | cued: yellow / off (the clock's on phase)
     cmp.l   %d6,%d0
     bne.b   cp_nps
     cmp.l   %d5,%d0
-    beq.b   cp_red                      | the arrows on the select box: red (cl_blink: red / yellow)
+    beq.b   cp_ry                       | the arrows on the select box: red / yellow
     move.b  cl_bank,%d1
     cmp.b   PLAY_BANK,%d1
-    bne.b   cp_yellow
+    bne.w   cp_yellow
     moveq   #0,%d1
     move.b  ACT_PAT,%d1
     cmp.l   %d2,%d1
-    beq.b   cp_red                      | ... on the highlight: red (cl_blink: red / yellow)
-    bra.b   cp_yellow                   | elsewhere: solid yellow
+    bne.w   cp_yellow                   | elsewhere: solid yellow
+cp_ry:
+    tst.b   cl_rph                      | ... on the highlight / the select box: red, then yellow (half each)
+    bne.w   cp_red
+    bra.w   cp_yellow
 cp_nps:
     cmp.l   %d5,%d0
-    beq.b   cp_red                      | the select box (cl_blink: red / off)
+    bne.b   cp_nsel
+    tst.b   cl_cph                      | the select box: red / off
+    bne.w   cp_red
+    bra.w   cp_dark
+cp_nsel:
     move.b  cl_bank,%d0
     cmp.b   PLAY_BANK,%d0
     bne.b   cp_green
@@ -9568,6 +9481,16 @@ cp_nps:
 cp_red:
     move.l  %d3,-(%sp)                  | red: the pattern you are on / the track's sequence
     jsr     (%a4)
+    move.l  %d4,(%sp)
+    jsr     (%a5)
+    addq.l  #4,%sp
+    bra.w   cp_next
+cp_cue:
+    tst.b   cl_cph
+    bne.b   cp_yellow
+cp_dark:
+    move.l  %d3,-(%sp)                  | both dies off (a blink's off phase)
+    jsr     (%a5)
     move.l  %d4,(%sp)
     jsr     (%a5)
     addq.l  #4,%sp
@@ -9651,11 +9574,18 @@ pv_cue:
     move.b  PEND_PAT,%d0
     cmp.l   %d2,%d0
     bne.b   pv_data
-    move.l  %d3,-(%sp)                  | yellow
-    jsr     (%a4)
+    lea     (%a4),%a0                   | yellow / off on the clock (CLYPS 2)
+    tst.b   cl_cph
+    bne.b   pv_y
+    lea     (%a5),%a0
+pv_y:
+    move.l  %a0,-(%sp)
+    move.l  %d3,-(%sp)
+    jsr     (%a0)
     move.l  %d4,(%sp)
-    jsr     (%a4)
-    addq.l  #4,%sp
+    movea.l 4(%sp),%a0
+    jsr     (%a0)
+    addq.l  #8,%sp
     bra.b   pv_next
 pv_data:
     move.l  %d3,-(%sp)
@@ -10214,6 +10144,8 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_lastk:   .byte 0                     | CLYPS 2: the TRACK key pressed last, 0..15 (cl_trkp)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
+cl_rph:     .byte 0                     | CLYPS 2: the blink clock's red half (the arrows' red / yellow)
+cl_lrq:     .byte 0                     | CLYPS 2: the clock changed phase: the grid repainted at the UI tail
 cl_uok:     .byte 0                     | CLYPS 2: an undo is there (set cl_uidx) ...
 cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it (cl_upset)
 cl_uidx:    .byte 0                     | ... the committed set (the other is the spare cl_usave fills)
@@ -10296,7 +10228,7 @@ cl_Tres:    .long 0                     | ... at the last reset of every track's
             .align 2
 cl_fxm:     .short 0                    | tracks whose reload is fixed up on the next tick (cl_fixup)
 cl_fxv:     .space 16                   | ... the value
-cl_cph:     .byte 0                     | CL34: the cued slot's arrows in their on phase (cl_cblink)
+cl_cph:     .byte 0                     | the blink clock's on phase (CLYPS 2: the cued text and the flashing LEDs, cl_cblink)
 cl_pk:      .byte 0                     | CL35: the page keys held for a peek (bit k = 0x22 + k)
 cl_pkw:     .byte 0                     | CL36: a peek released inside the double-tap window, the return pending
 cl_wassu:   .byte 0                     | CL36: SETUP was open when Clyps opened (its WIN_NEW closed it): the peek reopens it
@@ -10307,7 +10239,6 @@ cl_cq:      .long -1                    | CL34: the active track's cued slot, as
 cl_hidw:    .long 0                     | CL37: the SETUP window hidden under Clyps' (cl_hideunder)
             .align 2
 cl_ptngo:   .byte 0                     | 0x80 | N: a pattern reload finished, go to pattern N (cl_ptnswitch)
-cl_boxreq:  .byte 0                     | a card reload: the box home at the UI tail (cl_boxhome)
 cl_self:    .byte 0                     | ORIG PTN+PART playing: a pattern change to itself is pending
 cl_wpart:   .byte 0                     | the rest of a Part changed (cl_slrest, a card pattern): its whole mirror
 cl_wslab:   .byte 0                     | a NORMAL -> PER TRACK conversion: the mirror owes the whole slab

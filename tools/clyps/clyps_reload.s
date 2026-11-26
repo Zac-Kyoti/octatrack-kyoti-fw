@@ -549,7 +549,7 @@ rj_papply:
 rj_ok:
 |   what the card brought is no Clyps load any more (the user, 2026-11-05): the reloaded tracks' provenance
 |   off -- a track: its own; a pattern: every track homed on it -- so their box / LEDs go to the pattern's
-|   own slot (cl_boxreq: cl_boxhome at the UI tail)
+|   own slot
     cmpi.l  #RQ_PTN,%d7
     beq.b   rj_hp
     moveq   #0,%d0
@@ -586,8 +586,6 @@ rj_hpn:
     subq.l  #1,%d1
     bne.b   rj_hpl
 rj_hd:
-    moveq   #1,%d0
-    move.b  %d0,cl_boxreq
     moveq   #0,%d0                      | the UI follows: the active track's post (SRAM, dirty,
     move.b  CUR_TRACK,%d0               | the pages)
     andi.l  #7,%d0
