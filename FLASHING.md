@@ -131,6 +131,7 @@ unit that boots; if it doesn't, use §3b.
 | RELEASE CANDIDATE RC1 (WIP: VRG3 + the `[BANK]` trigless-lock LED change): KYOTI V1.8BC / V1.8C / V1.8, VARISPEED_EMUS, VARISPEED, BATCH_BUGFIXES | `KY18BC RC1` / `KY18C RC1` / `KY18 RC1`, `140CVEMRC1`, `140C_VRRC1`, `140CFIXRC1` |
 | RELEASE CANDIDATE RC3 (WIP: RC2 + the BLKPYRAMD switch-blip fix): KYOTI V1.8BC, BLACKPYRAMIDS_303 | `KY18BC RC3`, `140C_BPRC3` |
 | RELEASE CANDIDATE RC2 (WIP: RC1 + ERASE on MIDI tracks + the BLKPYRAMD chooser fix): KYOTI V1.8BC / V1.8C / V1.8, ERASE_EMPTY_TRIGLESS_LOCKS, BLACKPYRAMIDS_303 | `KY18BC RC2` / `KY18C RC2` / `KY18 RC2`, `140C_ERRC2`, `140C_BPRC2` |
+| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2-2` / `KY18C C2-2` / `CLYPS C2-2` |
 | ERASE_EMPTY_TRIGLESS_LOCKS and the BATCH_BUGFIXES builds | `1.40C` (stock string — check by behaviour) |
 | a feature + BATCH_BUGFIXES | `BUG_` + the feature (`BUG_MUTEDT`, `BUG_DJV7`, `BUG_SC3X`, `BUG_RL3`, `BUG_QLREC`, `BUG_TRIGLK`, `BUG_RTM`, `BUG_BP303`, `BUG_VARI`, `BUG_VEM10`) |
 
@@ -143,6 +144,21 @@ quick check for each:
   as `KY18 RLC2` (mainos `fb40d210…`, the final's byte for byte; the name is applied at the wrap), [PTN] / [BANK] + TRACK
   toasts, MIDI side, several TRACKs in one hold. The standalone RELOAD image (`140C_RL`, `.bin` `7c465cdb…`, mainos
   `92f7f2d1…`) carries the same RELOAD code and was not flashed as such.
+- **CLYPS 2 `C2-2` walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md` rev 3;
+  KYOTI V1.8BC form `out/c2/OCTATRACK_OS1.40C_KYOTI_V1.8BC.syx`, OS VERSION `KY18BCC2-2`). Everything else as CL47c;
+  in Clyps, on a saved project with several patterns:
+  1. Edit pattern A02 (a trig), go back to A01. Hold `[FUNC]`, then `[PTN]`: header `PTN LOAD: ORIG PTN`, the grid =
+     bank A's patterns as loaded. Press trig 2: A02's slot flashes, its text blinks until the change lands (CHAIN
+     AFTER); A02 plays as loaded (your edit gone).
+  2. The same with `[PTN]` first, then `[FUNC]`; and after a `[PTN]` tap (SELECT PATTERN latched): still the original.
+  3. Direct Jump Kyoti on (`[PTN]` + `[YES]`): `[FUNC]` + `[PTN]` + trig = an instant jump to the original.
+  4. On the pattern you are on: `[FUNC]` + `[PTN]` + its trig, or + `[YES]` = ORIG PTN (in place, flash, no message).
+     `[PTN]` + `[YES]` alone still toggles Direct Jump Kyoti.
+  5. `[PTN]` + `[BANK]` held: header `PTN LOAD: PROJ PTN`. + `[YES]`: the pattern you are on as saved on the card
+     (message `PATTERN A01` / `RELOADED FROM PROJ`). + trig: as before.
+  7. From outside Clyps: hold `[PTN]` + `[BANK]` (Clyps opens), press a trig or `[YES]`: it reloads as in 5, and Clyps
+     stays open (no more close after the quick gesture).
+  6. Page to another bank (`[BANK]` + arrows), `[FUNC]` + `[PTN]` + trig: a bank change to that pattern as loaded.
 - **PROMOTED FINAL 2026-11-25 (the author's word, 2026-11-24, after `KY18BCCLBH` passed every test):** CLYPS (CL47c),
   BLACKPYRAMIDS_303 (the machine-list silence and the switch-away blip fixed) and KYOTI V1.8 / V1.8C / V1.8BC. The
   finals' mainos are the tested builds' byte for byte (the OS VERSION is applied at the wrap): KYOTI V1.8BC
