@@ -451,6 +451,8 @@ ce_nsu:
     move.b  %d0,cl_open
     clr.b   cl_flash
     clr.w   cl_grp                      | no group (scope §1.9)
+    clr.b   cl_uok                      | CLYPS 2: nothing to undo at the open
+    clr.b   cl_undop
     clr.b   cl_cuh
     jsr     cl_gupd
     jsr     cl_flstop
@@ -669,6 +671,12 @@ cl_k_trig:
 | kt_card (d0 = bank << 8 | N): that pattern from the card -- the chord + trig, and (CLYPS 2) the chord + [YES] for
 | the pattern you are on
 kt_card:
+    move.l  %d0,-(%sp)                  | CLYPS 2: what the reload will change, for the undo
+    moveq   #15,%d1
+    and.l   %d0,%d1
+    lsr.l   #8,%d0
+    jsr     cl_usave
+    move.l  (%sp)+,%d0
     clr.l   -(%sp)                      | (no track)
     move.l  %d0,-(%sp)                  | bank << 8 | N
     pea     RQ_PTN
@@ -695,6 +703,7 @@ kt_go:
     clr.b   cl_ptfwd
     rts
 kt_slot:
+    jsr     cl_uplay                    | CLYPS 2: for the undo
     move.l  4(%sp),%d0                  | an execution: the active track takes the trig's slot, every other
     andi.l  #15,%d0                     | member its own (cl_exec; the user, 2026-11-06)
     move.l  %d0,-(%sp)
@@ -731,6 +740,10 @@ kto_go:
     or.l    %d1,%d0
     move.l  %d0,-(%sp)                  | 0(sp) = bank << 8 | N
     move.l  4(%sp),%d0
+    move.l  %d1,-(%sp)
+    jsr     cl_usave                    | CLYPS 2: what the jump changes, for the undo
+    move.l  (%sp)+,%d1
+    move.l  4(%sp),%d0
     jsr     cl_origpat                  | d0 = bank, d1 = N
     move.l  (%sp),%d0
     addq.l  #8,%sp
@@ -760,6 +773,7 @@ cl_k_yes:
 .endif                                  | (keycode, event) are its arguments, in place)
     rts
 ky_noptn:
+    jsr     cl_uplay                    | CLYPS 2: for the undo
     pea     -1                          | an execution: each target its arrows, else its select box, else
     jsr     cl_exec                     | its original (cl_exec; the user, 2026-11-06)
     addq.l  #4,%sp
@@ -788,7 +802,7 @@ cl_k_no:
     bne.b   kn_out
     clr.b   cl_flash
     tst.b   cl_fn
-    bne.b   kn_out
+    bne.w   cl_undo                     | CLYPS 2: [FUNC]+[NO] = undo the last load
     tst.w   cl_grp
     beq.w   cl_close
     clr.w   cl_grp
@@ -1218,6 +1232,7 @@ kp_pat:
     bra.w   kt_card
 | kp_orig: ORIG PTN, the pattern you are on as loaded -- [FUNC]+[PTN] + [YES], or + its trig (CLYPS 2)
 kp_orig:
+    jsr     cl_uplay                    | CLYPS 2: for the undo
     jsr     cl_restorepat
 .ifdef BP_CLASH
     tst.b   cl_bpno                     | refused (cl_bpgate): no flash
@@ -1324,6 +1339,9 @@ ktr_t:
     lea     -16(%sp),%sp
     movem.l %d2-%d5,(%sp)
     move.l  %d1,%d4                     | d4 = kind (RQ_TRKSEQ / RQ_TRKFULL)
+    move.l  %d0,%d2
+    jsr     cl_uplay                    | CLYPS 2: for the undo (a later TRACK in the same hold: taken again --
+    move.l  %d2,%d0                     | before IT; the earlier ones are still on their way)
     move.l  %d0,%d2                     | d2 = t
     moveq   #1,%d3
     lsl.l   %d2,%d3                     | d3 = the tracks: t ...
@@ -3552,6 +3570,12 @@ ty_ng:
     beq.w   ty_done
 ty_bpok:
 .endif
+    tst.l   %d4                         | CLYPS 2: a temp reload (inside Clyps) can be undone
+    beq.b   ty_nu
+    tst.b   cl_open
+    beq.b   ty_nu
+    jsr     cl_uplay
+ty_nu:
     jsr     cl_bbeg
     moveq   #0,%d2
     moveq   #0,%d5                      | d5 = how many were done
@@ -4754,118 +4778,26 @@ cl_origpat:
     movem.l %d2-%d7/%a2-%a5,(%sp)
     move.l  %d0,%d6                     | d6 = bank
     move.l  %d1,%d7                     | d7 = N
-|   the card's pending generation goes (cl_rlreq's rr_new)
-    moveq   #0,%d0
-    move.b  rq_gen,%d0
-    addq.l  #1,%d0
-    move.b  %d0,rq_gen
-    tst.b   rq_kind
-    beq.b   op_nq
-    moveq   #1,%d0
-    move.b  %d0,rq_void
-op_nq:
-    move.w  #0xffff,%d0
-    move.w  %d0,rq_tgt
-    clr.w   rq_seqm
-    clr.w   rq_fullm
-    clr.b   rq_ptnr
-    clr.b   rq_stok
-    clr.b   rq_arm
-    clr.b   rq_live
-    clr.b   rq_need
-    clr.b   rq_msg
-    clr.b   cl_ptngo
-    jsr     cl_dropcard
-|   the slab: the original, keeping the live bytes the bank file never holds (each audio record's +0x899, the tail
-|   +0x8e5c..), as the card's reload keeps them -- else the restored pattern would differ there and read edited
+    jsr     cl_cardvoid
     move.l  %d6,%d0
     move.l  %d7,%d1
     jsr     cl_snapslab
     movea.l %a0,%a3                     | a3 = the original slab
-    move.l  %d7,-(%sp)
-    move.l  %d6,-(%sp)
-    jsr     cl_slab
-    addq.l  #8,%sp
-    movea.l %a0,%a4                     | a4 = the live slab
-    lea     cl_obuf,%a2
-    move.l  #0x899,%d0
-op_k1:
-    move.b  (%a4,%d0.l),%d1
-    move.b  %d1,(%a2)+
-    addi.l  #TRAC_A,%d0
-    cmpi.l  #8*TRAC_A,%d0
-    bcs.b   op_k1
-    move.l  #0x8e5c,%d0
-op_k2:
-    move.b  (%a4,%d0.l),%d1
-    move.b  %d1,(%a2)+
-    addq.l  #1,%d0
-    cmpi.l  #PATSTRIDE,%d0
-    bcs.b   op_k2
-    pea     PATSTRIDE
-    move.l  %a3,-(%sp)
-    move.l  %a4,-(%sp)
-    jsr     MEMCPY
-    lea     12(%sp),%sp
-    lea     cl_obuf,%a2
-    move.l  #0x899,%d0
-op_r1:
-    move.b  (%a2)+,%d1
-    move.b  %d1,(%a4,%d0.l)
-    addi.l  #TRAC_A,%d0
-    cmpi.l  #8*TRAC_A,%d0
-    bcs.b   op_r1
-    move.l  #0x8e5c,%d0
-op_r2:
-    move.b  (%a2)+,%d1
-    move.b  %d1,(%a4,%d0.l)
-    addq.l  #1,%d0
-    cmpi.l  #PATSTRIDE,%d0
-    bcs.b   op_r2
-|   the Part it links to as loaded, whole (rj_ptn): applied when it is the one sounding, else marked
     move.l  %d6,%d0
     move.l  %d7,%d1
     movea.l #SNAPB,%a1
     jsr     cl_partin
     movea.l %a0,%a5                     | a5 = the original Part
     move.l  %d6,%d0
-    move.l  %d7,%d1
-    movea.l #BLOB,%a1
-    jsr     cl_partin                   | the restored link: a0 = that live Part, d0 = its index
-    movea.l %a0,%a2
-    move.l  %d0,%d2
-    pea     PARTSZ
-    move.l  %a5,-(%sp)
-    move.l  %a2,-(%sp)
-    jsr     MEMCPY
-    lea     12(%sp),%sp
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    cmp.l   %d6,%d0
-    bne.b   op_pmk                      | another bank's Part never sounds: stock applies it at the landing
-    moveq   #0,%d0
-    move.b  RL_CURPART,%d0
-    cmp.l   %d2,%d0
-    beq.b   op_papply
-op_pmk:
-    move.l  %d2,%d3
-    moveq   #0,%d4                      | the whole Part
-    move.l  %d6,%d0
-    jsr     cl_pmarkb
-    bra.b   op_box
-op_papply:
-    move.l  %d2,-(%sp)
-    move.l  %d6,-(%sp)
-    jsr     RL_PARTAPP                  | the Part sounding: applied, and cl_postpart marks it
-    addq.l  #8,%sp
-    moveq   #1,%d0
-    move.b  %d0,cl_wpart
-    jsr     cl_trk
-    lea     cl_postf,%a0
-    moveq   #1,%d1
-    move.b  %d1,(%a0,%d0.l)
+    lsl.l   #4,%d0
+    add.l   %d7,%d0
+    lsl.l   #4,%d0
+    moveq   #NAME_W,%d1
+    muls.l  %d1,%d0
+    addi.l  #NAMESNAP,%d0
+    movea.l %d0,%a2                     | a2 = its names as loaded
+    jsr     cl_pwrite
 |   no Clyps load on it any more: its select-box records and every box homed on it go (rj_hp)
-op_box:
     move.l  %d6,%d0
     lsl.l   #4,%d0
     add.l   %d7,%d0
@@ -4895,6 +4827,128 @@ op_hn:
     bne.b   op_hl
     moveq   #1,%d0
     move.b  %d0,cl_boxreq
+|   and the OT goes to it (the card's own switch, at once here: nothing is left to wait for)
+    move.b  %d6,%d0
+    move.b  %d0,rq_jbk
+    move.l  %d7,%d0
+    ori.l   #0x80,%d0
+    move.b  %d0,cl_ptngo
+    jsr     cl_ptnswitch
+    movem.l (%sp),%d2-%d7/%a2-%a5
+    lea     40(%sp),%sp
+    rts
+
+| cl_cardvoid: a card generation's pending work goes, as a newer card request would make it go (cl_rlreq's rr_new):
+| its landings, its switch; a read posted and not started is voided (rq_void: it runs stale), a running one is stale by
+| the generation. UI task. Uses d0-d1/a0-a1.
+cl_cardvoid:
+    moveq   #0,%d0
+    move.b  rq_gen,%d0
+    addq.l  #1,%d0
+    move.b  %d0,rq_gen
+    tst.b   rq_kind
+    beq.b   cv_nq
+    moveq   #1,%d0
+    move.b  %d0,rq_void
+cv_nq:
+    move.w  #0xffff,%d0
+    move.w  %d0,rq_tgt
+    clr.w   rq_seqm
+    clr.w   rq_fullm
+    clr.b   rq_ptnr
+    clr.b   rq_stok
+    clr.b   rq_arm
+    clr.b   rq_live
+    clr.b   rq_need
+    clr.b   rq_msg
+    clr.b   cl_ptngo
+    jmp     cl_dropcard
+
+| cl_pwrite (d6 = bank, d7 = N, a3 = a slab, a5 = a Part, a2 = 16 names; UI task): pattern N written from those --
+| the card job's writes for another pattern (rj_ptn .. rj_lv): the slab (keeping the live bytes the bank file never
+| holds: each audio record's +0x899, the tail +0x8e5c..), the Part at the restored link (applied when it is the one
+| sounding, else marked), the SRAM mirror, the names. Keeps d2-d7/a2-a6.
+cl_pwrite:
+    lea     -32(%sp),%sp
+    movem.l %d2-%d5/%a2-%a5,(%sp)
+    move.l  %d7,-(%sp)
+    move.l  %d6,-(%sp)
+    jsr     cl_slab
+    addq.l  #8,%sp
+    movea.l %a0,%a4                     | a4 = the live slab
+    lea     cl_obuf,%a1
+    move.l  #0x899,%d0
+op_k1:
+    move.b  (%a4,%d0.l),%d1
+    move.b  %d1,(%a1)+
+    addi.l  #TRAC_A,%d0
+    cmpi.l  #8*TRAC_A,%d0
+    bcs.b   op_k1
+    move.l  #0x8e5c,%d0
+op_k2:
+    move.b  (%a4,%d0.l),%d1
+    move.b  %d1,(%a1)+
+    addq.l  #1,%d0
+    cmpi.l  #PATSTRIDE,%d0
+    bcs.b   op_k2
+    pea     PATSTRIDE
+    move.l  %a3,-(%sp)
+    move.l  %a4,-(%sp)
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    lea     cl_obuf,%a1
+    move.l  #0x899,%d0
+op_r1:
+    move.b  (%a1)+,%d1
+    move.b  %d1,(%a4,%d0.l)
+    addi.l  #TRAC_A,%d0
+    cmpi.l  #8*TRAC_A,%d0
+    bcs.b   op_r1
+    move.l  #0x8e5c,%d0
+op_r2:
+    move.b  (%a1)+,%d1
+    move.b  %d1,(%a4,%d0.l)
+    addq.l  #1,%d0
+    cmpi.l  #PATSTRIDE,%d0
+    bcs.b   op_r2
+    move.l  %d6,%d0
+    move.l  %d7,%d1
+    movea.l #BLOB,%a1
+    jsr     cl_partin                   | the restored link: a0 = that live Part, d0 = its index
+    move.l  %a2,-(%sp)                  | (the names)
+    movea.l %a0,%a2
+    move.l  %d0,%d2
+    pea     PARTSZ
+    move.l  %a5,-(%sp)
+    move.l  %a2,-(%sp)
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    cmp.l   %d6,%d0
+    bne.b   op_pmk                      | another bank's Part never sounds: stock applies it at the landing
+    moveq   #0,%d0
+    move.b  RL_CURPART,%d0
+    cmp.l   %d2,%d0
+    beq.b   op_papply
+op_pmk:
+    move.l  %d2,%d3
+    moveq   #0,%d4                      | the whole Part
+    move.l  %d6,%d0
+    jsr     cl_pmarkb
+    bra.b   op_post
+op_papply:
+    move.l  %d2,-(%sp)
+    move.l  %d6,-(%sp)
+    jsr     RL_PARTAPP                  | the Part sounding: applied, and cl_postpart marks it
+    addq.l  #8,%sp
+    moveq   #1,%d0
+    move.b  %d0,cl_wpart
+    jsr     cl_trk
+    lea     cl_postf,%a0
+    moveq   #1,%d1
+    move.b  %d1,(%a0,%d0.l)
+op_post:
     jsr     cl_trk                      | the UI follows: the active track's post (rj_pb)
     moveq   #1,%d1
     lsl.l   %d0,%d1
@@ -4918,35 +4972,225 @@ op_hn:
     jsr     MEMCPY
     lea     12(%sp),%sp
 op_nm:
-|   its 16 names as loaded (the names snapshot; the card's reload brings the card's)
+    movea.l (%sp)+,%a1                  | the names
     tst.b   cl_namesok
-    beq.b   op_sw
+    beq.b   op_out
     move.l  %d6,%d0
     lsl.l   #4,%d0
     add.l   %d7,%d0
     lsl.l   #4,%d0
     moveq   #NAME_W,%d1
     muls.l  %d1,%d0
-    pea     16*NAME_W
-    move.l  %d0,%d1
-    addi.l  #NAMESNAP,%d1
-    move.l  %d1,-(%sp)
     addi.l  #NAMES,%d0
+    pea     16*NAME_W
+    move.l  %a1,-(%sp)
     move.l  %d0,-(%sp)
     jsr     MEMCPY
     lea     12(%sp),%sp
-|   and the OT goes to it (the card's own switch, at once here: nothing is left to wait for)
-op_sw:
-    move.b  %d6,%d0
+op_out:
+    movem.l (%sp),%d2-%d5/%a2-%a5
+    lea     32(%sp),%sp
+    rts
+
+| ---------------------------------------------------------------- CLYPS 2: undo the last load ([FUNC]+[NO])
+| The author, 2026-11-25: [FUNC]+[NO] puts back the state just before the last load made inside Clyps since it opened
+| (one level; nothing to undo: nothing). Every load first takes cl_usave of the pattern it changes -- the pattern you
+| are on, or for a jump (card / original of another pattern) that pattern -- its slab, its Part, its names, and every
+| track's provenance and that pattern's select-box row. The undo, on the pattern you are on: staged in the card stage
+| and landed as the card's reload of it lands (cl_togarm SRC_CARD: in place, legato, the next step its tracks share;
+| no card toast), the provenance put back once it is out (cl_undop, the UI tail); a jump that landed also goes back to
+| where you were (stock's cue / DIRECT JUMP). Another pattern (a jump still cued, or you moved on): written back now
+| (cl_pwrite) and its cue cancelled. A card read in progress (it writes the stage): refused this time.
+| cl_usave (d0 = bank, d1 = pattern): keeps d2-d7/a2-a6. cl_uplay: the pattern you are on.
+cl_uplay:
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    moveq   #0,%d1
+    move.b  ACT_PAT,%d1
+cl_usave:
+    lea     -16(%sp),%sp
+    movem.l %d2-%d3/%a2-%a3,(%sp)
+    move.l  %d0,%d2
+    move.l  %d1,%d3
+    move.b  %d2,cl_ubk
+    move.b  %d3,cl_upt
+    move.b  PLAY_BANK,%d0
+    move.b  %d0,cl_upb
+    move.b  ACT_PAT,%d0
+    move.b  %d0,cl_upp
+    move.l  %d3,-(%sp)
+    move.l  %d2,-(%sp)
+    jsr     cl_slab
+    addq.l  #8,%sp
+    pea     PATSTRIDE
+    move.l  %a0,-(%sp)
+    pea     UNDO_SLAB
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    move.l  %d2,%d0
+    move.l  %d3,%d1
+    movea.l #BLOB,%a1
+    jsr     cl_partin
+    pea     PARTSZ
+    move.l  %a0,-(%sp)
+    pea     UNDO_PART
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    move.l  %d2,%d0
+    lsl.l   #4,%d0
+    add.l   %d3,%d0
+    lsl.l   #4,%d0
+    move.l  %d0,%d1
+    lea     cl_bxt,%a0
+    adda.l  %d1,%a0
+    lea     cl_ubx,%a1
+    moveq   #16,%d1
+us_bx:
+    move.b  (%a0)+,(%a1)+
+    subq.l  #1,%d1
+    bne.b   us_bx
+    moveq   #NAME_W,%d1
+    muls.l  %d1,%d0
+    addi.l  #NAMES,%d0
+    pea     16*NAME_W
+    move.l  %d0,-(%sp)
+    pea     UNDO_NAMES
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    lea     cl_src,%a0
+    lea     cl_usrc,%a1
+    moveq   #64,%d1                     | cl_src and cl_home (32 B each, adjacent), as their copies
+us_pv:
+    move.b  (%a0)+,(%a1)+
+    subq.l  #1,%d1
+    bne.b   us_pv
+    moveq   #1,%d0
+    move.b  %d0,cl_uok
+    movem.l (%sp),%d2-%d3/%a2-%a3
+    lea     16(%sp),%sp
+    rts
+| cl_uprov: the provenance and the select-box row as they were (cl_usave). Uses d0-d1/a0-a1.
+cl_uprov:
+    lea     cl_usrc,%a0
+    lea     cl_src,%a1
+    moveq   #64,%d1
+up_pv:
+    move.b  (%a0)+,(%a1)+
+    subq.l  #1,%d1
+    bne.b   up_pv
+    moveq   #0,%d0
+    move.b  cl_ubk,%d0
+    lsl.l   #4,%d0
+    moveq   #0,%d1
+    move.b  cl_upt,%d1
+    add.l   %d1,%d0
+    lsl.l   #4,%d0
+    lea     cl_bxt,%a1
+    adda.l  %d0,%a1
+    lea     cl_ubx,%a0
+    moveq   #16,%d1
+up_bx:
+    move.b  (%a0)+,(%a1)+
+    subq.l  #1,%d1
+    bne.b   up_bx
+    moveq   #1,%d0
+    move.l  %d0,RDRAW
+    rts
+| cl_undo ([FUNC]+[NO] in Clyps)
+cl_undo:
+    tst.b   cl_uok
+    beq.w   ud_out
+    tst.b   rq_busy
+    bne.w   ud_out                      | a card read is writing the stage: not now
+    clr.b   cl_uok
+    lea     -40(%sp),%sp
+    movem.l %d2-%d7/%a2-%a5,(%sp)
+    jsr     cl_cardvoid
+    moveq   #0,%d6
+    move.b  cl_ubk,%d6                  | d6 = bank
+    moveq   #0,%d7
+    move.b  cl_upt,%d7                  | d7 = pattern
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    cmp.l   %d6,%d0
+    bne.w   ud_away
+    moveq   #0,%d0
+    move.b  ACT_PAT,%d0
+    cmp.l   %d7,%d0
+    bne.w   ud_away
+|   the pattern you are on: in place, as the card's reload of it
+    pea     PATSTRIDE
+    pea     UNDO_SLAB
+    pea     RQ_SLAB
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    pea     PARTSZ
+    pea     UNDO_PART
+    pea     RQ_PART
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    pea     16*NAME_W
+    pea     UNDO_NAMES
+    pea     rq_nst
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    move.b  rq_gen,%d0
+    move.b  %d0,rq_sgen
+    moveq   #1,%d0
+    move.b  %d0,rq_stok
+    clr.b   rq_msg                      | no card toast
+    jsr     cl_ptncancel                | a pattern change cued meanwhile goes (restoring cancels)
+    pea     SRC_CARD
+    jsr     cl_togarm
+    addq.l  #4,%sp
+    clr.b   rq_msg
+    clr.b   cl_ctoast
+    moveq   #1,%d0
+    move.b  %d0,cl_undop                | the provenance back once it is out (cl_uitail)
+    move.b  cl_upb,%d0                  | a jump that landed: back where you were
+    cmp.b   %d6,%d0
+    bne.b   ud_back
+    move.b  cl_upp,%d0
+    cmp.b   %d7,%d0
+    beq.b   ud_fx
+ud_back:
+    move.b  cl_upb,%d0
     move.b  %d0,rq_jbk
-    move.l  %d7,%d0
+    moveq   #0,%d0
+    move.b  cl_upp,%d0
     ori.l   #0x80,%d0
     move.b  %d0,cl_ptngo
     jsr     cl_ptnswitch
+    bra.b   ud_fx
+|   another pattern: written back now, a cued change to it cancelled
+ud_away:
+    move.b  PEND_BANK,%d0
+    cmp.b   %d6,%d0
+    bne.b   ud_w
+    move.b  PEND_PAT,%d0
+    cmp.b   %d7,%d0
+    bne.b   ud_w
+    jsr     cl_ptncancel
+ud_w:
+    movea.l #UNDO_SLAB,%a3
+    movea.l #UNDO_PART,%a5
+    movea.l #UNDO_NAMES,%a2
+    jsr     cl_pwrite
+    jsr     cl_uprov
+ud_fx:
+    move.l  %d6,%d0                     | its slot flashes; "LOAD UNDONE"
+    lsl.l   #8,%d0
+    or.l    %d7,%d0
+    jsr     cl_flcode
+    pea     TOAST_DUR
+    pea     cl_s_undo
+    jsr     TOAST
+    addq.l  #8,%sp
     movem.l (%sp),%d2-%d7/%a2-%a5
     lea     40(%sp),%sp
+    jmp     cl_refresh
+ud_out:
     rts
-
     .popsection
 
 | cl_cmpw (a0, a1, d0 = an even byte count) -> d0 = 0 equal, 1 not; a0/a1 advance. Uses d1.
@@ -7765,6 +8009,15 @@ cl_uitail:
     clr.b   cl_drq
     jsr     cl_draw                     | (Clyps closed meanwhile: cl_draw draws nothing)
 ut_ndq:
+    tst.b   cl_undop                    | CLYPS 2: an undo's landing is out -- the provenance as it was
+    beq.b   ut_nup
+    tst.w   cl_tog
+    bne.b   ut_nup
+    clr.b   cl_undop
+    jsr     cl_uprov
+    moveq   #1,%d0
+    move.b  %d0,cl_drq
+ut_nup:
     tst.b   cl_ptngo                    | a pattern reload from the card finished: go to that pattern
     beq.b   ut_ng
     jsr     cl_ptnswitch
@@ -9935,6 +10188,14 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_rqg:     .short 0                    | CLYPS 2: the tracks the [PTN] / [BANK] hold reloaded from the card
+cl_uok:     .byte 0                     | CLYPS 2: an undo is there (cl_usave) ...
+cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it
+cl_ubk:     .byte 0                     | ... the pattern it put back (bank, pattern)
+cl_upt:     .byte 0
+cl_upb:     .byte 0                     | ... the pattern playing at the load
+cl_upp:     .byte 0
+cl_ubx:     .space 16                   | ... that pattern's select-box row
+cl_usrc:    .space 64                   | ... cl_src + cl_home
 cl_cuh:     .byte 0                     | [CUE] held (our own press / release record)
 cl_gn:      .byte 0                     | cl_gord's entries
 cl_gpre:    .byte 0                     | the track (0..15) you were on when the group began
@@ -10121,6 +10382,7 @@ cl_s_ttrls: .asciz "TEMP TRKS RELOADED"    | 105 px (a toast line holds 113)
 cl_fmt_tmp: .asciz "%c%d %s"              | CLYPS 2: "T3 TEMP SAVED" / "M2 TEMP RELOADED" (at most ~98 px)
 cl_s_tsv:   .asciz "TEMP SAVED"
 cl_s_trl:   .asciz "TEMP RELOADED"
+cl_s_undo:  .asciz "LOAD UNDONE"
 cl_tbuf:    .space 24
 .ifdef BP_CLASH
             .align 2
@@ -10146,5 +10408,8 @@ cl_bss:
     .equ CVSAVE,      RQ_PART + PARTSZ + 2      | 256 x CV_W: what a Clyps conversion overwrote (cl_cvsave, CL25)
     .equ CV_W,        40
     .equ SHADOW,      CVSAVE + 256*CV_W         | 64 x PARTSZ: the Parts' slices as they were before Clyps (CL29)
-    .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ
+    .equ UNDO_SLAB,   SHADOW + 64*PARTSZ        | CLYPS 2: the undo's pattern (cl_usave) ...
+    .equ UNDO_PART,   UNDO_SLAB + PATSTRIDE     | ... its Part ...
+    .equ UNDO_NAMES,  UNDO_PART + PARTSZ        | ... its 16 names (+2: a multiple of 4)
+    .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + PATSTRIDE + PARTSZ + 16*NAME_W + 2
     .global CL_BSS_SIZE, cl_bss
