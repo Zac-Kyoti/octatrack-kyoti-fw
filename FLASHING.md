@@ -131,7 +131,7 @@ unit that boots; if it doesn't, use §3b.
 | RELEASE CANDIDATE RC1 (WIP: VRG3 + the `[BANK]` trigless-lock LED change): KYOTI V1.8BC / V1.8C / V1.8, VARISPEED_EMUS, VARISPEED, BATCH_BUGFIXES | `KY18BC RC1` / `KY18C RC1` / `KY18 RC1`, `140CVEMRC1`, `140C_VRRC1`, `140CFIXRC1` |
 | RELEASE CANDIDATE RC3 (WIP: RC2 + the BLKPYRAMD switch-blip fix): KYOTI V1.8BC, BLACKPYRAMIDS_303 | `KY18BC RC3`, `140C_BPRC3` |
 | RELEASE CANDIDATE RC2 (WIP: RC1 + ERASE on MIDI tracks + the BLKPYRAMD chooser fix): KYOTI V1.8BC / V1.8C / V1.8, ERASE_EMPTY_TRIGLESS_LOCKS, BLACKPYRAMIDS_303 | `KY18BC RC2` / `KY18C RC2` / `KY18 RC2`, `140C_ERRC2`, `140C_BPRC2` |
-| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2-2` / `KY18C C2-2` / `CLYPS C2-2` |
+| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2-7` / `KY18C C2-7` / `CLYPS C2-7` |
 | ERASE_EMPTY_TRIGLESS_LOCKS and the BATCH_BUGFIXES builds | `1.40C` (stock string — check by behaviour) |
 | a feature + BATCH_BUGFIXES | `BUG_` + the feature (`BUG_MUTEDT`, `BUG_DJV7`, `BUG_SC3X`, `BUG_RL3`, `BUG_QLREC`, `BUG_TRIGLK`, `BUG_RTM`, `BUG_BP303`, `BUG_VARI`, `BUG_VEM10`) |
 
@@ -159,6 +159,40 @@ quick check for each:
   7. From outside Clyps: hold `[PTN]` + `[BANK]` (Clyps opens), press a trig or `[YES]`: it reloads as in 5, and Clyps
      stays open (no more close after the quick gesture).
   6. Page to another bank (`[BANK]` + arrows), `[FUNC]` + `[PTN]` + trig: a bank change to that pattern as loaded.
+- **CLYPS 2 `C2-7` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
+  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2/OCTATRACK_OS1.40C_KYOTI_V1.8BC.syx`
+  (`KY18BCC2-7`); image B (part K only) = RELOAD_FROM_PROJECT `out/c2/OCTATRACK_OS1.40C_RELOAD_FROM_PROJECT.syx`
+  (`140C_RL`). A saved project with several patterns in bank A, named sequences, T1-T4 with different sequences.
+  **A. Jump to an original** ([FUNC] + [PTN] + trig). A1 edit A02, go to A01; hold [FUNC] then [PTN]: header
+  `PTN LOAD: ORIG PTN`, the grid = bank A as loaded. Trig 2: A02's slot flashes, its text blinks until CHAIN AFTER, A02
+  plays as loaded. A2 the same with [PTN] first. A3 tap [PTN] alone (SELECT PATTERN), then [FUNC] + [PTN] + trig: still the
+  original. A4 Direct Jump on: the jump is instant. A5 page to bank B ([BANK] + arrows), [FUNC] + [PTN] + trig: a bank change
+  to it as loaded. A6 on the pattern you are on, [FUNC] + [PTN] + its trig: ORIG PTN in place.
+  **B. ORIG PTN / card of the pattern you are on.** B1 [FUNC] + [PTN] + [YES]: the pattern you are on as loaded (in place,
+  flash, no message); [PTN] + [YES] alone still toggles Direct Jump. B2 [PTN] + [BANK] held: header `PTN LOAD: PROJ PTN`; +
+  [YES]: the pattern you are on as saved (`PATTERN A01` / `RELOADED FROM PROJ`); + trig: that pattern from the card, as before.
+  **C. The opening chord.** From outside Clyps hold [PTN] + [BANK] (Clyps opens) + a trig or [YES]: it reloads as in B2
+  and Clyps stays open.
+  **D. Card track reloads.** D1 view on T1, [PTN] + T3: no flash, header `T3 LOAD: PROJ TRK SEQ`, toast `T3 SEQ` /
+  `RELOADED FROM PROJ`. D2 [BANK] + T1 (the viewed track): flash, `T1 FULL`. D3 hold [PTN], press T2, T3, T4: all three
+  reload, toast `TRK SEQS`, header `MULTI LOAD: PROJ TRK SEQ`; [BANK] + several: `TRKS FULL`. D4 MIDI side: `M2 SEQ`.
+  **E. Multi.** Build T1 + T2 ([CUE] + TRACK). E1 hold T1 + [YES]: both temp-saved (`TEMP TRKS SAVED`). E2 edit both, hold T2 +
+  [NO]: both back (`TEMP TRKS RELOADED`, `MULTI LOAD: TEMP TRKS`). E3 [PTN] + T1: both from the card (`TRK SEQS`). E4 [PTN] + T5
+  (not a member): T5 alone. E5 loads / ORIG on all members as before.
+  **F. Temp toasts.** One track: `T3 TEMP SAVED` / `T3 TEMP RELOADED` (`M2 ...` on MIDI), inside and outside Clyps.
+  **G. Undo** ([FUNC] + [NO]). G1 right after opening Clyps: `NOTHING TO UNDO`. G2 a slot load on T1, then [FUNC] + [NO]:
+  `UNDO LOAD`, T1 back exactly, its box back; a second [FUNC] + [NO]: `NOTHING TO UNDO`. G3 the same after a FULL load (the
+  sound back), an ORIG, a temp reload, a card track reload, ORIG PTN, and a Multi load (every member back). G4 load a slot, then
+  re-fire the same slot (nothing changes): [FUNC] + [NO] still undoes the first load. G5 playing, Direct Jump off and on:
+  the undo lands legato on the next step, no restart. G6 a load, then a pattern change (any: pick, jump, Direct Jump), then
+  [FUNC] + [NO]: `NOTHING TO UNDO`. G7 a load, close Clyps, open it: `NOTHING TO UNDO`.
+  **H. Names with stock copy / paste / clear** (outside or inside Clyps). H1 GRID REC on: name T1's sequence (in Clyps
+  [FUNC] + [BANK]), [FUNC] + REC on T1 (copy), go to T2, [FUNC] + STOP (paste): T2 shows T1's name; [FUNC] + STOP again
+  (undo): T2's old name back; again: pasted. H2 [FUNC] + PLAY on T2 (clear): no name; again (undo): back. H3 GRID REC off:
+  copy a pattern, paste it on another: its 16 names come along; undo: the old names back; clear the pattern: no names; undo:
+  back. H4 after a clear, ORIG of that track brings the name as loaded; a card reload the name as saved.
+  **K. Standalone RELOAD FROM PROJECT** (image B). [PTN] + T3: toast `T3 SEQ` / `RELOADED FROM PROJ`; [BANK] + T3: `T3 FULL`;
+  hold [PTN], press T2 + T4 before it lands: `TRK SEQS`; [BANK] + several: `TRKS FULL`; MIDI side `M2 ...`.
 - **PROMOTED FINAL 2026-11-25 (the author's word, 2026-11-24, after `KY18BCCLBH` passed every test):** CLYPS (CL47c),
   BLACKPYRAMIDS_303 (the machine-list silence and the switch-away blip fixed) and KYOTI V1.8 / V1.8C / V1.8BC. The
   finals' mainos are the tested builds' byte for byte (the OS VERSION is applied at the wrap): KYOTI V1.8BC
