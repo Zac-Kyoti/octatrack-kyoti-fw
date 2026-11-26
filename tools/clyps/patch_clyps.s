@@ -471,8 +471,8 @@ ce_fail:
 cl_close:
     tst.b   cl_open
     beq.w   cc_out
-    moveq   #0,%d0                      | CL42: the screen's arrows into their track's record -- while closed the
-    move.b  cl_lastt,%d0                | records are what landings hide (cl_ychk / cl_phide) and the open loads
+    moveq   #0,%d0                      | CL42: the screen's arrows into their track's record (the open loads them)
+    move.b  cl_lastt,%d0
     jsr     cl_psave
     clr.b   cl_open
     clr.b   cl_pkw                      | CL36: no deferred return
@@ -539,11 +539,8 @@ cl_vplay:
 | not there) and tuck again back home; moved meanwhile (cl_pshow), they show wherever. None: nothing.
 | Uses d0.
 cl_pfollow:
-    tst.b   cl_pmoved
-    beq.b   pf_out
-    move.b  cl_bank,%d0
+    move.b  cl_bank,%d0                 | CLYPS 2: the arrows are always shown, in the bank viewed
     move.b  %d0,cl_sbank
-pf_out:
     rts
 
 | UP 0x33 / DOWN 0x20: the box through 1..16 -> ORIG -> 1, wrapping, auto-repeat (hold events).
@@ -1877,19 +1874,10 @@ cl_srccode:
 sc2_out:
     rts
 
-| cl_boxhome: the select box on the active track's sequence (cl_srccode). Opening Clyps and every change of
-| the viewed track; moving it within a view is free (the user, 2026-11-04). CL41 (the user, 2026-11-21): the
-| shown bank stays. CL44b (the user, 2026-11-22): a track without arrows has none shown until an arrow press -- the
-| unseen cursor waits on the select box when it is in the bank viewed, else on the highlight when that is in view
-| (else the box's slot number), so the first arrow starts there; it follows the loads (cl_ychk / ex2_cur). Uses d0, d1, a0.
+| cl_boxhome: a track without arrows of its own (no record): they start on its select box when that is in the bank
+| viewed, else on the highlight when that is in view (else the box's slot number). CLYPS 2 (the author, 2026-11-25):
+| the arrows are always shown, nothing hides them. CL41: the shown bank stays. Uses d0, d1, a0.
 cl_boxhome:
-    clr.b   cl_pmoved                   | none shown -- nor in the active track's record (a card reload, the open
-    clr.b   cl_ysup                     | of a track without one)
-    jsr     cl_trk
-    lea     cl_pre,%a0
-    add.l   %d0,%d0
-    adda.l  %d0,%a0
-    bclr    #7,(%a0)
     jsr     cl_srccode
     move.l  %d0,%d1
     lsr.l   #8,%d1
@@ -2024,7 +2012,6 @@ cl_ptnpick:                             | 0x40056b60, stock's [PTN] + trig (d2 =
     jsr     cl_flcode                   | CL44b (the user, 2026-11-22): the pattern you are on too (a cancel / CURR
                                         | PTN+PRT) -- one rule: every execution flashes its slot
     move.l  (%sp)+,%d0
-    bsr.b   cl_xpat                     | CL45: and the arrows on it hide, as a landing there
     moveq   #1,%d0
     move.b  %d0,cl_drq
 pk3_r:
@@ -2033,20 +2020,6 @@ pk3_r:
 pk3_out:
     rts
 
-| cl_xpat (d0 = bank << 8 | slot): CL45 (the user, 2026-11-23) a pick of the pattern you are on lands nothing, yet
-| looks as a landing there: the arrows on it hide (cl_phide), as when a pattern lands. Uses d0-d1/a0.
-cl_xpat:
-    moveq   #0,%d1
-    move.b  PLAY_BANK,%d1
-    lsl.l   #8,%d1
-    move.b  ACT_PAT,%d1
-    andi.l  #0x0f0f,%d0
-    cmp.l   %d1,%d0
-    bne.b   xp_out
-    andi.l  #15,%d0
-    jmp     cl_phide
-xp_out:
-    rts
 
 | cl_bkpick (CL44, the user 2026-11-22): stock's [BANK] layer, its pattern pick (0x4007b37c, the second trig after
 | [BANK] + a bank's trig; args as pushed for 0x400a1030: bank, pattern) -- the cue as stock makes it; in Clyps the view
@@ -2077,8 +2050,7 @@ cl_bkpick:
     jsr     cl_flcode
     moveq   #HOV_CURRP,%d0              | CL45: no toast -- a toast's time
     jsr     cl_hset
-    move.l  (%sp)+,%d0
-    bsr.w   cl_xpat                     | CL45: your own pattern again -- the arrows on it hide
+    addq.l  #4,%sp
     bra.w   cl_refresh
 bk4_out:
     rts
@@ -2255,45 +2227,6 @@ pv3_out:
     lea     20(%sp),%sp
     rts
 
-| cl_tuck -> d0 = 1: the active track's arrows are hidden -- CL44b (the user, 2026-11-22): after an arrow press they
-| show, on the highlight, the select box or a cue's box too; an execution landing on their slot in the bank viewed
-| hides them (cl_ysup, cl_hc = that slot: cl_ychk / cl_phide); hidden, they show again the moment that mark (the
-| select box or the highlight) leaves cl_hc -- cl_ysup goes then, here -- or with the next arrow (cl_pshow), and
-| show in another bank than cl_hc's (CL42c: a mark covers them only in its bank). Keeps all but d0.
-cl_tuck:
-    tst.b   cl_ysup
-    beq.b   tk_vis
-    lea     -12(%sp),%sp
-    movem.l %d1-%d2/%a0,(%sp)
-    move.w  cl_hc,%d2
-    andi.l  #0x0f0f,%d2                 | d2 = the mark that hid them
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    lsl.l   #8,%d0
-    move.b  ACT_PAT,%d0
-    cmp.l   %d2,%d0
-    beq.b   tk_on                       | the highlight still there
-    jsr     cl_srccode
-    andi.l  #0x0f0f,%d0
-    cmp.l   %d2,%d0
-    beq.b   tk_on                       | the select box still there
-    clr.b   cl_ysup                     | it left: shown again, for good
-    moveq   #0,%d0
-    bra.b   tk_r
-tk_on:
-    moveq   #0,%d0
-    move.l  %d2,%d1
-    lsr.l   #8,%d1
-    cmp.b   cl_sbank,%d1
-    bne.b   tk_r                        | another bank than the mark's: shown
-    moveq   #1,%d0
-tk_r:
-    movem.l (%sp),%d1-%d2/%a0
-    lea     12(%sp),%sp
-    rts
-tk_vis:
-    moveq   #0,%d0
-    rts
 
 cl_playing:
     jsr     cl_trk
@@ -2631,9 +2564,6 @@ cl_cueload:
     bne.b   lo_go
 lo_same:
     jsr     cl_provset
-    moveq   #1,%d0                      | CL45 (the user, 2026-11-23): an execution onto / from the slot under the
-    lsl.l   %d3,%d0                     | arrows hides them though nothing lands -- as a landing would (cl_ychk:
-    jsr     cl_ychk                     | cl_hc, the LED), at once (nothing is cued)
     bra.w   lo_cancel
 lo_go:
     moveq   #1,%d0                      | CLYPS 2: a load that changes something (the undo's commit, cl_ucommit)
@@ -2950,11 +2880,7 @@ ex2_trig:
     or.l    %d7,%d3
     bra.w   ex2_have
 ex2_act:
-    tst.b   cl_pmoved
-    beq.b   ex2_none
-    moveq   #0,%d3                      | the active track's arrows: shown, or hidden under the box / the highlight
-                                        | there -- that slot then, with its flash (CL43 D1 / D3; CL44b: hidden
-                                        | arrows are always under their mark in the bank shown, cl_tuck)
+    moveq   #0,%d3                      | the active track's arrows (CLYPS 2: always shown)
     move.b  cl_sbank,%d3
     lsl.l   #8,%d3
     move.b  cl_cur,%d3
@@ -2969,25 +2895,6 @@ ex2_rec:
     beq.b   ex2_box
     andi.l  #0x0f0f,%d3
     bra.b   ex2_have
-ex2_none:
-    move.l  %d2,%d0                     | CL34: the active track without arrows -- its select box if it has one,
-    jsr     cl_playt                    | else nothing: [YES] loads only what the screen shows (the user,
-    move.l  %d0,%d3                     | 2026-11-13; trigs load as always)
-    lsr.l   #8,%d0
-    cmpi.l  #16,%d0
-    bcc.w   ex2_n
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    lsl.l   #8,%d0
-    move.b  ACT_PAT,%d0
-    move.l  %d3,%d1
-    andi.l  #0x0f0f,%d1
-    cmp.l   %d0,%d1
-    beq.w   ex2_n
-    lsr.l   #8,%d1                      | CL44b: and only in the bank shown (CL43 D2: what you see -- its arrows
-    cmp.b   cl_bank,%d1                 | used to tuck under it, cl_atbox's bank test)
-    bne.w   ex2_n
-    bra.w   ex2_have
 ex2_box:
     move.l  %d2,%d0                     | its select box, else its own slot
     jsr     cl_playt
@@ -3074,25 +2981,12 @@ ex2_pn:
     cmp.l   %d1,%d0
     beq.b   ex2_hdr
     move.w  %d0,cl_fcode                | the flash on the loaded slot (the arrows stay where they are)
-    bsr.b   ex2_cur
     jsr     cl_flstart
     bra.b   ex2_out
 ex2_hdr:
     move.w  %d0,cl_fcode                | its own slot: CL34 (the user, 2026-11-13) the highlighted slot flashes,
-    bsr.b   ex2_cur                     | the header reads ORIG TRK SEQ / ALL steadily meanwhile
+                                        | the header reads ORIG TRK SEQ / ALL steadily meanwhile
     jsr     cl_florig
-    bra.b   ex2_out
-ex2_cur:                                | shown arrows: no load moves them (the user, 2026-11-07 / 11-12); none
-    tst.b   cl_pmoved                   | shown: the (unseen) cursor follows the load, the next arrow starts
-    bne.b   ec_out                      | there (CL22, as CL28)
-    move.b  %d0,%d1
-    andi.l  #15,%d1
-    move.b  %d1,cl_cur
-    move.l  %d0,%d1
-    lsr.l   #8,%d1
-    move.b  %d1,cl_sbank
-ec_out:
-    rts
 ex2_out:
     movem.l (%sp),%d2-%d7/%a2
     lea     28(%sp),%sp
@@ -3780,8 +3674,6 @@ pl_tp:
     clr.l   (%a0)+
     subq.l  #1,%d0
     bne.b   pl_tp
-    clr.b   cl_ysup
-    clr.b   cl_pmoved                   | (CL42: cl_close saves the screen's arrows -- none now)
     lea     cl_svalid,%a0               | ... and no saved sequence survives
     clr.l   (%a0)+
     clr.l   (%a0)+
@@ -5929,11 +5821,8 @@ tq_orig:
     movea.l #SNAPB,%a1
     jmp     cl_partin
 
-| cl_pshow: an arrow moved the pre-select box -- it shows until the next execution. Uses d0.
+| cl_pshow: an arrow moved the arrows -- into the track's record (a Multi with [CUE] held: every member's). Uses d0.
 cl_pshow:
-    clr.b   cl_ysup                     | an arrow: the solid yellow back on their slot (CL32)
-    moveq   #1,%d0
-    move.b  %d0,cl_pmoved
     tst.b   cl_cuh                      | [CUE] held with a group: every member's arrows to this slot (the
     beq.b   ps3_one                     | user, 2026-11-06: one slot for all, as before -- best of both)
     tst.w   cl_grp
@@ -5956,150 +5845,8 @@ ps3_one:
     jsr     cl_trk                      | [CUE] up: the active track's record only (each member its own)
     jmp     cl_psave
 
-| cl_ychk (d0 = the tracks that landed; UI task): a track whose pre-select arrows sit on the slot it plays now (the
-| slot under them has landed: cl_playt; an original / saved / card -> the playing pattern's own slot) loses their
-| solid yellow until the next arrow (the user, 2026-11-12) -- the active track's on screen (cl_ysup), another's in
-| its record (0x4000). Keeps d2-d7/a2-a6.
-cl_ychk:
-    lea     -16(%sp),%sp
-    movem.l %d2-%d4/%a2,(%sp)
-    move.l  %d0,%d4                     | d4 = the mask
-    moveq   #-1,%d3                     | CL42: Clyps closed -- the records only (cl_close saved the screen's)
-    move.b  PLAY_BANK,%d0               | ... and the bank viewed is the one it opens on
-    tst.b   cl_open
-    beq.b   yc_c
-    jsr     cl_trk
-    move.l  %d0,%d3                     | d3 = the active track
-    move.b  cl_bank,%d0
-yc_c:
-    move.b  %d0,cl_hvb                  | CL42 (the user): only a landing in the bank viewed hides arrows
-    moveq   #0,%d2
-yc_l:
-    btst    %d2,%d4
-    beq.w   yc_n
-    move.l  %d2,%d0
-    jsr     cl_playt                    | d0 = what it plays: bank << 8 | slot, or SRC_* << 8
-    move.l  %d0,%d1
-    lsr.l   #8,%d1
-    cmpi.l  #16,%d1
-    bcs.b   yc_s
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    lsl.l   #8,%d0
-    move.b  ACT_PAT,%d0
-yc_s:
-    andi.l  #0x0f0f,%d0
-    cmp.l   %d3,%d2
-    bne.b   yc_m
-    tst.b   cl_pmoved                   | the active track: the screen's arrows
-    beq.b   yc_t
-    tst.b   cl_ysup                     | CL44b: hidden ones stay where they are (they show when their mark
-    bne.b   yc_n                        | leaves, cl_tuck)
-    move.l  %d0,%d1                     | CL42 (the user): visible ones hide when the slot under them lands in
-    lsr.l   #8,%d1                      | the bank viewed (they follow the view: that is where they show)
-    cmp.b   cl_hvb,%d1
-    bne.b   yc_n
-    moveq   #15,%d1
-    and.l   %d0,%d1
-    cmp.b   cl_cur,%d1
-    bne.b   yc_n
-    move.w  %d0,cl_hc                   | CL44b: the mark that hides them
-    moveq   #1,%d0
-    move.b  %d0,cl_ysup
-    bra.b   yc_n
-yc_t:
-    move.b  %d0,%d1                     | none shown yet (CL44b): the unseen cursor follows the landing, so the
-    move.b  %d1,cl_cur                  | first arrow starts there (CL22 / CL28)
-    lsr.l   #8,%d0
-    move.b  %d0,cl_sbank
-    bra.b   yc_n
-yc_m:
-    lea     cl_pre,%a2                  | another track: its record
-    move.l  %d2,%d1
-    add.l   %d1,%d1
-    adda.l  %d1,%a2
-    moveq   #0,%d1
-    move.w  (%a2),%d1
-    btst    #15,%d1
-    beq.b   yc_n
-    move.l  %d0,%d1                     | CL42: a landing in the bank viewed, on their slot number
-    lsr.l   #8,%d1
-    cmp.b   cl_hvb,%d1
-    bne.b   yc_n
-    move.w  (%a2),%d1
-    eor.l   %d0,%d1
-    andi.l  #15,%d1
-    bne.b   yc_n
-    ori.l   #0xc000,%d0                 | hidden; CL44b: the record's bank = the mark's (cl_pload: cl_hc)
-    move.w  %d0,(%a2)
-yc_n:
-    addq.l  #1,%d2
-    cmpi.l  #16,%d2
-    bne.w   yc_l
-    movem.l (%sp),%d2-%d4/%a2
-    lea     16(%sp),%sp
-    rts
-
-| cl_phide (d0 = the playing pattern's slot; UI tail, Clyps open or not): CL42 (the user, 2026-11-21) a pattern landed
-| (a stock cue, [PTN] + trig, a card reload, DIRECT JUMP, MIDI / the arranger -- any way): its highlight is on
-| that slot, so every track's visible arrows on that slot number hide until the next arrow -- the screen's (the
-| active track, Clyps open) and the records; only when it landed in the bank viewed (the user: a landing in another
-| bank hides nothing; Clyps closed: it opens on the playing bank). Uses d0-d1/a0.
-cl_phide:
-    tst.b   cl_open
-    beq.b   ph_go
-    move.b  cl_bank,%d1
-    cmp.b   PLAY_BANK,%d1
-    bne.w   ph_out
-ph_go:
-    lea     -8(%sp),%sp
-    movem.l %d2-%d3,(%sp)
-    move.l  %d0,%d2                     | d2 = the slot
-    moveq   #-1,%d3                     | d3 = the screen's track (closed: none)
-    tst.b   cl_open
-    beq.b   ph_r
-    jsr     cl_trk
-    move.l  %d0,%d3
-    tst.b   cl_pmoved
-    beq.b   ph_r
-    move.b  cl_cur,%d0
-    cmp.b   %d2,%d0
-    bne.b   ph_r
-    moveq   #0,%d0                      | CL44b: the mark = the highlight (the bank viewed is the playing one here)
-    move.b  PLAY_BANK,%d0
-    lsl.l   #8,%d0
-    or.l    %d2,%d0
-    move.w  %d0,cl_hc
-    moveq   #1,%d0
-    move.b  %d0,cl_ysup
-ph_r:
-    lea     cl_pre,%a0
-    moveq   #0,%d1
-ph_l:
-    cmp.l   %d3,%d1
-    beq.b   ph_n
-    moveq   #0,%d0
-    move.w  (%a0),%d0
-    bpl.b   ph_n                        | (bit 15: shown)
-    eor.l   %d2,%d0
-    andi.l  #15,%d0
-    bne.b   ph_n
-    move.b  PLAY_BANK,%d0               | 0x4000: hidden; CL44b: the record's bank = the mark's (the highlight's)
-    ori.l   #0xc0,%d0
-    move.b  %d0,(%a0)
-ph_n:
-    addq.l  #2,%a0
-    addq.l  #1,%d1
-    cmpi.l  #16,%d1
-    bne.b   ph_l
-    movem.l (%sp),%d2-%d3
-    lea     8(%sp),%sp
-ph_out:
-    rts
-
-| cl_pre[16] (the user, 2026-11-06): per track, its pre-select arrows: 0x8000 = shown | bank << 8 | slot
-| (CL32: 0x4000 = their solid yellow off -- the slot under them has landed; the next arrow puts it back).
-| What the screen shows is the active track's (cl_sbank / cl_cur / cl_pmoved); a track change saves the one
+| cl_pre[16] (the user, 2026-11-06): per track, its arrows: 0x8000 = held | bank << 8 | slot (0: none yet, cl_boxhome).
+| What the screen shows is the active track's (cl_sbank / cl_cur); a track change saves the one
 | left (cl_psave) and loads the new one (cl_pload). A later "execute every track's pre-select" reads them.
 | cl_psave (d0 = track): the screen's arrows -> its record. Uses d0-d1/a0.
 cl_psave:
@@ -6110,14 +5857,7 @@ cl_psave:
     move.b  cl_sbank,%d1
     lsl.l   #8,%d1
     move.b  cl_cur,%d1
-    tst.b   cl_pmoved
-    beq.b   pv_w
     ori.l   #0x8000,%d1
-    tst.b   cl_ysup
-    beq.b   pv_w
-    move.w  cl_hc,%d1                   | ... hidden (CL32 / CL42): CL44b, under the mark at cl_hc (same slot)
-    ori.l   #0xc000,%d1
-pv_w:
     move.w  %d1,(%a0)
     rts
 | cl_pload (d0 = track) -> d0 = 1: its record shows arrows -- they are the screen's now, in the bank shown (CL41,
@@ -6132,26 +5872,14 @@ cl_pload:
     move.b  %d1,%d0
     andi.l  #15,%d0
     move.b  %d0,cl_cur
-    move.w  %d1,cl_hc                   | CL44b: hidden -> the mark that hid them (bank << 8 | slot, cl_tuck masks)
-    lsr.l   #8,%d1
-    clr.b   cl_ysup                     | 0x4000: hidden (CL32 / CL42)
-    btst    #6,%d1
-    beq.b   pl2_y
-    moveq   #1,%d0
-    move.b  %d0,cl_ysup
-pl2_y:
-    moveq   #1,%d0
-    move.b  %d0,cl_pmoved
     jsr     cl_pfollow
     moveq   #1,%d0
     rts
 pl2_no:
     moveq   #0,%d0
     rts
-| The pre-select arrows are always shown and no load or reload moves them (the user, 2026-11-07, again
-| 2026-11-12 after CL29-CL31 hid them); the [PTN]+[BANK] chord hides them while it is held (cl_draw), a track change
-| swaps them (cl_psave / cl_pload), a project load clears them. Their solid yellow goes once the slot under them
-| lands on the track (cl_ysup) and comes back with the next arrow (CL32).
+| The arrows are always shown (CLYPS 2, the author: nothing hides them) and no load or reload moves them; a track
+| change swaps them (cl_psave / cl_pload), a project load clears the records.
 
 | cl_bbeg / cl_bend: a batch of loads (a group, ORIG, ORIG PTN+PART, a temp chord on several tracks):
 | the immediate (stopped) loads inside it note their tracks (cl_batm) and cl_bend serves them in one
@@ -6181,8 +5909,6 @@ be_out:
 | refresh (the undo-restore's own 0x40029b9c) once per audio index (it does t and t + 8); the Part's
 | share once (cl_postpart).
 cl_postmask:
-    move.l  4(%sp),%d0
-    jsr     cl_ychk                     | CL32: the arrows' solid yellow off where the slot under them landed
     lea     -20(%sp),%sp
     movem.l %d2-%d5/%a2,(%sp)
     move.l  24(%sp),%d4                 | d4 = the mask
@@ -8083,8 +7809,8 @@ ut_nlk:
 ut_nsp:
     clr.b   cl_self                     | stopped before it landed: ORIG PTN+PART's request goes
 ut_run:
-    moveq   #0,%d0                      | CL42: the pattern you are on changed (any way, Clyps open or not): the
-    move.b  PLAY_BANK,%d0               | arrows on its slot hide (cl_phide)
+    moveq   #0,%d0                      | the pattern you are on changed (any way, Clyps open or not)
+    move.b  PLAY_BANK,%d0
     lsl.l   #8,%d0
     move.b  ACT_PAT,%d0
     cmp.w   cl_lasth,%d0
@@ -8092,8 +7818,6 @@ ut_run:
     move.w  %d0,cl_lasth
     clr.b   cl_uok                      | CLYPS 2 (the author): a pattern switch resets the undo -- a new load makes
     clr.b   cl_unew                     | the next undo point
-    andi.l  #15,%d0
-    jsr     cl_phide
 ut_run2:
     tst.b   cl_open
     bne.b   ut_op
@@ -8145,15 +7869,8 @@ ut_pm:
     move.b  ACT_PAT,%d0
     cmp.w   cl_lastp,%d0
     beq.b   ut_post
-    moveq   #0,%d1
-    move.w  cl_lastp,%d1
-    move.w  %d0,cl_lastp
-    eor.l   %d0,%d1                     | another bank: CL42 (the user, 2026-11-21) the view stays -- it moves only
-    andi.l  #0xff00,%d1                 | when you page or open Clyps, never to a landing (was: the view to it,
-    beq.b   ut_refr                     | §1.26); without arrows the box goes home
-    tst.b   cl_pmoved
-    bne.b   ut_refr
-    jsr     cl_boxhome
+    move.w  %d0,cl_lastp                | (CL42, the user: the view stays -- it moves only when you page or open
+                                        | Clyps, never to a landing)
 ut_refr:
     jsr     cl_refresh
 ut_post:
@@ -8169,9 +7886,6 @@ ut_post:
     beq.b   ut_rf                       | not while the arrows show: they stay (the user, 2026-11-07); the view
                                         | stays too (CL41: cl_boxhome keeps the bank shown)
     clr.b   cl_boxreq
-    tst.b   cl_pmoved
-    bne.b   ut_rf
-    jsr     cl_boxhome
 ut_rf:
     jsr     cl_refresh                  | a landing: the slot labels and the grid follow
 ut_out:
@@ -8263,6 +7977,12 @@ cl_blink:
     bsr.w   bl_yel
     bra.w   bl_page
 bl_box:
+|   CLYPS 2 (the author, 2026-11-25), at the cued yellow's rate (half the period each): the cued slot flashes yellow /
+|   off (bl_yel); the select box's slot red / off (its red die off half the period); the arrows' slot, when it is the
+|   highlight's or the select box's, red / yellow evenly (its green die on half the period; cl_paint lights it red).
+|   The cue's slot shows only its cue.
+    lea     -8(%sp),%sp
+    movem.l %d3-%d4,(%sp)
     moveq   #0,%d0                      | the active track's cue
     move.b  CUR_TRACK,%d0
     andi.l  #7,%d0
@@ -8274,50 +7994,71 @@ bl_trk:
     lea     cl_cue,%a0
     moveq   #0,%d1
     move.w  (%a0,%d0.l),%d1
+    moveq   #-1,%d2                     | d2 = the cue's slot code (-1: none shown)
     move.l  %d1,%d0
     lsr.l   #8,%d0
     cmp.b   cl_bank,%d0
-    bne.b   bl_src                      | none (0xffff) / in another bank
-    move.l  %d1,%d2                     | (the code, kept to skip its slot below)
+    bne.b   bl_nc                       | none (0xffff) / in another bank
+    move.l  %d1,%d2
+    andi.l  #0x0f0f,%d2
     andi.l  #15,%d1
     bsr.w   bl_yel
-    bra.b   bl_src2
-bl_src:
-    moveq   #-1,%d2
-bl_src2:
+bl_nc:
+    moveq   #0,%d3                      | d3 = the highlight's code
+    move.b  PLAY_BANK,%d3
+    lsl.l   #8,%d3
+    move.b  ACT_PAT,%d3
     jsr     cl_srccode
-    cmp.l   %d2,%d0
-    beq.w   bl_page                     | cued again (a FULL re-load): flashing yellow only
-    moveq   #0,%d1                      | CL47 (the user, 2026-11-24): no select box -- the sequence is the pattern's
-    move.b  PLAY_BANK,%d1               | own (the highlight alone): its trig solid red, never the red / yellow flash
-    lsl.l   #8,%d1
-    move.b  ACT_PAT,%d1
-    cmp.l   %d1,%d0
-    beq.w   bl_page
-    tst.b   cl_pmoved
-    beq.b   bl_src3
-    move.l  %d0,-(%sp)
-    jsr     cl_tuck                     | CL34: tucked -- the sequence's red / yellow flash shows
-    move.l  %d0,%d1
-    move.l  (%sp)+,%d0
-    tst.l   %d1
-    bne.b   bl_src3
-    moveq   #0,%d1
-    move.b  cl_sbank,%d1
+    andi.l  #0x0f0f,%d0
+    move.l  %d0,%d4                     | d4 = the select box's (none: the highlight's own)
+    moveq   #0,%d1                      | the arrows (always shown, in the bank viewed)
+    move.b  cl_bank,%d1
     lsl.l   #8,%d1
     move.b  cl_cur,%d1
-    cmp.l   %d1,%d0
-    beq.w   bl_page                     | the pre-select arrows on it: solid yellow (cl_paint), no flash
-bl_src3:
-    move.l  %d0,%d1
+    cmp.l   %d2,%d1
+    beq.b   bl_sb                       | under the cue: its cue
+    cmp.l   %d3,%d1
+    beq.b   bl_ry
+    cmp.l   %d4,%d1
+    bne.b   bl_sb
+bl_ry:
+    moveq   #15,%d0                     | on the highlight / the select box: red / yellow
+    and.l   %d1,%d0
+    lea     LED_TBL,%a0
+    move.l  (%a0,%d0.l*4),%d0
+    addq.l  #1,%d0                      | its green die
+    pea     CL_BLINK/2
+    move.l  %d0,-(%sp)
+    jsr     LED_FLASH
+    addq.l  #8,%sp
+bl_sb:
+    cmp.l   %d3,%d4
+    beq.b   bl_done                     | no select box (the highlight alone: solid red)
+    cmp.l   %d2,%d4
+    beq.b   bl_done                     | cued again (a FULL re-load): its cue only
+    moveq   #0,%d0
+    move.b  cl_cur,%d0
+    move.b  cl_bank,%d1
+    lsl.l   #8,%d1
+    or.l    %d1,%d0
+    andi.l  #0x0f0f,%d0
+    cmp.l   %d4,%d0
+    beq.b   bl_done                     | the arrows on it: red / yellow (above)
+    move.l  %d4,%d1
     lsr.l   #8,%d1
     cmp.b   cl_bank,%d1
-    bne.w   bl_page                     | in another bank
-    andi.l  #15,%d0
+    bne.b   bl_done                     | in another bank
+    moveq   #15,%d0
+    and.l   %d4,%d0
     lea     LED_TBL,%a0
-    move.l  (%a0,%d0.l*4),%d2
-    addq.l  #1,%d2                      | its green die
-    bsr.w   bl_led
+    move.l  (%a0,%d0.l*4),%d0           | its red die: off half the period
+    pea     CL_BLINK/2
+    move.l  %d0,-(%sp)
+    jsr     LED_FLASH
+    addq.l  #8,%sp
+bl_done:
+    movem.l (%sp),%d3-%d4
+    addq.l  #8,%sp
     bra.w   bl_page
 bl_yel:                                 | d1 = a slot: both its dies off for half the period. Keeps d2.
     lea     LED_TBL,%a0
@@ -8337,12 +8078,6 @@ bl_yel:                                 | d1 = a slot: both its dies off for hal
 bl_page:
 bl_out:
     move.l  (%sp)+,%d2
-    rts
-bl_led:                                 | d2 = a green die: on for 3 ticks
-    pea     3
-    move.l  %d2,-(%sp)
-    jsr     LED_FLASH
-    addq.l  #8,%sp
     rts
 
 | the UI task's 1/60 s tick (0x40056c28, the toast countdown, called once per tick message from
@@ -9109,7 +8844,7 @@ cd_next:
 |     grid's red / yellow blink); not moved by the keys; not shown on the playing slot (an original, a card
 |     reload, SAVED TRK)
 |   * the pre-select box, two arrowheads pointing in at the slot's text (cd_glyph): the box the arrows move
-|     (cl_sbank / cl_cur, the grid's solid yellow), shown from an arrow until the next execution (cl_pmoved);
+|     (cl_sbank / cl_cur, the grid's yellow), always shown (CLYPS 2);
 |     over the highlight bar they are inverted
 |   * a load confirmation (cl_fph) inverts the box's cell, phase by phase (the user, 2026-10-30)
     jsr     cl_srccode
@@ -9163,18 +8898,7 @@ cd_nlf:
     moveq   #0,%d3                      | set
     bsr.w   cd_frame
 cd_nosel:
-|   the pre-select arrows: the cursor, the one set of arrows in the window (CL40, the user: never a second set)
-    tst.b   cl_pmoved
-    beq.w   cd_boxed
-    jsr     cl_hstate                   | CLYPS 2 (the author): [PTN] alone, [FUNC]+[PTN] or [PTN]+[BANK] held (a pattern
-    andi.l  #14,%d0                     | gesture) -- not drawn meanwhile; back where they were on the release
-    bne.w   cd_boxed
-    jsr     cl_tuck                     | CL34: tucked under the select box -- not drawn
-    tst.l   %d0
-    bne.w   cd_boxed
-    move.b  cl_bank,%d0
-    cmp.b   cl_sbank,%d0
-    bne.w   cd_boxed
+|   the arrows: the cursor, the one set of arrows in the window (CL40), always shown (CLYPS 2, the author)
     moveq   #0,%d2
     move.b  cl_cur,%d2
     andi.l  #15,%d2
@@ -9771,10 +9495,10 @@ pc_out:
 | no args: stock calls it from 0x4007e998 / its rebuilds. Per slot of the shown bank, first match
 | (the user, 2026-11-04):
 |   yellow, flashing   the active track's cued sequence (cl_blink: off half of every period)
-|   red / yellow blink the active track's sequence: where what it plays was loaded from (cl_srccode;
-|                      cl_blink lights its green die 3 ticks a period, as stock's p-locked trig) -- the select
-|                      box's slot only: the pattern's own (the highlight alone) is solid red (CL47)
-|   yellow             the pre-select box while its arrows are shown (cl_pmoved), on any slot
+|   red / yellow       the arrows on the highlight or on the select box (CLYPS 2: cl_blink, half the period each)
+|   yellow             the arrows elsewhere (always shown, CLYPS 2)
+|   red, flashing      the select box: where what the track plays was loaded from (cl_srccode; CLYPS 2: red / off
+|                      at the cue's rate) -- the pattern's own (the highlight alone) is solid red (CL47)
 |   red                the pattern you are on
 |   green 15 / 7       a slot with sample/note trigs / other data only; off = empty
 cl_paint:
@@ -9798,14 +9522,9 @@ cl_paint:
     jsr     cl_srccode
     move.l  %d0,%d5                     | d5 = its sequence's slot
     moveq   #0,%d6
-    move.b  cl_sbank,%d6
+    move.b  cl_bank,%d6
     lsl.l   #8,%d6
-    move.b  cl_cur,%d6                  | d6 = the box
-    jsr     cl_tuck                     | CL34: tucked arrows -- no yellow (none of the slots matches); CL44b (the
-    tst.l   %d0                         | user, 2026-11-22): shown ones light their slot yellow everywhere, the
-    beq.b   cp_nt                       | pattern you are on too (was CL34's option b: red)
-    moveq   #-1,%d6
-cp_nt:
+    move.b  cl_cur,%d6                  | d6 = the arrows (always shown, in the bank viewed)
     moveq   #0,%d2
 cp_lp:
     lea     LED_TBL,%a0
@@ -9824,14 +9543,21 @@ cp_lp:
     or.l    %d2,%d0                     | d0 = this slot
     cmp.l   %a2,%d0
     beq.b   cp_yellow                   | cued (cl_blink flashes it)
-    tst.b   cl_pmoved
-    beq.b   cp_nps
     cmp.l   %d6,%d0
-    beq.b   cp_yellow                   | the pre-select arrows shown: their slot yellow, over the select box
-cp_nps:                                 | and the highlight too; not shown: no yellow (the user, 2026-11-06:
-                                        | the grid matches the screen)
+    bne.b   cp_nps
     cmp.l   %d5,%d0
-    beq.b   cp_red                      | its sequence (cl_blink: red / yellow)
+    beq.b   cp_red                      | the arrows on the select box: red (cl_blink: red / yellow)
+    move.b  cl_bank,%d1
+    cmp.b   PLAY_BANK,%d1
+    bne.b   cp_yellow
+    moveq   #0,%d1
+    move.b  ACT_PAT,%d1
+    cmp.l   %d2,%d1
+    beq.b   cp_red                      | ... on the highlight: red (cl_blink: red / yellow)
+    bra.b   cp_yellow                   | elsewhere: solid yellow
+cp_nps:
+    cmp.l   %d5,%d0
+    beq.b   cp_red                      | the select box (cl_blink: red / off)
     move.b  cl_bank,%d0
     cmp.b   PLAY_BANK,%d0
     bne.b   cp_green
@@ -10533,9 +10259,7 @@ cl_cls:     .space 16
 | the valid marks: inside the loaded image, so every boot's depack zeroes them (the buffers they
 | describe are not)
 cl_lastp:   .short 0xffff               | the pattern you were on at the last redraw (cl_uitail)
-cl_lasth:   .short 0                    | CL42: the pattern you were on at the last UI tail (cl_phide)
-cl_hc:      .short 0                    | CL44b: the mark (bank << 8 | slot) that hid the screen's arrows (cl_ysup)
-cl_hvb:     .byte 0                     | CL42: cl_ychk's bank viewed (a landing elsewhere hides no arrows)
+cl_lasth:   .short 0                    | CL42: the pattern you were on at the last UI tail (CLYPS 2: the undo's reset)
 cl_magic:   .long CL_MAGIC              | the DRAM part is in place (the boot loader put it there)
 cl_svalid:  .space 16                   | per track: a saved sequence is held
             .align 2
@@ -10572,8 +10296,6 @@ cl_Tres:    .long 0                     | ... at the last reset of every track's
             .align 2
 cl_fxm:     .short 0                    | tracks whose reload is fixed up on the next tick (cl_fixup)
 cl_fxv:     .space 16                   | ... the value
-cl_pmoved:  .byte 0                     | the pre-select box shows (an arrow since the last execution)
-cl_ysup:    .byte 0                     | ... their solid yellow off: the slot under them landed (CL32)
 cl_cph:     .byte 0                     | CL34: the cued slot's arrows in their on phase (cl_cblink)
 cl_pk:      .byte 0                     | CL35: the page keys held for a peek (bit k = 0x22 + k)
 cl_pkw:     .byte 0                     | CL36: a peek released inside the double-tap window, the return pending
