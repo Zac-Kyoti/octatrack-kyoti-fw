@@ -452,6 +452,7 @@ ce_nsu:
     clr.b   cl_flash
     clr.w   cl_grp                      | no group (scope §1.9)
     clr.b   cl_uok                      | CLYPS 2: nothing to undo at the open
+    clr.b   cl_unew
     clr.b   cl_undop
     clr.b   cl_cuh
     jsr     cl_gupd
@@ -653,7 +654,7 @@ cl_k_trig:
     bne.w   kt_out
     clr.b   cl_flash
     tst.l   BANK_HELD                   | [BANK] held alone (from the chord that opened Clyps):
-    beq.b   kt_go                       | nothing; with [PTN] too: the pattern reload
+    beq.w   kt_go                       | nothing; with [PTN] too: the pattern reload
     tst.l   PTN_HELD
     beq.w   kt_out
     moveq   #0,%d0                      | CL41 (the user, 2026-11-21): pattern N of the bank SHOWN, from the card
@@ -676,6 +677,15 @@ kt_card:
     and.l   %d0,%d1
     lsr.l   #8,%d0
     jsr     cl_usave
+    move.l  (%sp),%d0                   | another pattern than the one you are on: a jump, always a change
+    moveq   #0,%d1
+    move.b  PLAY_BANK,%d1
+    lsl.l   #8,%d1
+    move.b  ACT_PAT,%d1
+    cmp.l   %d1,%d0
+    beq.b   kc_nj
+    jsr     cl_uchgd
+kc_nj:
     move.l  (%sp)+,%d0
     clr.l   -(%sp)                      | (no track)
     move.l  %d0,-(%sp)                  | bank << 8 | N
@@ -742,6 +752,7 @@ kto_go:
     move.l  4(%sp),%d0
     move.l  %d1,-(%sp)
     jsr     cl_usave                    | CLYPS 2: what the jump changes, for the undo
+    jsr     cl_uchgd
     move.l  (%sp)+,%d1
     move.l  4(%sp),%d0
     jsr     cl_origpat                  | d0 = bank, d1 = N
@@ -2652,6 +2663,8 @@ lo_same:
     jsr     cl_ychk                     | cl_hc, the LED), at once (nothing is cued)
     bra.w   lo_cancel
 lo_go:
+    moveq   #1,%d0                      | CLYPS 2: a load that changes something (the undo's commit, cl_ucommit)
+    move.b  %d0,cl_uchg
     tst.l   RUNNING
     bne.b   lo_cue
     move.l  %d5,-(%sp)
@@ -4994,13 +5007,30 @@ op_out:
 
 | ---------------------------------------------------------------- CLYPS 2: undo the last load ([FUNC]+[NO])
 | The author, 2026-11-25: [FUNC]+[NO] puts back the state just before the last load made inside Clyps since it opened
-| (one level; nothing to undo: nothing). Every load first takes cl_usave of the pattern it changes -- the pattern you
-| are on, or for a jump (card / original of another pattern) that pattern -- its slab, its Part, its names, and every
-| track's provenance and that pattern's select-box row. The undo, on the pattern you are on: staged in the card stage
-| and landed as the card's reload of it lands (cl_togarm SRC_CARD: in place, legato, the next step its tracks share;
-| no card toast), the provenance put back once it is out (cl_undop, the UI tail); a jump that landed also goes back to
-| where you were (stock's cue / DIRECT JUMP). Another pattern (a jump still cued, or you moved on): written back now
-| (cl_pwrite) and its cue cancelled. A card read in progress (it writes the stage): refused this time.
+| that CHANGED something (one level; none: nothing). Every load first takes cl_usave of the pattern it changes -- the
+| pattern you are on, or for a jump (card / original of another pattern) that pattern -- its slab, its Part, its names,
+| every track's provenance and that pattern's select-box row, into the spare of two sets (UNDO_A / UNDO_B). It becomes
+| THE undo only once something really changes (cl_uchg: a load cl_cueload did not skip as already playing, a jump), at
+| the UI tail; a gesture that loads nothing leaves the previous undo as it was. The undo, on the pattern you are on:
+| staged in the card stage and landed as the card's reload of it lands (cl_togarm SRC_CARD: in place, legato, the next
+| step its tracks share; no card toast), the provenance put back once it is out (cl_undop); a jump that landed also
+| goes back to where you were (stock's cue / DIRECT JUMP). Another pattern (a jump still cued, or you moved on):
+| written back now (cl_pwrite) and its cue cancelled. A card read in progress (it writes the stage): refused this time.
+    .equ U_BK,        0                 | a set: bank, pattern; the pattern playing at the load (bank, pattern);
+    .equ U_BX,        4                 | that pattern's select-box row (16); cl_src + cl_home (64); the 16
+    .equ U_PV,        20                | names; the Part; the slab (small fields first: d16 displacements)
+    .equ U_NAMES,     84
+    .equ U_PART,      U_NAMES + 16*NAME_W
+    .equ U_SLAB,      U_PART + PARTSZ
+    .equ U_SZ,        (U_SLAB + PATSTRIDE + 3) & ~3
+| cl_uset (d0 = 0 / 1) -> a0 = that set. Uses d0-d1.
+cl_uset:
+    andi.l  #1,%d0
+    move.l  #U_SZ,%d1
+    muls.l  %d1,%d0
+    movea.l #UNDO_A,%a0
+    adda.l  %d0,%a0
+    rts
 | cl_usave (d0 = bank, d1 = pattern): keeps d2-d7/a2-a6. cl_uplay: the pattern you are on.
 cl_uplay:
     moveq   #0,%d0
@@ -5012,19 +5042,24 @@ cl_usave:
     movem.l %d2-%d3/%a2-%a3,(%sp)
     move.l  %d0,%d2
     move.l  %d1,%d3
-    move.b  %d2,cl_ubk
-    move.b  %d3,cl_upt
+    moveq   #0,%d0
+    move.b  cl_uidx,%d0
+    addq.l  #1,%d0
+    bsr.b   cl_uset
+    movea.l %a0,%a3                     | a3 = the spare set
+    move.b  %d2,U_BK(%a3)
+    move.b  %d3,U_BK+1(%a3)
     move.b  PLAY_BANK,%d0
-    move.b  %d0,cl_upb
+    move.b  %d0,U_BK+2(%a3)
     move.b  ACT_PAT,%d0
-    move.b  %d0,cl_upp
+    move.b  %d0,U_BK+3(%a3)
     move.l  %d3,-(%sp)
     move.l  %d2,-(%sp)
     jsr     cl_slab
     addq.l  #8,%sp
     pea     PATSTRIDE
     move.l  %a0,-(%sp)
-    pea     UNDO_SLAB
+    pea     U_SLAB(%a3)
     jsr     MEMCPY
     lea     12(%sp),%sp
     move.l  %d2,%d0
@@ -5033,17 +5068,18 @@ cl_usave:
     jsr     cl_partin
     pea     PARTSZ
     move.l  %a0,-(%sp)
-    pea     UNDO_PART
+    move.l  %a3,%d0
+    addi.l  #U_PART,%d0
+    move.l  %d0,-(%sp)
     jsr     MEMCPY
     lea     12(%sp),%sp
     move.l  %d2,%d0
     lsl.l   #4,%d0
     add.l   %d3,%d0
     lsl.l   #4,%d0
-    move.l  %d0,%d1
     lea     cl_bxt,%a0
-    adda.l  %d1,%a0
-    lea     cl_ubx,%a1
+    adda.l  %d0,%a0
+    lea     U_BX(%a3),%a1
     moveq   #16,%d1
 us_bx:
     move.b  (%a0)+,(%a1)+
@@ -5054,40 +5090,65 @@ us_bx:
     addi.l  #NAMES,%d0
     pea     16*NAME_W
     move.l  %d0,-(%sp)
-    pea     UNDO_NAMES
+    move.l  %a3,%d0
+    addi.l  #U_NAMES,%d0
+    move.l  %d0,-(%sp)
     jsr     MEMCPY
     lea     12(%sp),%sp
     lea     cl_src,%a0
-    lea     cl_usrc,%a1
-    moveq   #64,%d1                     | cl_src and cl_home (32 B each, adjacent), as their copies
+    lea     U_PV(%a3),%a1
+    moveq   #64,%d1                     | cl_src and cl_home (32 B each, adjacent)
 us_pv:
     move.b  (%a0)+,(%a1)+
     subq.l  #1,%d1
     bne.b   us_pv
+    clr.b   cl_uchg                     | a candidate: the undo once something changes (cl_ucommit)
     moveq   #1,%d0
-    move.b  %d0,cl_uok
+    move.b  %d0,cl_unew
     movem.l (%sp),%d2-%d3/%a2-%a3
     lea     16(%sp),%sp
     rts
-| cl_uprov: the provenance and the select-box row as they were (cl_usave). Uses d0-d1/a0-a1.
+| cl_uchgd: a jump (always a change). Uses d0.
+cl_uchgd:
+    moveq   #1,%d0
+    move.b  %d0,cl_uchg
+    rts
+| cl_ucommit (the UI tail): a candidate whose load changed something becomes the undo. Uses d0.
+cl_ucommit:
+    tst.b   cl_unew
+    beq.b   uc_out
+    tst.b   cl_uchg
+    beq.b   uc_out
+    clr.b   cl_unew
+    clr.b   cl_uchg
+    move.b  cl_uidx,%d0
+    eori.l  #1,%d0
+    move.b  %d0,cl_uidx
+    moveq   #1,%d0
+    move.b  %d0,cl_uok
+uc_out:
+    rts
+| cl_uprov (a0 = a set): the provenance and the select-box row as it holds them. Uses d0-d1/a0-a1.
 cl_uprov:
-    lea     cl_usrc,%a0
+    move.l  %a0,-(%sp)
+    lea     U_PV(%a0),%a0
     lea     cl_src,%a1
     moveq   #64,%d1
 up_pv:
     move.b  (%a0)+,(%a1)+
     subq.l  #1,%d1
     bne.b   up_pv
+    movea.l (%sp)+,%a0
     moveq   #0,%d0
-    move.b  cl_ubk,%d0
+    move.b  U_BK(%a0),%d0
     lsl.l   #4,%d0
     moveq   #0,%d1
-    move.b  cl_upt,%d1
+    move.b  U_BK+1(%a0),%d1
     add.l   %d1,%d0
     lsl.l   #4,%d0
     lea     cl_bxt,%a1
     adda.l  %d0,%a1
-    lea     cl_ubx,%a0
+    lea     U_BX(%a0),%a0
     moveq   #16,%d1
 up_bx:
     move.b  (%a0)+,(%a1)+
@@ -5098,6 +5159,7 @@ up_bx:
     rts
 | cl_undo ([FUNC]+[NO] in Clyps)
 cl_undo:
+    clr.b   cl_unew                     | a pending candidate is no undo any more (the undo's own landings change)
     tst.b   cl_uok
     beq.w   ud_out
     tst.b   rq_busy
@@ -5106,10 +5168,15 @@ cl_undo:
     lea     -40(%sp),%sp
     movem.l %d2-%d7/%a2-%a5,(%sp)
     jsr     cl_cardvoid
+    moveq   #0,%d0
+    move.b  cl_uidx,%d0
+    bsr.w   cl_uset
+    movea.l %a0,%a4                     | a4 = the undo's set
+    move.l  %a4,cl_upset
     moveq   #0,%d6
-    move.b  cl_ubk,%d6                  | d6 = bank
+    move.b  U_BK(%a4),%d6               | d6 = bank
     moveq   #0,%d7
-    move.b  cl_upt,%d7                  | d7 = pattern
+    move.b  U_BK+1(%a4),%d7             | d7 = pattern
     moveq   #0,%d0
     move.b  PLAY_BANK,%d0
     cmp.l   %d6,%d0
@@ -5120,17 +5187,17 @@ cl_undo:
     bne.w   ud_away
 |   the pattern you are on: in place, as the card's reload of it
     pea     PATSTRIDE
-    pea     UNDO_SLAB
+    pea     U_SLAB(%a4)
     pea     RQ_SLAB
     jsr     MEMCPY
     lea     12(%sp),%sp
     pea     PARTSZ
-    pea     UNDO_PART
+    pea     U_PART(%a4)
     pea     RQ_PART
     jsr     MEMCPY
     lea     12(%sp),%sp
     pea     16*NAME_W
-    pea     UNDO_NAMES
+    pea     U_NAMES(%a4)
     pea     rq_nst
     jsr     MEMCPY
     lea     12(%sp),%sp
@@ -5145,19 +5212,20 @@ cl_undo:
     addq.l  #4,%sp
     clr.b   rq_msg
     clr.b   cl_ctoast
+    clr.b   cl_unew
     moveq   #1,%d0
     move.b  %d0,cl_undop                | the provenance back once it is out (cl_uitail)
-    move.b  cl_upb,%d0                  | a jump that landed: back where you were
+    move.b  U_BK+2(%a4),%d0             | a jump that landed: back where you were
     cmp.b   %d6,%d0
     bne.b   ud_back
-    move.b  cl_upp,%d0
+    move.b  U_BK+3(%a4),%d0
     cmp.b   %d7,%d0
     beq.b   ud_fx
 ud_back:
-    move.b  cl_upb,%d0
+    move.b  U_BK+2(%a4),%d0
     move.b  %d0,rq_jbk
     moveq   #0,%d0
-    move.b  cl_upp,%d0
+    move.b  U_BK+3(%a4),%d0
     ori.l   #0x80,%d0
     move.b  %d0,cl_ptngo
     jsr     cl_ptnswitch
@@ -5172,13 +5240,15 @@ ud_away:
     bne.b   ud_w
     jsr     cl_ptncancel
 ud_w:
-    movea.l #UNDO_SLAB,%a3
-    movea.l #UNDO_PART,%a5
-    movea.l #UNDO_NAMES,%a2
+    lea     U_SLAB(%a4),%a3
+    lea     U_PART(%a4),%a5
+    lea     U_NAMES(%a4),%a2
     jsr     cl_pwrite
+    movea.l %a4,%a0
     jsr     cl_uprov
 ud_fx:
-    move.l  %d6,%d0                     | its slot flashes; "LOAD UNDONE"
+    clr.b   cl_unew
+    move.l  %d6,%d0                     | its slot flashes; "UNDO LOAD" (the author)
     lsl.l   #8,%d0
     or.l    %d7,%d0
     jsr     cl_flcode
@@ -8009,11 +8079,13 @@ cl_uitail:
     clr.b   cl_drq
     jsr     cl_draw                     | (Clyps closed meanwhile: cl_draw draws nothing)
 ut_ndq:
+    jsr     cl_ucommit                  | CLYPS 2: a load that changed something: its undo
     tst.b   cl_undop                    | CLYPS 2: an undo's landing is out -- the provenance as it was
     beq.b   ut_nup
     tst.w   cl_tog
     bne.b   ut_nup
     clr.b   cl_undop
+    movea.l cl_upset,%a0
     jsr     cl_uprov
     moveq   #1,%d0
     move.b  %d0,cl_drq
@@ -10188,14 +10260,13 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_rqg:     .short 0                    | CLYPS 2: the tracks the [PTN] / [BANK] hold reloaded from the card
-cl_uok:     .byte 0                     | CLYPS 2: an undo is there (cl_usave) ...
-cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it
-cl_ubk:     .byte 0                     | ... the pattern it put back (bank, pattern)
-cl_upt:     .byte 0
-cl_upb:     .byte 0                     | ... the pattern playing at the load
-cl_upp:     .byte 0
-cl_ubx:     .space 16                   | ... that pattern's select-box row
-cl_usrc:    .space 64                   | ... cl_src + cl_home
+cl_uok:     .byte 0                     | CLYPS 2: an undo is there (set cl_uidx) ...
+cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it (cl_upset)
+cl_uidx:    .byte 0                     | ... the committed set (the other is the spare cl_usave fills)
+cl_unew:    .byte 0                     | ... the spare holds a candidate
+cl_uchg:    .byte 0                     | ... and its load changed something (cl_ucommit)
+            .align 2
+cl_upset:   .long 0
 cl_cuh:     .byte 0                     | [CUE] held (our own press / release record)
 cl_gn:      .byte 0                     | cl_gord's entries
 cl_gpre:    .byte 0                     | the track (0..15) you were on when the group began
@@ -10382,7 +10453,7 @@ cl_s_ttrls: .asciz "TEMP TRKS RELOADED"    | 105 px (a toast line holds 113)
 cl_fmt_tmp: .asciz "%c%d %s"              | CLYPS 2: "T3 TEMP SAVED" / "M2 TEMP RELOADED" (at most ~98 px)
 cl_s_tsv:   .asciz "TEMP SAVED"
 cl_s_trl:   .asciz "TEMP RELOADED"
-cl_s_undo:  .asciz "LOAD UNDONE"
+cl_s_undo:  .asciz "UNDO LOAD"
 cl_tbuf:    .space 24
 .ifdef BP_CLASH
             .align 2
@@ -10408,8 +10479,7 @@ cl_bss:
     .equ CVSAVE,      RQ_PART + PARTSZ + 2      | 256 x CV_W: what a Clyps conversion overwrote (cl_cvsave, CL25)
     .equ CV_W,        40
     .equ SHADOW,      CVSAVE + 256*CV_W         | 64 x PARTSZ: the Parts' slices as they were before Clyps (CL29)
-    .equ UNDO_SLAB,   SHADOW + 64*PARTSZ        | CLYPS 2: the undo's pattern (cl_usave) ...
-    .equ UNDO_PART,   UNDO_SLAB + PATSTRIDE     | ... its Part ...
-    .equ UNDO_NAMES,  UNDO_PART + PARTSZ        | ... its 16 names (+2: a multiple of 4)
-    .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + PATSTRIDE + PARTSZ + 16*NAME_W + 2
+    .equ UNDO_A,      SHADOW + 64*PARTSZ        | CLYPS 2: the undo's two sets (cl_usave: U_SZ each)
+    .equ UNDO_B,      UNDO_A + U_SZ
+    .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + 2*U_SZ
     .global CL_BSS_SIZE, cl_bss
