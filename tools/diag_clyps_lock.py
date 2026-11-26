@@ -109,7 +109,9 @@ def main(argv):
     CL46 = "cd_thide" in syms        # no cue frames: a cued slot's text blinks (the author, 2026-11-23)
     CL47b = "cl_hrel" in syms        # (CL47, the user on CLB15) a chord's toast and header both at the press, both
                                      # ended by the chord's release; a lone key's: their time
-    C2 = "cl_origpat" in syms        # CLYPS 2 (the author, 2026-11-25): the chord's header PROJ PTN (its trig and its
+    C2 = "cl_origpat" in syms
+    C2M = "cl_rqg" in syms           # CLYPS 2 (the author, 2026-11-25): card / temp toasts name the track ("T3 SEQ" /
+                                     # "T3 TEMP SAVED"); a card reload of a track the view does not show flashes nothing        # CLYPS 2 (the author, 2026-11-25): the chord's header PROJ PTN (its trig and its
                                      # [YES]: the card); ORIG PTN = [FUNC]+[PTN]+[YES]
     CL47 = "cl_bxt" in syms          # the chord hides nothing; the highlight alone lights solid red; a select box per
                                      # track and pattern (the user, 2026-11-24)
@@ -1124,7 +1126,10 @@ def main(argv):
             if CL47b:                         # CL47b: its toast at the press; the modifier's release ends both
                 qcheck(ntp_ == nt0 + 1, f"#{i} {opx}: its toast at the press ({ntp_ - nt0} before the release)")
                 relgone(f"#{i} {opx}")
-            if CL44:                          # CL44 (the user): the execute flash on the pattern you are on
+            if C2M and t_ != rd(0x80000000, 1):   # CLYPS 2: not the track the view shows -- no flash
+                fl_ = rd(syms["cl_flk"], 1)
+                qcheck(fl_ == 0, f"#{i} {opx}: T{t_ + 1} is not the viewed T{rd(0x80000000, 1) + 1}: no flash ({fl_} ticks)")
+            elif CL44:                        # CL44 (the user): the execute flash on the pattern you are on
                 fl_, fc_ = rd(syms["cl_flk"], 1), rd(syms["cl_fcode"], 2)
                 qcheck(fl_ > 0 and fc_ == (pb_ << 8) | pp_,
                        f"#{i} {opx}: the execute flash on the pattern's slot ({fl_} ticks on {fc_:#06x})")
@@ -1144,7 +1149,9 @@ def main(argv):
                    f"#{i} {opx}: T{t_ + 1}'s card {'FULL' if full_ else 'SEQ'} reload: a request (generation {g0} -> "
                    f"{rd(syms['rq_gen'], 1)}), {len(cards)} SRC_CARD load(s) on T{t_ + 1}, {len(lands) - nl0} landing(s), "
                    f"the job done")
-            qcheck(len(toasts) > nt0 and line1 == ("TRK FULL" if full_ else "TRK SEQ"),
+            want1_ = ((f"T{t_ + 1}" if t_ < 8 else f"M{t_ - 7}") + (" FULL" if full_ else " SEQ")) if C2M else \
+                ("TRK FULL" if full_ else "TRK SEQ")
+            qcheck(len(toasts) > nt0 and line1 == want1_,
                    f"#{i} {opx}: its toast ({len(toasts) - nt0} shown, line 1 {line1!r})")
             want_r = rd(syms["RQ_SLAB"] + t_ * TRAC_A, 1)    # the card's staged copy (--bankb: B is A's copy in RAM;
             qcheck(rd(sad, 1) == want_r and rd(sad, 1) != pre_r ^ 0x81      # after a slot load: another sequence)
@@ -1180,6 +1187,8 @@ def main(argv):
             if CL45 and op != "PF":           # CL45 (the user): several tracks held -- "MULTI LOAD: TEMP TRKS", the toasts
                 m_ = op[-1] == "m"            # "TEMP TRKS RELOADED" / "TEMP TRKS SAVED"; one track as before
                 wt_ = ("TEMP TRKS " if m_ else "TEMP TRK ") + ("SAVED" if op[:2] == "TS" else "RELOADED")
+                if C2M and not m_:            # CLYPS 2: one track named
+                    wt_ = (f"T{t_ + 1}" if t_ < 8 else f"M{t_ - 7}") + " TEMP " + ("SAVED" if op[:2] == "TS" else "RELOADED")
                 got_ = [x[1] for x in stoasts[ns0:]]
                 tw_ = fw(0x400C205C, wt_)
                 qcheck(got_ == [wt_] and tw_ <= 113, f"#{i} {op}: the toast {got_} (want {wt_!r}, {tw_} px in the toast "

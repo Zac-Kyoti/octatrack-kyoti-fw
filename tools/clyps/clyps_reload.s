@@ -86,14 +86,25 @@ rr_trk:
     move.l  %d2,%d0
     addq.l  #2,%d0
     move.b  %d0,rq_hk                   | HOV_PSEQ / HOV_PFULL
-    pea     rq_s_seq                    | "TRK SEQ" / "TRK ALL", either side (the user, 2026-11-02: no track
-    cmpi.l  #RQ_TRKSEQ,%d2              | numbers); line 2 "RELOADED FROM PROJ"
-    beq.b   rr_k
+    pea     rq_s_seq                    | CLYPS 2 (the author, 2026-11-25): "T3 SEQ" / "M2 FULL" -- the track it reloads
+    cmpi.l  #RQ_TRKSEQ,%d2              | (it need not be the one shown); line 2 "RELOADED FROM PROJ". Several in one
+    beq.b   rr_k                        | hold: the caller writes "TRK SEQS" / "TRKS FULL" (cl_k_track)
     move.l  #rq_s_full,(%sp)
 rr_k:
+    move.l  %d4,%d0
+    andi.l  #7,%d0
+    addq.l  #1,%d0
+    move.l  %d0,-(%sp)
+    moveq   #'T',%d0
+    cmpi.l  #8,%d4
+    bcs.b   rr_tc
+    moveq   #'M',%d0
+rr_tc:
+    move.l  %d0,-(%sp)
+    pea     rq_fmt_trk
     pea     rq_line1
-    jsr     SPRINTF                     | (no % in either string)
-    addq.l  #8,%sp
+    jsr     SPRINTF
+    lea     20(%sp),%sp
 rr_post:
 |   GENERATIONS (the user, 2026-11-08 / 09; RELOAD's rl_req): one target (bank, pattern) and what is wanted
 |   of it -- the whole pattern, or tracks (the latest kind per track wins). A pattern reload, a pending
@@ -1314,8 +1325,11 @@ rq_path:    .space 128
 rq_line1:   .space 24
                                         | "RELOADED FROM PROJ": one line would be 151+ px (toast font)
 rq_fmt_ptn: .asciz "PATTERN %c%02d"
-rq_s_seq:   .asciz "TRK SEQ"
-rq_s_full:  .asciz "TRK FULL"             | the track + its machine / FX
+rq_s_seq:   .asciz "SEQ"
+rq_s_full:  .asciz "FULL"                 | the track + its machine / FX
+rq_fmt_trk: .asciz "%c%d %s"              | CLYPS 2: "T3 SEQ" / "M2 FULL"
+rq_s_seqs:  .asciz "TRK SEQS"             | CLYPS 2: several tracks in one [PTN] / [BANK] hold
+rq_s_fulls: .asciz "TRKS FULL"
 rq_s_proj:  .asciz "RELOADED FROM PROJ"     | 105 px
 rq_s_lost1: .asciz "SEQ RELOAD LOST"
 rq_s_lost2: .asciz "NOT RESTORED!"

@@ -2700,6 +2700,100 @@ def main(argv):
         tap(NO)
         closed_ok("[NO]")
 
+    if "3" in a.only and "cl_rqg" in syms:
+        # --- 3: CLYPS 2 (the author, 2026-11-25): every track-specific action on every Multi member; several TRACK keys
+        # under one [PTN] / [BANK] hold; a card reload of a track the view does not show flashes nothing; the toasts name
+        # the track ("T3 SEQ" / "RELOADED FROM PROJ", "T1 TEMP SAVED"), several: "TRK SEQS" / "TRKS FULL" / "TEMP TRKS ..."
+        print("3: Multi temp save / reload / card reloads; several TRACKs per [PTN] hold; no flash off the viewed track")
+        CUE = 0x2A
+        tap(0x10)
+        act = rd(0x800065BE, 1)
+        cstr = lambda sym, n=24: bytes(u.mem_read(syms[sym], n)).split(b"\0")[0].decode(errors="replace")
+        RA = {0x899}
+
+        def rec_eq(x, y, t):
+            return all(x[i] == y[i] for i in range(TRAC_A) if not (t < 8 and i in RA))
+
+        def edit(t):
+            ad = BLOB + bank * BANKSTRIDE + act * PATSTRIDE + t * TRAC_A
+            u.mem_write(ad, bytes([rd(ad, 1) ^ 0x81]))
+
+        def card_wait():
+            for _ in range(60):
+                rt.run(ms=100)
+                if not rd(syms["rq_busy"], 1) and not rd(syms["rq_kind"], 1):
+                    break
+            rt.run(ms=600)
+            tailmsg()
+        key(PTN, 1)
+        key(BANK, 1)
+        key(BANK, 0)
+        key(PTN, 0)
+        key(CUE, 1)                        # a Multi of T1 + T2
+        tap(0x10)
+        tap(0x11)
+        key(CUE, 0)
+        check(rd(syms["cl_grp"], 2) == 0x3, f"a Multi of T1 T2 (members {rd(syms['cl_grp'], 2):#06x})")
+        sv0 = svalid()
+        key(0x10, 1)                       # T1 held + [YES]: both members' temp saves
+        tap(YES)
+        key(0x10, 0)
+        check(svalid()[0] and svalid()[1] and saved(0) == rec(act, 0) and saved(1) == rec(act, 1),
+              f"T1 (a member) held + [YES]: T1 and T2 temp-saved (valid {svalid()[:3]}, before {sv0[:3]})")
+        edit(0)
+        edit(1)
+        key(0x11, 1)                       # T2 held + [NO]: both reloaded (stopped: at once)
+        tap(NO)
+        key(0x11, 0)
+        rt.run(ms=300)
+        check(rec(act, 0) == saved(0) and rec(act, 1) == saved(1), "T2 (a member) held + [NO]: T1 and T2 back to their temp saves")
+        edit(0)
+        edit(1)
+        key(PTN, 1)                        # [PTN] + T1 (a member): both from the card
+        tap(0x10)
+        key(PTN, 0)
+        card_wait()
+        check(rec_eq(rec(act, 0), oslot(act, 0), 0) and rec_eq(rec(act, 1), oslot(act, 1), 1) and cstr("rq_line1") == "TRK SEQS",
+              f"[PTN] + T1 (a member): T1 and T2 from the card; toast line 1 {cstr('rq_line1')!r} (want 'TRK SEQS')")
+        tap(NO)                            # the Multi goes; Clyps stays
+        check(rd(syms["cl_grp"], 2) == 0 and state()["open"] == 1, "[NO]: the Multi dismissed, Clyps open")
+        tap(0x10)                          # the view on T1
+        edit(2)
+        edit(3)
+        key(PTN, 1)                        # [PTN] + T3, then + T4: both reloaded, "TRK SEQS"; neither is the view's: no flash
+        key(0x12, 1)
+        fl1 = rd(syms["cl_flk"], 1)
+        l1 = cstr("rq_line1")
+        key(0x12, 0)
+        tap(0x13)
+        fl2 = rd(syms["cl_flk"], 1)
+        key(PTN, 0)
+        card_wait()
+        check(l1 == "T3 SEQ" and fl1 == 0, f"[PTN] + T3 (the view on T1): toast line 1 {l1!r} (want 'T3 SEQ'), no flash ({fl1})")
+        check(rec_eq(rec(act, 2), oslot(act, 2), 2) and rec_eq(rec(act, 3), oslot(act, 3), 3) and cstr("rq_line1") == "TRK SEQS"
+              and fl2 == 0, f"... + T4 in the same hold: T3 and T4 from the card, line 1 {cstr('rq_line1')!r} (want 'TRK SEQS'), "
+              f"no flash ({fl2})")
+        edit(0)
+        key(BANK, 1)                       # [BANK] + T1, the view's track: its flash, "T1 FULL"
+        key(0x10, 1)
+        fl3 = rd(syms["cl_flk"], 1)
+        key(0x10, 0)
+        key(BANK, 0)
+        card_wait()
+        check(fl3 > 0 and cstr("rq_line1") == "T1 FULL" and rec_eq(rec(act, 0), oslot(act, 0), 0),
+              f"[BANK] + T1 (the view's track): flashes ({fl3}), line 1 {cstr('rq_line1')!r} (want 'T1 FULL'), from the card")
+        key(0x12, 1)                       # one track's temp toast names it
+        tap(YES)
+        t1s = cstr("cl_tbuf")
+        key(0x12, 0)
+        key(0x12, 1)
+        tap(NO)
+        t1r = cstr("cl_tbuf")
+        key(0x12, 0)
+        check(t1s == "T3 TEMP SAVED" and t1r == "T3 TEMP RELOADED", f"T3 + [YES] / [NO]: toasts {t1s!r} / {t1r!r}")
+        tap(NO)
+        closed_ok("[NO]")
+
     if "8" in a.only:
         # --- 8 (CL38): SETUP set before entering Clyps -> the first peek at that page shows SETUP (rule b)
         posttail[0] = True

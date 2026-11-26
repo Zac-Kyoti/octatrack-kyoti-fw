@@ -411,6 +411,7 @@ ce_noundo:
     move.l  %d0,PTN_CONSUMED            | [PTN] release -> teardown only
     clr.b   cl_bkarm                    | BANK_SEL 2 is ours now, not a pick
     clr.b   cl_bkdef                    | the chord's [BANK]: its release is stock's (BANK_SEL 2)
+    clr.w   cl_rqg
     clr.b   cl_ptfwd
     clr.b   cl_bkfwd
     jsr     cl_vplay                    | CL40 (the user, 2026-11-21): the view opens on the playing pattern's bank
@@ -1258,6 +1259,10 @@ cl_k_track:
     FWDCHK
     tst.w   cl_grp                      | a group (and [CUE] up): only a member can be the active track --
     beq.b   ktr_any                     | another track's key does nothing, the view stays (the user,
+    tst.l   PTN_HELD                    | (CLYPS 2: but [PTN] / [BANK] + its TRACK still reloads that track)
+    bne.b   ktr_any
+    tst.l   BANK_HELD
+    bne.b   ktr_any
     tst.b   cl_cuh                      | 2026-11-06: multi-select owns the interface until it ends)
     bne.b   ktr_any
     move.l  4(%sp),%d0
@@ -1294,42 +1299,95 @@ ktr_ns:
     tst.l   PTN_HELD
     beq.b   ktr_b
     tst.l   BANK_HELD
-    bne.b   ktr_fwd
+    bne.w   ktr_fwd
     moveq   #1,%d0
     move.l  %d0,PTN_CONSUMED            | no SELECT PATTERN on [PTN]'s release (1, not stock's -1:
     moveq   #RQ_TRKSEQ,%d1              | -1 closes Clyps as a pattern pick)
     bra.b   ktr_req
 ktr_b:
     tst.l   BANK_HELD
-    beq.b   ktr_fwd
+    beq.w   ktr_fwd
     moveq   #1,%d0
     move.b  %d0,cl_bkused               | no SELECT BANK on [BANK]'s release
     moveq   #RQ_TRKFULL,%d1
 ktr_req:
+|   CLYPS 2 (the author, 2026-11-25): a Multi member's TRACK reloads every member (each its own track); a non-member's,
+|   that track alone; every TRACK pressed while [PTN] / [BANK] is held adds its own (cl_rqg: the hold's tracks). The
+|   flash only when the track the view shows is one of them (a slot that is not targeted never flashes); the toast
+|   names the track ("T3 SEQ" / "M2 FULL", line 2 "RELOADED FROM PROJ") or, several, "TRK SEQS" / "TRKS FULL".
     move.l  4(%sp),%d0
     andi.l  #7,%d0
     tst.l   MIDI_MODE
     beq.b   ktr_t
     addq.l  #8,%d0
 ktr_t:
-    move.l  %d0,-(%sp)                  | t
+    lea     -16(%sp),%sp
+    movem.l %d2-%d5,(%sp)
+    move.l  %d1,%d4                     | d4 = kind (RQ_TRKSEQ / RQ_TRKFULL)
+    move.l  %d0,%d2                     | d2 = t
+    moveq   #1,%d3
+    lsl.l   %d2,%d3                     | d3 = the tracks: t ...
+    moveq   #0,%d0
+    move.w  cl_grp,%d0
+    and.l   %d3,%d0
+    beq.b   ktr_one
+    moveq   #0,%d3
+    move.w  cl_grp,%d3                  | ... or, t a member, the whole Multi
+ktr_one:
+    moveq   #0,%d5
+ktr_l:
+    btst    %d5,%d3
+    beq.b   ktr_n
+    move.l  %d5,-(%sp)                  | t
     moveq   #0,%d0
     move.b  ACT_PAT,%d0
     move.l  %d0,-(%sp)                  | the playing pattern
-    move.l  %d1,-(%sp)
+    move.l  %d4,-(%sp)
     jsr     cl_rlreq
+    lea     12(%sp),%sp
+ktr_n:
+    addq.l  #1,%d5
+    cmpi.l  #16,%d5
+    bne.b   ktr_l
+    moveq   #0,%d0
+    move.w  cl_rqg,%d0
+    or.l    %d3,%d0
+    move.w  %d0,cl_rqg
+    jsr     cl_trk
+    btst    %d0,%d3
+    beq.b   ktr_nfl                     | the view's track not reloaded: no flash
     moveq   #0,%d0                      | CL44 (the user, 2026-11-22): the execute flash on the slot it lands on,
     move.b  PLAY_BANK,%d0               | the pattern you are on -- also when nothing differs (its toast, CL43);
     lsl.l   #8,%d0                      | drawn only with that bank shown, as ORIG PTN+PRT's
     move.b  ACT_PAT,%d0
     jsr     cl_flcode
-    move.l  (%sp),%d0                   | CL44b: the header reads "Tn LOAD: PROJ TRK SEQ" / "... FULL" meanwhile
+ktr_nfl:
+    moveq   #0,%d0
+    move.w  cl_rqg,%d0
+    moveq   #0,%d1
+    jsr     cl_popc                     | d1 = the hold's tracks
+    cmpi.l  #1,%d1
+    beq.b   ktr_h                       | one: cl_rlreq wrote "Tn SEQ" / "Tn FULL"
+    lea     rq_s_seqs,%a0               | several: "TRK SEQS" / "TRKS FULL"
+    cmpi.l  #RQ_TRKSEQ,%d4
+    beq.b   ktr_pl
+    lea     rq_s_fulls,%a0
+ktr_pl:
+    lea     rq_line1,%a1
+ktr_cp:
+    move.b  (%a0)+,%d0
+    move.b  %d0,(%a1)+
+    bne.b   ktr_cp
+    moveq   #-1,%d2                     | the header: "MULTI LOAD:"
+ktr_h:
+    move.l  %d4,%d0                     | CL44b: the header reads "Tn LOAD: PROJ TRK SEQ" / "... FULL" meanwhile
     addq.l  #2,%d0                      | (RQ_TRKSEQ 1 / RQ_TRKFULL 2 -> HOV_PSEQ 3 / HOV_PFULL 4); CL45: until its
-    move.l  8(%sp),%d1                  | toast, then while that is up (rd_show)
+    move.l  %d2,%d1                     | toast, then while that is up (rd_show)
     jsr     cl_hsetq
     moveq   #1,%d0                      | CL47 (the user, 2026-11-24): its toast at the press -- this message's UI
     move.b  %d0,cl_ctoast               | tail (cl_rqtoast, once: rq_msg), the header bound to it there
-    lea     12(%sp),%sp
+    movem.l (%sp),%d2-%d5
+    lea     16(%sp),%sp
     moveq   #1,%d0
     move.b  %d0,cl_trl
     bra.w   cl_draw
@@ -1363,6 +1421,7 @@ cl_k_chord:
 |   [PTN]
     cmpi.l  #1,%d0
     bne.b   kc_pfwd
+    clr.w   cl_rqg                      | CLYPS 2: a new hold, a new set of card track reloads
     tst.b   cl_fn
     beq.b   kc_pnf
     tst.b   cl_ptfwd                    | CLYPS 2: [FUNC]+[PTN] over a SELECT PATTERN a [PTN] tap latched (its layer
@@ -1427,6 +1486,7 @@ kc_bhold:
     move.l  %d0,BANK_TAP
     rts
 kc_bpress:
+    clr.w   cl_rqg
     clr.b   cl_bkfwd
     tst.b   cl_fn
     bne.w   cl_rename                   | [FUNC]+[BANK] (EDIT): name the box's sequence
@@ -3460,7 +3520,21 @@ ty_ours:
     movem.l %d2-%d5,(%sp)
     move.l  %d1,%d4                     | d4 = 0 save, 1 reload
     move.l  HELD_TRK,%d3
-    andi.l  #0xff,%d3                   | d3 = the held tracks
+    andi.l  #0xff,%d3
+    tst.l   MIDI_MODE
+    beq.b   ty_sd
+    lsl.l   #8,%d3                      | d3 = the held tracks, bit t (MIDI 8..15)
+ty_sd:
+    tst.b   cl_open                     | CLYPS 2 (the author, 2026-11-25): a Multi member held = every member
+    beq.b   ty_ng
+    moveq   #0,%d0
+    move.w  cl_grp,%d0
+    and.l   %d3,%d0
+    beq.b   ty_ng
+    moveq   #0,%d0
+    move.w  cl_grp,%d0
+    or.l    %d0,%d3
+ty_ng:
     move.l  %d3,%d0
     moveq   #0,%d1
     jsr     cl_popc                     | d1 = how many
@@ -3469,9 +3543,9 @@ ty_ours:
 .ifdef BP_CLASH
     tst.l   %d4                         | KYOTI V1.8BC: a temp reload (FULL) of audio tracks, refused whole when
     beq.b   ty_bpok                     | a core would get a second BLKPYRAMD (cl_bpgate): no TEMP toast
-    tst.l   MIDI_MODE
-    bne.b   ty_bpok
     move.l  %d3,%d0
+    andi.l  #0xff,%d0
+    beq.b   ty_bpok
     move.l  #0x10000+(SRC_SAVED<<8),%d1
     jsr     cl_bpgate
     tst.l   %d0
@@ -3485,15 +3559,11 @@ ty_l:
     btst    %d2,%d3
     beq.b   ty_n
     move.l  %d2,%d0
-    tst.l   MIDI_MODE
-    beq.b   ty_t
-    addq.l  #8,%d0
-ty_t:
     jsr     cl_tsone                    | d0 = track, d4 = kind -> d0 = 1 if done
     add.l   %d0,%d5
 ty_n:
     addq.l  #1,%d2
-    cmpi.l  #8,%d2
+    cmpi.l  #16,%d2
     bne.b   ty_l
     jsr     cl_bend
     tst.l   %d5                         | CL44b (the user, 2026-11-22): done -- the execute flash on the pattern you
@@ -3504,36 +3574,53 @@ ty_n:
     move.b  ACT_PAT,%d0
     jsr     cl_flcode
 ty_nfl:
-    moveq   #-1,%d2                     | d2 = the track held (MIDI 8..15); -1: several (CL45)
+    moveq   #-1,%d2                     | d2 = the one track (MIDI 8..15); -1: several (CL45)
     move.l  %d3,%d1
     subq.l  #1,%d1
     and.l   %d3,%d1
-    bne.b   ty_m                        | several held
+    bne.b   ty_m                        | several
     move.l  %d3,%d1
 ty_lo:
     addq.l  #1,%d2
     lsr.l   #1,%d1
     bcc.b   ty_lo
-    tst.l   MIDI_MODE
-    beq.b   ty_m
-    addq.l  #8,%d2
 ty_m:
-    pea     TOAST_DUR                   | one toast, whatever the tracks (the user, 2026-11-02); CL45 (the user,
-    pea     cl_s_ttsv                   | 2026-11-23): "TRKS" with several held -- "TEMP TRK SAVED" (81 px) /
-    tst.l   %d2                         | "TEMP TRKS SAVED" (87)
-    bpl.b   ty_1s
-    move.l  #cl_s_ttsvs,(%sp)
-ty_1s:
+|   the toast (CLYPS 2, the author): one track "T3 TEMP SAVED" / "M2 TEMP RELOADED"; several "TEMP TRKS SAVED" /
+|   "TEMP TRKS RELOADED" (CL45); a reload with nothing saved for any of them "SAVE FIRST!"
+    lea     cl_s_ttsvs,%a0
     tst.l   %d4
-    beq.b   ty_toast
-    move.l  #cl_s_ttrl,(%sp)            | "TEMP TRK RELOADED" (99 px) / "TEMP TRKS RELOADED" (105)
-    tst.l   %d2
-    bpl.b   ty_1r
-    move.l  #cl_s_ttrls,(%sp)
-ty_1r:
+    beq.b   ty_k1
+    lea     cl_s_ttrls,%a0
     tst.l   %d5
-    bne.b   ty_toast
-    move.l  #cl_s_savef2,(%sp)          | nothing saved for any held track: "SAVE FIRST!"
+    bne.b   ty_k1
+    lea     cl_s_savef2,%a0
+    bra.b   ty_tgo
+ty_k1:
+    tst.l   %d2
+    bmi.b   ty_tgo
+    pea     cl_s_tsv
+    tst.l   %d4
+    beq.b   ty_k2
+    move.l  #cl_s_trl,(%sp)
+ty_k2:
+    move.l  %d2,%d0
+    andi.l  #7,%d0
+    addq.l  #1,%d0
+    move.l  %d0,-(%sp)
+    moveq   #'T',%d0
+    cmpi.l  #8,%d2
+    bcs.b   ty_k3
+    moveq   #'M',%d0
+ty_k3:
+    move.l  %d0,-(%sp)
+    pea     cl_fmt_tmp                  | "%c%d %s"
+    pea     cl_tbuf
+    jsr     SPRINTF
+    lea     20(%sp),%sp
+    lea     cl_tbuf,%a0
+ty_tgo:
+    pea     TOAST_DUR
+    move.l  %a0,-(%sp)
 ty_toast:
     jsr     TOAST
     addq.l  #8,%sp
@@ -9847,6 +9934,7 @@ cl_fcode:   .short 0                    | the load confirmation's slot: bank << 
 cl_pclose:  .byte 0                     | a project load: close Clyps at the UI tail
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
+cl_rqg:     .short 0                    | CLYPS 2: the tracks the [PTN] / [BANK] hold reloaded from the card
 cl_cuh:     .byte 0                     | [CUE] held (our own press / release record)
 cl_gn:      .byte 0                     | cl_gord's entries
 cl_gpre:    .byte 0                     | the track (0..15) you were on when the group began
@@ -10030,6 +10118,10 @@ cl_s_ttsv:  .asciz "TEMP TRK SAVED"        | toast font 0x400ba862: 81 px
 cl_s_ttrl:  .asciz "TEMP TRK RELOADED"     | 99 px
 cl_s_ttsvs: .asciz "TEMP TRKS SAVED"       | CL45 (the user): several tracks held, 87 px
 cl_s_ttrls: .asciz "TEMP TRKS RELOADED"    | 105 px (a toast line holds 113)
+cl_fmt_tmp: .asciz "%c%d %s"              | CLYPS 2: "T3 TEMP SAVED" / "M2 TEMP RELOADED" (at most ~98 px)
+cl_s_tsv:   .asciz "TEMP SAVED"
+cl_s_trl:   .asciz "TEMP RELOADED"
+cl_tbuf:    .space 24
 .ifdef BP_CLASH
             .align 2
 cl_bpsv:    .space 32                   | cl_bpgate: each audio track's source Part (0: it keeps its own)
