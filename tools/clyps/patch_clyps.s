@@ -3489,13 +3489,6 @@ ty_ours:
     beq.b   ty_sd
     lsl.l   #8,%d3                      | d3 = the held tracks, bit t (MIDI 8..15)
 ty_sd:
-    moveq   #-1,%d2                     | d2 = the toast's track: the TRACK key pressed last (cl_trkp) when held;
-    moveq   #0,%d0                      | -1: a Multi's (several)
-    move.b  cl_lastk,%d0
-    btst    %d0,%d3
-    beq.b   ty_lk
-    move.l  %d0,%d2
-ty_lk:
     tst.b   cl_open                     | CLYPS 2 (the author, 2026-11-25): a Multi member held = every member
     beq.b   ty_ng
     moveq   #0,%d0
@@ -3505,11 +3498,6 @@ ty_lk:
     moveq   #0,%d0
     move.w  cl_grp,%d0
     or.l    %d0,%d3
-    move.l  %d3,%d0                     | a Multi of several: TEMP TRKS
-    subq.l  #1,%d0
-    and.l   %d3,%d0
-    beq.b   ty_ng
-    moveq   #-2,%d2
 ty_ng:
     move.l  %d3,%d0
     moveq   #0,%d1
@@ -3534,7 +3522,6 @@ ty_bpok:
     beq.b   ty_nu
     jsr     cl_uplay
 ty_nu:
-    move.l  %d2,-(%sp)                  | (the toast's track)
     jsr     cl_bbeg
     moveq   #0,%d2
     moveq   #0,%d5                      | d5 = how many were done
@@ -3549,7 +3536,6 @@ ty_n:
     cmpi.l  #16,%d2
     bne.b   ty_l
     jsr     cl_bend
-    move.l  (%sp)+,%d2
     tst.l   %d5                         | CL44b (the user, 2026-11-22): done -- the execute flash on the pattern you
     beq.b   ty_nfl                      | are on (its own slot: the track's sequence there)
     moveq   #0,%d0
@@ -3558,14 +3544,11 @@ ty_n:
     move.b  ACT_PAT,%d0
     jsr     cl_flcode
 ty_nfl:
-    cmpi.l  #-2,%d2                     | a Multi of several: -1 (TEMP TRKS, MULTI LOAD:)
-    bne.b   ty_nm
-    moveq   #-1,%d2
-    bra.b   ty_m
-ty_nm:
-    tst.l   %d2
-    bpl.b   ty_m                        | the TRACK pressed last
-    moveq   #-1,%d2                     | (none of the held ones: the lowest held)
+    moveq   #-1,%d2                     | d2 = the one track (MIDI 8..15); -1: several held or a Multi's -- "TEMP TRKS
+    move.l  %d3,%d1                     | SAVED / RELOADED", "MULTI LOAD: TEMP TRKS" (CL45; the author, 2026-11-26)
+    subq.l  #1,%d1
+    and.l   %d3,%d1
+    bne.b   ty_m
     move.l  %d3,%d1
 ty_lo:
     addq.l  #1,%d2
@@ -9021,24 +9004,6 @@ nm_redraw:
     rts
 | COPY TRACK (0x4002994e audio / 0x40029742 MIDI, jsr over `clr.l 0x460c80f4`; 4(sp) the clipboard, 8 pattern, 12
 | track): its name -> cl_nclip
-| cl_trkp (0x40040250, stock's base TRACK handler, jmp over `move.l d2,-(sp); move.l 8(sp),d1`): CLYPS 2 -- the TRACK
-| key pressed last (cl_lastk, MIDI 8..15) for the temp toast; then stock's handler.
-    .global cl_trkp
-cl_trkp:
-    moveq   #1,%d1
-    cmp.l   8(%sp),%d1
-    bne.b   tkp_go
-    move.l  4(%sp),%d1
-    andi.l  #7,%d1
-    tst.l   MIDI_MODE
-    beq.b   tkp_a
-    addq.l  #8,%d1
-tkp_a:
-    move.b  %d1,cl_lastk
-tkp_go:
-    move.l  %d2,-(%sp)
-    move.l  8(%sp),%d1
-    jmp     0x40040256
 cl_ncpm:
     clr.l   0x460c80f4
     NSAVE
@@ -10266,7 +10231,6 @@ cl_fcode:   .short 0                    | the load confirmation's slot: bank << 
 cl_pclose:  .byte 0                     | a project load: close Clyps at the UI tail
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
-cl_lastk:   .byte 0                     | CLYPS 2: the TRACK key pressed last, 0..15 (cl_trkp)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
 cl_nold:    .space NAME_W               | CLYPS 2: cl_nsame's name before

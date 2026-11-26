@@ -158,7 +158,6 @@ DETOURS = [  # (site, symbol, stock bytes, length[, opcode: jmp unless given])
     # CL44 (the user, 2026-11-22): stock's [BANK] + bank trig + pattern trig inside Clyps -- the view pages to that bank
     (0x4007b37c, "cl_bkpick", "4eb9400a1030", 6, "4eb9"),    # jsr 0x400a1030(bank, pattern) in the [BANK] layer
     # CLYPS 2 (the author, 2026-11-25; scope §10.3): names follow stock's copy / paste / clear and their undo
-    (0x40040250, "cl_trkp", "2f02222f0008", 6),              # the base TRACK handler: the key pressed last (temp toast)
     (0x4002994e, "cl_ncpt", "42b9460c80f4", 6, "4eb9"),      # COPY TRACK (audio): clr.l 0x460c80f4
     (0x40029742, "cl_ncpm", "42b9460c80f4", 6, "4eb9"),      # COPY MIDI TRACK
     (0x4002b9a8, "cl_npst", "70014fef000c4e75", 8),          # PASTE TRACK success: moveq #1,d0; lea 12(sp); rts
