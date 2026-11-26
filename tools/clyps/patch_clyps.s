@@ -1551,7 +1551,7 @@ rn_out:
 | the editor's done_cb(confirmed): [YES] stores the name; the view and grid redraw (Clyps stays)
 cl_named:
     tst.l   4(%sp)
-    beq.b   nd_draw
+    beq.w   nd_draw
     move.l  cl_nedit,%d0
     jsr     cl_nptr
     lea     cl_nbuf,%a1
@@ -1561,6 +1561,46 @@ nd_cp:
     subq.l  #1,%d0
     bne.b   nd_cp
     clr.b   -1(%a0)
+|   CLYPS 2 (the author, 2026-11-26): the new name shows at once wherever that sequence plays -- every pattern whose
+|   track loaded it from this slot (its select-box record, cl_bxt: (bank << 4 | slot) ^ P) gets it
+    move.l  %d2,-(%sp)
+    moveq   #0,%d2                      | d2 = P
+nd_pl:
+    move.l  cl_nedit,%d1
+    andi.l  #15,%d1                     | d1 = the track
+    move.l  %d2,%d0
+    lsl.l   #4,%d0
+    add.l   %d1,%d0                     | P * 16 + t
+    lea     cl_bxt,%a0
+    moveq   #0,%d1
+    move.b  (%a0,%d0.l),%d1
+    beq.b   nd_pn                       | none
+    eor.l   %d2,%d1
+    move.l  cl_nedit,%d0
+    lsr.l   #4,%d0
+    cmp.l   %d0,%d1
+    bne.b   nd_pn
+    move.l  cl_nedit,%d0                | this pattern's track plays it: the name
+    jsr     cl_nptr
+    movea.l %a0,%a1
+    move.l  cl_nedit,%d1
+    andi.l  #15,%d1
+    move.l  %d2,%d0
+    lsl.l   #4,%d0
+    add.l   %d1,%d0
+    move.l  %a1,-(%sp)
+    jsr     cl_nptr
+    movea.l (%sp)+,%a1
+    moveq   #NAME_W,%d0                 | a1 = the slot's name, a0 = the pattern's track's
+nd_pc:
+    move.b  (%a1)+,(%a0)+
+    subq.l  #1,%d0
+    bne.b   nd_pc
+nd_pn:
+    addq.l  #1,%d2
+    cmpi.l  #256,%d2
+    bne.b   nd_pl
+    move.l  (%sp)+,%d2
 nd_draw:
     tst.b   cl_open
     beq.b   nd_out
@@ -3634,6 +3674,7 @@ ts_none:
 | cue go (scope §1.6). The return goes through cl_ldexit, which snapshots every bank just read: the
 | new originals. Then the loader's first two instructions, replayed.
 cl_projload:
+    clr.b   cl_ldproj                   | CLYPS 2: a project load? (set below: names / temp saves / all 16 banks' names)
     move.l  8(%sp),%d0
     andi.l  #0xffff,%d0                 | d0 = the bank mask
     move.w  %d0,cl_ldmask
@@ -3688,6 +3729,8 @@ pl_counted:
     tst.b   cl_nproj                    | PATTERN PASTE, via its message 9): with a project in place already it is no
     bne.w   pl_go                       | project load (the names, temp saves, arrows, cues stay; its banks' originals are
 pl_proj:                                | retaken, cl_ldexit)
+    moveq   #1,%d0
+    move.b  %d0,cl_ldproj
     movea.l #NAMES,%a0                  | a project load: the names go (they live in memory only, for
     move.l  #(4096*NAME_W+16*NAME_W+4096*NAME_W)/4,%d0 | now) -- every sequence's, every saved one's, and the
                                         | names as loaded (NAMESNAP, right after: a bank this load does not
@@ -3757,7 +3800,14 @@ le_n:
     addq.l  #1,%d2
     cmpi.l  #16,%d2
     bne.b   le_l
-    jsr     cl_presave                  | the temp saves = the originals (the user, 2026-11-02)
+    tst.b   cl_ldproj                   | CLYPS 2: a project load, or a load of the bank you are on: the temp saves = the
+    bne.b   le_ps                       | originals (the user, 2026-11-02); another load (stock's job 5 after a pattern
+    move.b  PLAY_BANK,%d0               | paste) leaves them
+    btst    %d0,%d3
+    beq.b   le_nps
+le_ps:
+    jsr     cl_presave
+le_nps:
     movem.l (%sp),%d0/%d2-%d3
     lea     12(%sp),%sp
     move.l  cl_ldret,-(%sp)
@@ -9887,10 +9937,8 @@ cl_nload_all:
 na_l:
     moveq   #0,%d0
     move.w  cl_ldmask,%d0
-    move.l  %d0,%d1
-    andi.l  #0xffff,%d1
-    cmpi.l  #0xfe00,%d1                 | (cheap "8 banks or more": the project loads are 0xffff
-    bcc.b   na_rd                       | and ~(1 << current))
+    tst.b   cl_ldproj                   | a project load: all 16 (the power-on resume's current bank comes from the
+    bne.b   na_rd                       | SRAM mirror, its names from its file); else (CLYPS 2) only the banks read
     btst    %d2,%d0
     beq.b   na_n
 na_rd:
@@ -10222,6 +10270,7 @@ cl_lastk:   .byte 0                     | CLYPS 2: the TRACK key pressed last, 0
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
 cl_nold:    .space NAME_W               | CLYPS 2: cl_nsame's name before
+cl_ldproj:  .byte 0                     | CLYPS 2: the bank load running is a project load (cl_projload)
 cl_lrq:     .byte 0                     | CLYPS 2: the clock changed phase: the grid repainted at the UI tail
 cl_uok:     .byte 0                     | CLYPS 2: an undo is there (set cl_uidx) ...
 cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it (cl_upset)
