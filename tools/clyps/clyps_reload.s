@@ -121,6 +121,7 @@ rr_tg:
     tst.b   rq_live
     bne.b   rr_same
 rr_new:
+    clr.b   rq_void                     | CLYPS 2: a read still queued serves this generation now
     moveq   #0,%d0
     move.b  rq_gen,%d0
     addq.l  #1,%d0
@@ -259,6 +260,11 @@ rj_ours:
     move.b  rq_kind,%d7                 | d7 = kind
     clr.b   rq_kind                     | consumed: a re-entrant stock job must not see it
     move.b  rq_gen,%d0                  | the generation this read serves
+    tst.b   rq_void
+    beq.b   rj_nv
+    clr.b   rq_void                     | CLYPS 2: posted before an ORIG pattern jump replaced it (cl_origpat):
+    subq.l  #1,%d0                      | it runs stale (lands nothing, shows nothing)
+rj_nv:
     move.b  %d0,rq_jgen
     clr.b   rq_need
     moveq   #1,%d0
@@ -1277,6 +1283,7 @@ rq_lines:   .long 0, 0
 rq_ndir:    .long 0                     | direct (seek) reloads done: gates X / L read it
 rq_seq:     .byte 0                     | the fallback's second open is running
 rq_kind:    .byte 0                     | 0 idle, 1 TRK SEQ, 2 TRK FULL, 3 PTN
+rq_void:    .byte 0                     | CLYPS 2: the posted, unstarted read was replaced (cl_origpat)
 rq_jbk:     .byte 0                     | CL41: the bank the running / last read serves (rq_tgt's at its start)
 rq_pat:     .byte 0
 rq_t:       .byte 0

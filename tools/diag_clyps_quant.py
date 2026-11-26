@@ -480,13 +480,17 @@ def main(argv):
         check(same_rec(rec(0), orig_slab[:TRAC_A]), "P: T1 as loaded")
 
     if "O" in a.only:
-        print("O: [PTN] + [BANK] + [YES] = ORIG PTN+PRT, together, in place", flush=True)
+        C2 = "cl_origpat" in syms         # CLYPS 2: ORIG PTN = [FUNC]+[PTN]+[YES] (the chord + [YES] = the card's)
+        print("O: " + ("[FUNC] + [PTN]" if C2 else "[PTN] + [BANK]") + " + [YES] = ORIG PTN+PRT, together, in place", flush=True)
         p_ = pb()
         flip(slab_ad, 0x81)
         flip(slab_ad + 2 * TRAC_A, 0x81)
         flip(p_ + 0x2A, 0x55)
         sw0 = stock_sw["n"]
-        gesture([(PTN, 1), (BANK, 1), (YES, 1), (YES, 0), (BANK, 0), (PTN, 0)])
+        if C2:
+            gesture([(0x2D, 1), (PTN, 1), (YES, 1), (YES, 0), (PTN, 0), (0x2D, 0)])
+        else:
+            gesture([(PTN, 1), (BANK, 1), (YES, 1), (YES, 0), (BANK, 0), (PTN, 0)])
         res = landing("O", list(range(16)))
         if res:
             e, t0, old_ok = res

@@ -284,9 +284,6 @@
 | own [PTN] reaches here: PTN_CONSUMED makes its release a teardown).
 cl_ptn:
     move.l  8(%sp),%d0
-    bne.b   cp_nrel
-    clr.b   cl_chordout                 | a key of the chord that opened Clyps is let go
-cp_nrel:
     cmpi.l  #1,%d0
     bne.b   cp_stock
     tst.l   BANK_HELD                   | [BANK] held: [PTN] completes the chord
@@ -329,7 +326,6 @@ cb_def:
 | [BANK] release handler 0x4007b3e0. Replaces 8 B: moveq #2,d0 ; cmp.l 0x460e73c6,d0. A release
 | of a deferred press (cl_bankp) finishes it (cl_bkrel); otherwise stock's.
 cl_bankr:
-    clr.b   cl_chordout                 | a key of the chord that opened Clyps is let go
     tst.b   cl_bkdef
     beq.b   cl_bankr_stock
     clr.b   cl_bkdef
@@ -415,8 +411,6 @@ ce_noundo:
     move.l  %d0,PTN_CONSUMED            | [PTN] release -> teardown only
     clr.b   cl_bkarm                    | BANK_SEL 2 is ours now, not a pick
     clr.b   cl_bkdef                    | the chord's [BANK]: its release is stock's (BANK_SEL 2)
-    moveq   #1,%d0
-    move.b  %d0,cl_chordout             | opened by the chord: chord + SCALE closes Clyps
     clr.b   cl_ptfwd
     clr.b   cl_bkfwd
     jsr     cl_vplay                    | CL40 (the user, 2026-11-21): the view opens on the playing pattern's bank
@@ -667,11 +661,14 @@ cl_k_trig:
     adda.l  #BLOB+0x9b336,%a0
     tst.l   (%a0)
     bne.w   kt_out
-    clr.l   -(%sp)                      | (no track)
     lsl.l   #8,%d0
     moveq   #15,%d1
-    and.l   8(%sp),%d1
-    or.l    %d1,%d0
+    and.l   4(%sp),%d1
+    or.l    %d1,%d0                     | d0 = bank << 8 | N
+| kt_card (d0 = bank << 8 | N): that pattern from the card -- the chord + trig, and (CLYPS 2) the chord + [YES] for
+| the pattern you are on
+kt_card:
+    clr.l   -(%sp)                      | (no track)
     move.l  %d0,-(%sp)                  | bank << 8 | N
     pea     RQ_PTN
     jsr     cl_rlreq
@@ -681,14 +678,13 @@ cl_k_trig:
     moveq   #HOV_PPTN,%d0               | CL45 (the user, 2026-11-23): "PTN LOAD: PROJ PTN" until its toast, then while
     jsr     cl_hsetq                    | that is up (rd_show)
     moveq   #1,%d0                      | CL47 (the user, 2026-11-24): the toast at the press (this message's UI tail)
-    move.b  %d0,cl_ctoast
-    tst.b   cl_chordout                 | the chord opened Clyps: close it (begun inside: stay)
-    beq.w   cl_refresh
-    clr.b   cl_chordout
-    bra.w   cl_close
+    move.b  %d0,cl_ctoast               | CLYPS 2 (the author, 2026-11-25): Clyps stays open, however the chord began
+    bra.w   cl_refresh                  | (the quick gesture that closed it, chord opened + trig / [YES], is gone)
 kt_go:
     tst.l   PTN_HELD                    | CL43 (the user, I5): [PTN] alone held + trig is always stock's pattern
     beq.b   kt_slot                     | pick (e.g. the chord opened Clyps, [BANK] let go first): its [PTN] +
+    tst.l   FUNC_HELD                   | (CLYPS 2: [FUNC]+[PTN] + trig = that pattern as originally loaded)
+    bne.w   kt_orig
     moveq   #1,%d0                      | trig handler, of the bank shown (cl_ptfwd: CL39c's splices)
     move.b  %d0,cl_ptfwd
     move.l  8(%sp),-(%sp)
@@ -703,6 +699,41 @@ kt_slot:
     move.l  %d0,-(%sp)
     jsr     cl_exec
     addq.l  #4,%sp
+    bra.w   cl_refresh
+| CLYPS 2 (the author, 2026-11-25): [FUNC]+[PTN] (either first) + trig N = pattern N of the bank shown as originally
+| loaded, in one gesture: the pattern you are on = ORIG PTN (in place, kp_orig); another = a pattern change to it with
+| its originals put back (cl_origpat: the card's pattern reload of it, the originals as the source). Not a bank stock
+| refuses, nor one without its originals. Nothing on [PTN]'s release (no SELECT PATTERN).
+kt_orig:
+    moveq   #1,%d0
+    move.l  %d0,PTN_CONSUMED
+    moveq   #0,%d0
+    move.b  cl_bank,%d0
+    move.l  #BANKSTRIDE,%d1
+    muls.l  %d0,%d1
+    movea.l %d1,%a0
+    adda.l  #BLOB+0x9b336,%a0
+    tst.l   (%a0)                       | stock's "BANK UNAVAILABLE" (as the chord + trig)
+    bne.b   kt_out
+    move.w  cl_snapok,%d1
+    btst    %d0,%d1
+    beq.b   kt_out                      | no originals for that bank
+    moveq   #15,%d1
+    and.l   4(%sp),%d1                  | d1 = N
+    cmp.b   PLAY_BANK,%d0
+    bne.b   kto_go
+    cmp.b   ACT_PAT,%d1
+    beq.w   kp_orig                     | the pattern you are on
+kto_go:
+    move.l  %d0,-(%sp)
+    lsl.l   #8,%d0
+    or.l    %d1,%d0
+    move.l  %d0,-(%sp)                  | 0(sp) = bank << 8 | N
+    move.l  4(%sp),%d0
+    jsr     cl_origpat                  | d0 = bank, d1 = N
+    move.l  (%sp),%d0
+    addq.l  #8,%sp
+    jsr     cl_flcode                   | its slot flashes; its cue then blinks (stock's pending pattern)
     bra.w   cl_refresh
 kt_out:
     rts
@@ -720,8 +751,9 @@ cl_k_yes:
     tst.l   PTN_HELD
     beq.b   ky_noptn
     tst.l   BANK_HELD
-    bne.w   kp_pat                      | the chord: ORIG PTN+PART (the user, 2026-10-30; its only chord
-                                        | since CL29; closes Clyps when the chord opened it)
+    bne.w   kp_pat                      | the chord: the pattern you are on from the card (CLYPS 2; was ORIG PTN)
+    tst.l   FUNC_HELD
+    bne.w   kp_orig                     | CLYPS 2: [FUNC]+[PTN]+[YES] = ORIG PTN, the pattern you are on as loaded
 .ifdef DJ_TOGGLE
     jmp     DJ_TOGGLE                   | [PTN]+[YES]: DIRECT JUMP on / off (a tail call: our
 .endif                                  | (keycode, event) are its arguments, in place)
@@ -1170,23 +1202,27 @@ tw_o:
     rts
 
 | [PAGE] (SCALE) 0x1b: nothing in Clyps (CL29, the user, 2026-11-12) -- the original is the trig of the pattern
-| you are on (ORIG SEQ; [FUNC] + it: ORIG SEQ/MCH/FX, cl_exec), ORIG PTN/PART the [PTN]+[BANK] chord + [YES]
-| (kp_pat). Until CL28 [PAGE] restored (and with the chord, the whole pattern).
+| you are on (ORIG SEQ; [FUNC] + it: ORIG SEQ/MCH/FX, cl_exec), ORIG PTN [FUNC]+[PTN] + [YES] or + its trig (kp_orig).
+| Until CL28 [PAGE] restored (and with the chord, the whole pattern).
 cl_k_page:
     FWDCHK
     rts
+| kp_pat: the [PTN]+[BANK] chord + [YES] -- CLYPS 2 (the author, 2026-11-25): the pattern you are on from the card,
+| wherever the view is (kt_card; it was ORIG PTN, now [FUNC]+[PTN]+[YES]).
 kp_pat:
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    lsl.l   #8,%d0
+    move.b  ACT_PAT,%d0
+    bra.w   kt_card
+| kp_orig: ORIG PTN, the pattern you are on as loaded -- [FUNC]+[PTN] + [YES], or + its trig (CLYPS 2)
+kp_orig:
     jsr     cl_restorepat
-    tst.b   cl_chordout
-    beq.b   kp_in
-    clr.b   cl_chordout
-    bra.w   cl_close
-kp_in:
 .ifdef BP_CLASH
     tst.b   cl_bpno                     | refused (cl_bpgate): no flash
     bne.w   cl_refresh
 .endif
-    moveq   #0,%d0                      | begun inside: CL40 (the user, 2026-11-21) the pattern's slot flashes, as
+    moveq   #0,%d0                      | CL40 (the user, 2026-11-21) the pattern's slot flashes, as
     move.b  PLAY_BANK,%d0               | every load's (was the ORIG PTN+PART header box)
     lsl.l   #8,%d0
     move.b  ACT_PAT,%d0
@@ -1194,7 +1230,8 @@ kp_in:
     bra.w   cl_refresh
 
 | d0: bit 0 = [BANK] held without [PTN] (the arrows page: "BANK A" boxed), bit 1 = the [PTN]+[BANK]
-| chord held (ORIG PTN/PART), bit 2 = [PTN] held without [BANK] (CL42: "PTN LOAD: CURR PTN+PRT"). Uses d0.
+| chord held ("PTN LOAD: PROJ PTN"), bit 2 = [PTN] held without [BANK] (CL42: "PTN LOAD: CURR PTN"), bit 3 = [PTN]
+| and [FUNC] held without [BANK] (CLYPS 2: "PTN LOAD: ORIG PTN", the grid shows the originals). Uses d0.
 cl_hstate:
     moveq   #0,%d0
     tst.l   BANK_HELD
@@ -1209,6 +1246,9 @@ hs_p:
     tst.l   PTN_HELD
     beq.b   hs_out
     moveq   #4,%d0
+    tst.l   FUNC_HELD
+    beq.b   hs_out
+    moveq   #8,%d0
     rts
 
 | TRACK 1-8 (0x10..0x17): every event goes through stock's own base handler, as the base keymap
@@ -1319,13 +1359,19 @@ cl_k_chord:
     move.l  8(%sp),%d0
     move.l  4(%sp),%d1
     cmpi.l  #0x2f,%d1
-    beq.b   kc_bank
+    beq.w   kc_bank
 |   [PTN]
     cmpi.l  #1,%d0
     bne.b   kc_pfwd
-    clr.b   cl_ptfwd
     tst.b   cl_fn
-    bne.w   kc_out
+    beq.b   kc_pnf
+    tst.b   cl_ptfwd                    | CLYPS 2: [FUNC]+[PTN] over a SELECT PATTERN a [PTN] tap latched (its layer
+    beq.w   kc_out                      | above ours: its trigs would pick, its [NO] close it) -- closed as stock's
+    clr.b   cl_ptfwd                    | next [PTN] press closes it (0x4005a062: DISMISS, its onClose 0x40043418
+    jsr     DISMISS                     | pops the layers), so [FUNC]+[PTN] + trig / [YES] are ours
+    bra.w   cl_refresh
+kc_pnf:
+    clr.b   cl_ptfwd
     tst.l   BANK_HELD
     beq.b   kc_pgo
     moveq   #1,%d1                      | the chord (again): no SELECT BANK on [BANK]'s release, and
@@ -1465,25 +1511,60 @@ nd_out:
     rts
 
 | [FUNC]: redraws (the FULL label arrives with FULL loads)
+| CLYPS 2: [FUNC] down while a [PTN] pressed in Clyps is held (stock's pattern-pick layer and its LEDs up, cl_ptfwd):
+| that layer comes down (its trigs would pick, its [YES] is DIRECT JUMP's toggle) so the trigs and [YES] reach ours --
+| [FUNC]+[PTN] + trig / [YES] = ORIG (kt_orig, kp_orig) -- and nothing on [PTN]'s release; back up when [FUNC] is let go
+| with [PTN] still held, as the chord's [BANK] does (kc_bpress / kc_brl0).
 cl_k_func:
     move.l  8(%sp),%d0
     beq.b   kf_rel
     cmpi.l  #1,%d0
-    bne.b   kf_out                      | hold events: nothing (stock's record has no hold handler)
+    bne.w   kf_out                      | hold events: nothing (stock's record has no hold handler)
     move.l  %d0,-(%sp)
     move.l  8(%sp),-(%sp)
     jsr     FUNC_PRESS                  | stock's own press (its state 0x46c7c730)
     addq.l  #8,%sp
     moveq   #1,%d0
-    bra.b   kf_set
+    move.b  %d0,cl_fn
+    tst.l   PTN_HELD
+    beq.w   kf_draw
+    tst.l   BANK_HELD
+    bne.w   kf_draw
+    tst.b   cl_ptfwd
+    beq.w   kf_draw
+    tst.b   cl_fptpop
+    bne.w   kf_draw
+    move.b  %d0,cl_fptpop
+    move.l  %d0,PTN_CONSUMED
+    pea     PTN_LAYER
+    jsr     LAYER_POP
+    pea     PTN_LEDL
+    jsr     LED_POP
+    addq.l  #8,%sp
+    bra.w   cl_refresh
 kf_rel:
     clr.l   -(%sp)
     move.l  8(%sp),-(%sp)
     jsr     FUNC_REL                    | stock's own release
     addq.l  #8,%sp
-    moveq   #0,%d0
-kf_set:
-    move.b  %d0,cl_fn
+    clr.b   cl_fn
+    tst.b   cl_fptpop
+    beq.w   kf_draw
+    clr.b   cl_fptpop
+    tst.l   PTN_HELD
+    beq.b   kf_ref
+    tst.b   cl_ptfwd
+    beq.b   kf_ref
+    tst.l   BANK_HELD
+    bne.b   kf_ref
+    pea     PTN_LAYER
+    jsr     LAYER_PUSH
+    pea     PTN_LEDL
+    jsr     LED_PUSH
+    addq.l  #8,%sp
+kf_ref:
+    bra.w   cl_refresh
+kf_draw:
     bra.w   cl_draw
 kf_out:
     rts
@@ -4556,6 +4637,231 @@ cl_snapslab:
     adda.l  %d0,%a0
     rts
 
+    .pushsection .dram,"ax"          | CLYPS 2: UI-task code, the DRAM part (the cave is full)
+| cl_snaphas (d0 = bank, d1 = pattern) -> d0 != 0: that pattern AS ORIGINALLY LOADED has trigs -- stock's own
+| PAT_HASDATA test (0x4009a464: the 8 audio + 8 MIDI records' trig masks), run on the load snapshot's slab by
+| entering it after its address setup (0x4009a494: a0 = the slab, a1 = its MIDI records, d2 pushed -- its epilogue
+| pops d2 and returns to our caller). No originals for the bank: 0 (CLYPS 2's [FUNC]+[PTN] grid). Uses d0-d1/a0-a1.
+cl_snaphas:
+    move.l  %d2,-(%sp)                  | (stock's epilogue pops it)
+    move.w  cl_snapok,%d2
+    btst    %d0,%d2
+    beq.b   snh_no
+    jsr     cl_snapslab                 | a0 = the original slab
+    movea.l %a0,%a1
+    adda.l  #0x48d8,%a1                 | its MIDI records, as stock's a1 (0x400e6ab8 - BLOB)
+    jmp     0x4009a494
+snh_no:
+    move.l  (%sp)+,%d2
+    moveq   #0,%d0
+    rts
+
+| cl_origpat (d0 = bank, d1 = N; UI task): CLYPS 2 (the author, 2026-11-25) -- [FUNC]+[PTN] + trig N of another
+| pattern than the one you are on: pattern N as originally loaded (its slab, its Part link and that Part from the
+| load snapshot), then the OT goes to it -- exactly the writes of the card's reload of another pattern (clyps_reload.s
+| rj_ptn .. rj_lv) with the originals as their source, and its cue (cl_ptnswitch: CHAIN AFTER, or DIRECT JUMP's jump).
+| Like a newer card request it replaces what a card generation had pending: its landings, its switch; a read posted
+| and not started yet is voided (rq_void: it runs stale), a running one is stale by the generation. Uses d0-d1/a0-a1.
+cl_origpat:
+    lea     -40(%sp),%sp
+    movem.l %d2-%d7/%a2-%a5,(%sp)
+    move.l  %d0,%d6                     | d6 = bank
+    move.l  %d1,%d7                     | d7 = N
+|   the card's pending generation goes (cl_rlreq's rr_new)
+    moveq   #0,%d0
+    move.b  rq_gen,%d0
+    addq.l  #1,%d0
+    move.b  %d0,rq_gen
+    tst.b   rq_kind
+    beq.b   op_nq
+    moveq   #1,%d0
+    move.b  %d0,rq_void
+op_nq:
+    move.w  #0xffff,%d0
+    move.w  %d0,rq_tgt
+    clr.w   rq_seqm
+    clr.w   rq_fullm
+    clr.b   rq_ptnr
+    clr.b   rq_stok
+    clr.b   rq_arm
+    clr.b   rq_live
+    clr.b   rq_need
+    clr.b   rq_msg
+    clr.b   cl_ptngo
+    jsr     cl_dropcard
+|   the slab: the original, keeping the live bytes the bank file never holds (each audio record's +0x899, the tail
+|   +0x8e5c..), as the card's reload keeps them -- else the restored pattern would differ there and read edited
+    move.l  %d6,%d0
+    move.l  %d7,%d1
+    jsr     cl_snapslab
+    movea.l %a0,%a3                     | a3 = the original slab
+    move.l  %d7,-(%sp)
+    move.l  %d6,-(%sp)
+    jsr     cl_slab
+    addq.l  #8,%sp
+    movea.l %a0,%a4                     | a4 = the live slab
+    lea     cl_obuf,%a2
+    move.l  #0x899,%d0
+op_k1:
+    move.b  (%a4,%d0.l),%d1
+    move.b  %d1,(%a2)+
+    addi.l  #TRAC_A,%d0
+    cmpi.l  #8*TRAC_A,%d0
+    bcs.b   op_k1
+    move.l  #0x8e5c,%d0
+op_k2:
+    move.b  (%a4,%d0.l),%d1
+    move.b  %d1,(%a2)+
+    addq.l  #1,%d0
+    cmpi.l  #PATSTRIDE,%d0
+    bcs.b   op_k2
+    pea     PATSTRIDE
+    move.l  %a3,-(%sp)
+    move.l  %a4,-(%sp)
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    lea     cl_obuf,%a2
+    move.l  #0x899,%d0
+op_r1:
+    move.b  (%a2)+,%d1
+    move.b  %d1,(%a4,%d0.l)
+    addi.l  #TRAC_A,%d0
+    cmpi.l  #8*TRAC_A,%d0
+    bcs.b   op_r1
+    move.l  #0x8e5c,%d0
+op_r2:
+    move.b  (%a2)+,%d1
+    move.b  %d1,(%a4,%d0.l)
+    addq.l  #1,%d0
+    cmpi.l  #PATSTRIDE,%d0
+    bcs.b   op_r2
+|   the Part it links to as loaded, whole (rj_ptn): applied when it is the one sounding, else marked
+    move.l  %d6,%d0
+    move.l  %d7,%d1
+    movea.l #SNAPB,%a1
+    jsr     cl_partin
+    movea.l %a0,%a5                     | a5 = the original Part
+    move.l  %d6,%d0
+    move.l  %d7,%d1
+    movea.l #BLOB,%a1
+    jsr     cl_partin                   | the restored link: a0 = that live Part, d0 = its index
+    movea.l %a0,%a2
+    move.l  %d0,%d2
+    pea     PARTSZ
+    move.l  %a5,-(%sp)
+    move.l  %a2,-(%sp)
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    cmp.l   %d6,%d0
+    bne.b   op_pmk                      | another bank's Part never sounds: stock applies it at the landing
+    moveq   #0,%d0
+    move.b  RL_CURPART,%d0
+    cmp.l   %d2,%d0
+    beq.b   op_papply
+op_pmk:
+    move.l  %d2,%d3
+    moveq   #0,%d4                      | the whole Part
+    move.l  %d6,%d0
+    jsr     cl_pmarkb
+    bra.b   op_box
+op_papply:
+    move.l  %d2,-(%sp)
+    move.l  %d6,-(%sp)
+    jsr     RL_PARTAPP                  | the Part sounding: applied, and cl_postpart marks it
+    addq.l  #8,%sp
+    moveq   #1,%d0
+    move.b  %d0,cl_wpart
+    jsr     cl_trk
+    lea     cl_postf,%a0
+    moveq   #1,%d1
+    move.b  %d1,(%a0,%d0.l)
+|   no Clyps load on it any more: its select-box records and every box homed on it go (rj_hp)
+op_box:
+    move.l  %d6,%d0
+    lsl.l   #4,%d0
+    add.l   %d7,%d0
+    lsl.l   #4,%d0
+    lea     cl_bxt,%a0
+    adda.l  %d0,%a0
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    clr.l   (%a0)
+    lea     cl_home,%a0
+    moveq   #16,%d1
+op_hl:
+    moveq   #0,%d0
+    move.b  (%a0),%d0
+    cmp.l   %d6,%d0
+    bne.b   op_hn
+    move.b  1(%a0),%d0
+    cmp.l   %d7,%d0
+    bne.b   op_hn
+    moveq   #-1,%d0
+    move.b  %d0,(%a0)
+    move.b  %d0,1(%a0)
+op_hn:
+    addq.l  #2,%a0
+    subq.l  #1,%d1
+    bne.b   op_hl
+    moveq   #1,%d0
+    move.b  %d0,cl_boxreq
+    jsr     cl_trk                      | the UI follows: the active track's post (rj_pb)
+    moveq   #1,%d1
+    lsl.l   %d0,%d1
+    move.w  cl_post,%d0
+    or.l    %d1,%d0
+    move.w  %d0,cl_post
+    moveq   #1,%d0
+    move.l  %d0,RDRAW
+|   the live cache (SRAM mirror, the UI bank only): its slab (rj_lt's pattern case)
+    moveq   #0,%d0
+    move.b  UI_BANK,%d0
+    cmp.l   %d6,%d0
+    bne.b   op_nm
+    move.l  %d7,%d0
+    move.l  #PATSTRIDE,%d1
+    muls.l  %d1,%d0
+    addi.l  #SRAM_PAT,%d0
+    pea     PATSTRIDE
+    move.l  %a4,-(%sp)
+    move.l  %d0,-(%sp)
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+op_nm:
+|   its 16 names as loaded (the names snapshot; the card's reload brings the card's)
+    tst.b   cl_namesok
+    beq.b   op_sw
+    move.l  %d6,%d0
+    lsl.l   #4,%d0
+    add.l   %d7,%d0
+    lsl.l   #4,%d0
+    moveq   #NAME_W,%d1
+    muls.l  %d1,%d0
+    pea     16*NAME_W
+    move.l  %d0,%d1
+    addi.l  #NAMESNAP,%d1
+    move.l  %d1,-(%sp)
+    addi.l  #NAMES,%d0
+    move.l  %d0,-(%sp)
+    jsr     MEMCPY
+    lea     12(%sp),%sp
+|   and the OT goes to it (the card's own switch, at once here: nothing is left to wait for)
+op_sw:
+    move.b  %d6,%d0
+    move.b  %d0,rq_jbk
+    move.l  %d7,%d0
+    ori.l   #0x80,%d0
+    move.b  %d0,cl_ptngo
+    jsr     cl_ptnswitch
+    movem.l (%sp),%d2-%d7/%a2-%a5
+    lea     40(%sp),%sp
+    rts
+
+    .popsection
+
 | cl_cmpw (a0, a1, d0 = an even byte count) -> d0 = 0 equal, 1 not; a0/a1 advance. Uses d1.
 cl_cmpw:
     lsr.l   #1,%d0
@@ -7436,7 +7742,17 @@ ut_box:
     jsr     cl_hstate                   | [BANK] / [PTN] held flags change after their handlers: the
     cmp.b   cl_hdrst,%d0                | header (BANK box, ORIG PTN/PART) and page LED follow here
     beq.b   ut_pat
+    moveq   #0,%d1
+    move.b  cl_hdrst,%d1
+    or.l    %d0,%d1
+    move.l  %d1,-(%sp)
     jsr     cl_draw
+    move.l  (%sp)+,%d1
+    btst    #3,%d1                      | CLYPS 2: [FUNC]+[PTN] began or ended -- the grid too (no layer change
+    beq.b   ut_pat                      | repaints it when [FUNC] came first)
+    clr.l   -(%sp)
+    jsr     LED_PAINT
+    addq.l  #4,%sp
 ut_pat:
     tst.w   cl_grp                      | a group, [CUE] up: the active track must be a member -- a side
     beq.b   ut_pm                       | switch onto another one goes to the newest member on that side
@@ -8042,9 +8358,12 @@ cd_nov:
     lea     cl_s_currp,%a2              | CL42 (the user, 2026-11-21): [PTN] alone held, "PTN LOAD: CURR PTN+PRT"
     btst    #2,%d7                      | (46 px, as ORIG PTN+PRT: its box ends at x 86)
     bne.b   cd_rl
+    lea     cl_s_origp,%a2              | CLYPS 2: [FUNC]+[PTN] held, "PTN LOAD: ORIG PTN"
+    btst    #3,%d7
+    bne.b   cd_rl
     btst    #1,%d7
     beq.b   cd_r1
-    lea     cl_s_origp,%a2
+    lea     cl_s_pptn,%a2               | CLYPS 2: the chord held, "PTN LOAD: PROJ PTN" (its trig and its [YES]: the card)
     bra.b   cd_rl
 cd_r1:
     jsr     cl_onorig
@@ -8080,7 +8399,7 @@ cd_rl:
     move.l  %d0,%d5                     | d5 = the label's width
 |   a group ("MULTI LOAD:") or the [PTN]+[BANK] chord held ("PTN LOAD:", the user 2026-11-05) at x 3 and the
 |   label 2 dark columns after it -- "PTN LOAD: ORIG PTN+PRT"'s box ends at x 86
-    moveq   #6,%d0                      | the chord, or [PTN] alone (CL42)
+    moveq   #14,%d0                     | the chord, [PTN] alone (CL42), or [FUNC]+[PTN] (CLYPS 2)
     and.l   %d7,%d0
     bne.b   cd_mh
     jsr     cl_ismulti
@@ -8088,7 +8407,7 @@ cd_rl:
     beq.b   cd_one
 cd_mh:
     lea     cl_s_multi,%a0              | a group: "MULTI LOAD:"
-    moveq   #6,%d0
+    moveq   #14,%d0
     and.l   %d7,%d0
     beq.b   cd_mh2
     lea     cl_s_ptnld,%a0              | the chord: "PTN LOAD:" (the user, 2026-11-05)
@@ -8826,8 +9145,11 @@ cl_paint:
     lea     LED_ON,%a4
     lea     LED_OFF,%a5
     jsr     cl_hstate
+    move.l  %d0,%d6                     | (cp_pview: bit 3 = the originals' view)
     btst    #1,%d0
     bne.w   cp_pview                    | the [PTN]+[BANK] chord held: the pattern view
+    btst    #3,%d0
+    bne.w   cp_pview                    | CLYPS 2: [FUNC]+[PTN] held -- the same, as the originals have them
     jsr     cl_trk
     add.l   %d0,%d0
     lea     cl_cue,%a0
@@ -8924,8 +9246,8 @@ cp_done:
     movem.l (%sp),%d2-%d6/%a2-%a5
     lea     36(%sp),%sp
     rts
-| the pattern view (the user, 2026-10-30: with [PTN]+[BANK] held, whichever came first): the shown
-| bank's patterns (CL41, the user 2026-11-21: was the playing bank's) as stock's [PTN] view lights them --
+| the pattern view (the user, 2026-10-30: with [PTN]+[BANK] held, whichever came first; CLYPS 2: [FUNC]+[PTN] too,
+| d6 bit 3, with the originals' data -- cl_snaphas): the shown bank's patterns (CL41, the user 2026-11-21: was the playing bank's) as stock's [PTN] view lights them --
 | your pattern red, a cued one yellow, those with data green (stock's own test PAT_HASDATA), empty off
 cp_pview:
     moveq   #0,%d5
@@ -8974,10 +9296,18 @@ pv_data:
     move.l  %d3,-(%sp)
     jsr     (%a5)                       | red off
     addq.l  #4,%sp
+    btst    #3,%d6
+    beq.b   pv_live
+    move.l  %d5,%d0
+    move.l  %d2,%d1
+    jsr     cl_snaphas                  | CLYPS 2: the original has trigs
+    bra.b   pv_have
+pv_live:
     move.l  %d5,-(%sp)
     move.l  %d2,-(%sp)
     jsr     PAT_HASDATA
     addq.l  #8,%sp
+pv_have:
     move.l  %d4,-(%sp)
     lea     LED_OFF,%a0
     tst.l   %d0
@@ -9534,9 +9864,9 @@ cl_fcnt:    .byte 0                     | ... ticks left in this phase
 cl_ftgt:    .byte 0                     | ... 0 = the select box (or the highlight), 1 = the header label,
                                         | 2 = an ORIG track load: its slot flashes, the header reads ORIG (CL34)
 cl_ptpop:   .byte 0                     | stock's [PTN] overlay taken down for the chord (cl_k_chord)
+cl_fptpop:  .byte 0                     | CLYPS 2: ... and for [FUNC]+[PTN] (cl_k_func)
 cl_hdrst:   .byte 0                     | the header was drawn for this cl_hstate
 cl_bkdef:   .byte 0                     | a [BANK] press outside Clyps was deferred (SELECT BANK on release)
-cl_chordout:.byte 0                     | Clyps was opened by the chord, still held: chord + SCALE closes
 cl_ptfwd:   .byte 0                     | a [PTN] pressed in Clyps: its events go to stock's handler
 cl_bkfwd:   .byte 0                     | a [BANK] pressed in Clyps: stock's gesture, ours to finish
 cl_bkarm:   .byte 0                     | ... BANK_SEL 2 from now on is a pick (it closed Clyps until CL22; unused)
@@ -9705,6 +10035,7 @@ cl_s_ttrls: .asciz "TEMP TRKS RELOADED"    | 105 px (a toast line holds 113)
 cl_bpsv:    .space 32                   | cl_bpgate: each audio track's source Part (0: it keeps its own)
 cl_bpno:    .byte 0                     | cl_bpgate refused the last load
 .endif
+cl_obuf:    .space 8+PATSTRIDE-0x8e5c    | CLYPS 2: cl_origpat keeps the slab's unserialized live bytes here
     .align 4
 | the buffers: past the loaded image, uninitialised (dram.build's bss); read only behind a valid
 | mark. The snapshot is every bank as loaded (16 slabs + its Parts each: the Parts are there for

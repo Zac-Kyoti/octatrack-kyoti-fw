@@ -151,6 +151,46 @@ def main(argv):
         return r_
 
     fails = []
+    # CLYPS 2 (the author, 2026-11-25): ORIG PTN = [FUNC]+[PTN]+[YES] (and [FUNC]+[PTN] + its trig); the chord + [YES]
+    # = the pattern you are on from the card; [FUNC]+[PTN] + another pattern's trig = a jump to its original (gate 2)
+    C2 = "cl_origpat" in syms
+
+    def origptn(settle=60):
+        # ORIG PTN, Clyps open: [FUNC]+[PTN]+[YES] on a CLYPS 2 image, the chord + [YES] before
+        ks = [FUNC, PTN] if C2 else [PTN, BANK]
+        for k_ in ks:
+            key(k_, 1, settle)
+        key(YES, 1, settle)
+        key(YES, 0, settle)
+        for k_ in reversed(ks):
+            key(k_, 0, settle)
+    def origptn_out():
+        # ORIG PTN from outside Clyps: the old chord + [YES] (begun outside, it closed Clyps); CLYPS 2: open, [FUNC]+[PTN]
+        # +[YES], [NO]
+        if not C2:
+            origptn()
+            return
+        key(PTN, 1)
+        key(BANK, 1)
+        key(BANK, 0)
+        key(PTN, 0)
+        origptn()
+        tap(NO)
+    NOSER = {0x899 + k * TRAC_A for k in range(8)} | set(range(0x8E5C, PATSTRIDE))
+
+    def seq_eq(x, y):
+        # two slabs alike but for the bytes the bank file never holds (a card reload keeps them live)
+        return all(x[i] == y[i] for i in range(PATSTRIDE) if i not in NOSER)
+
+    def hasdata(sl):
+        # stock's PAT_HASDATA (0x4009a464) on a slab: any trig mask set in the 8 audio + 8 MIDI records
+        for k in range(8):
+            a0, a1 = k * TRAC_A, 0x48D8 + k * 0x8B0
+            if any(sl[a0 + o:a0 + o + 8] != bytes(8) for o in (0, 8, 24, 32, 40, 48)):
+                return True
+            if sl[a1 - 8:a1] != bytes(8) or sl[a1:a1 + 8] != bytes(8):
+                return True
+        return False
     # FULL loads (scope §1.7): a track's Part slice (as patch_clyps.s cl_slA / cl_slM)
     PART_OFF, PARTSZ = 0x8ED80, 0x18B2
     # one bank of the originals: CL8 and later 16 slabs + 4 Parts; CL7 and older images: CLYPS_SNAP_BANK=0x9b340
@@ -516,15 +556,26 @@ def main(argv):
 
     if "Y" in a.only:
         # --- Y: [YES] loads the box; the chord + [YES] and [PTN]+[YES] never load
-        print("Y: chord + YES = ORIG PTN+PART (closes if the chord opened Clyps); PTN+YES: nothing; YES loads the box; NO")
+        print("Y: chord + YES = ORIG PTN+PART (CLYPS 2: the card's, and never closes) (closes if the chord opened Clyps); PTN+YES: nothing; "
+              "YES loads the box; NO")
+        ad_ = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
+        if C2:
+            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))      # an edit the card's copy undoes
         key(PTN, 1)
         key(BANK, 1)
         tap(YES)
-        check(state()["open"] == 0 and slab(act) == oslab(act),
-              "chord (begun outside) + [YES]: the pattern as loaded (ORIG PTN+PART), Clyps closes")
+        if C2:
+            rt.run(ms=2000)                                    # the card job (worker), then its landing (stopped: at once)
+            check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
+                  "chord (begun outside) + [YES]: the pattern you are on from the card (CLYPS 2), Clyps stays open")
+        else:
+            check(state()["open"] == 0 and slab(act) == oslab(act),
+                  "chord (begun outside) + [YES]: the pattern as loaded (ORIG PTN+PART), Clyps closes")
         key(BANK, 0)
         key(PTN, 0)
-        closed_ok("... keys released")
+        if C2:
+            tap(NO)
+        closed_ok("... keys released" + (", [NO]" if C2 else ""))
         before = rec(act)
         key(PTN, 1)
         key(BANK, 1)
@@ -532,12 +583,38 @@ def main(argv):
         tap(YES)
         check(state()["open"] == 1 and rec(act) == before, "[PTN]+[YES]: no load, Clyps stays")
         key(PTN, 0)
-        key(PTN, 1)
-        key(BANK, 1)
-        tap(YES)
-        key(BANK, 0)
-        key(PTN, 0)
-        check(state()["open"] == 1 and slab(act) == oslab(act), "the chord pressed inside + [YES]: restore, Clyps stays")
+        if C2:
+            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
+            key(PTN, 1)
+            key(BANK, 1)
+            tap(YES)
+            key(BANK, 0)
+            key(PTN, 0)
+            rt.run(ms=2000)
+            check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
+                  "the chord pressed inside + [YES]: the card's copy (CLYPS 2), Clyps stays")
+            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
+            r0_ = rd(djm_y, 4) if (djm_y := syms.get("DJ_MODE")) else None
+            origptn()
+            check(state()["open"] == 1 and slab(act) == oslab(act)
+                  and (r0_ is None or rd(djm_y, 4) == r0_),
+                  "[FUNC]+[PTN]+[YES]: ORIG PTN (the pattern as loaded), no DIRECT JUMP toggle, Clyps stays")
+            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
+            key(PTN, 1)                    # the other order: [PTN] first (stock's [PTN] layer up), then [FUNC]
+            key(FUNC, 1)
+            tap(YES)
+            key(FUNC, 0)
+            key(PTN, 0)
+            check(state()["open"] == 1 and slab(act) == oslab(act) and (r0_ is None or rd(djm_y, 4) == r0_)
+                  and state()["showwin"] == 0,
+                  "[PTN] then [FUNC] + [YES]: ORIG PTN too, no DIRECT JUMP toggle, no SELECT window")
+        else:
+            key(PTN, 1)
+            key(BANK, 1)
+            tap(YES)
+            key(BANK, 0)
+            key(PTN, 0)
+            check(state()["open"] == 1 and slab(act) == oslab(act), "the chord pressed inside + [YES]: restore, Clyps stays")
         q = next(n for n in range(16) if n != act and rec(n) != before)
         while state()["cur"] != q:
             tap(DOWN)
@@ -553,9 +630,15 @@ def main(argv):
         act = rd(0x800065BE, 1)
         key(PTN, 1)                        # earlier scenarios loaded onto tracks: every track back first
         key(BANK, 1)                       # (chord + [YES] = ORIG PTN + PART since CL29; begun outside: closes)
-        tap(YES)
-        key(BANK, 0)
-        key(PTN, 0)
+        if C2:                             # CLYPS 2: ORIG PTN is [FUNC]+[PTN]+[YES], inside Clyps
+            key(BANK, 0)
+            key(PTN, 0)
+            origptn()
+            tap(NO)
+        else:
+            tap(YES)
+            key(BANK, 0)
+            key(PTN, 0)
         check(state()["open"] == 0, "chord + [YES], the chord begun outside: Clyps closes")
         pre = {t: rec(act, t) for t in range(3)}
         p = next(q for q in range(16) if q != act and all(rec(q, t) != pre[t] for t in range(3)))
@@ -598,13 +681,42 @@ def main(argv):
             key(p, 1)
             key(p, 0)
         check(all(rec(act, t) == rec(p, t) for t in range(3)), "T1-T3 loaded")
-        key(PTN, 1)                        # the chord pressed inside Clyps
-        key(BANK, 1)
-        tailmsg()
-        check(rd(syms["cl_hdrst"], 1) == 2, "chord held: the header shows ORIG PTN + PART")
-        tap(YES)
-        key(BANK, 0)
-        key(PTN, 0)
+        if C2:
+            # CLYPS 2: [FUNC]+[PTN] held = the header "PTN LOAD: ORIG PTN" and the grid = the originals' pattern view;
+            # a pattern with data emptied live (z) still lights green there, and dark in [PTN] alone's (live) view
+            z = next(n for n in range(16) if n != act and hasdata(oslab(n)))
+            zad = BLOB + bank * BANKSTRIDE + z * PATSTRIDE
+            zsave = slab(z)
+            for k in range(8):
+                for o in (0, 8, 24, 32, 40, 48):
+                    u.mem_write(zad + k * TRAC_A + o, bytes(8))
+                u.mem_write(zad + 0x48D8 + k * 0x8B0 - 8, bytes(16))
+            live_ok = not hasdata(slab(z))     # stock's test on the live slab: empty now
+            tap(PTN)                           # a [PTN] tap latches stock's SELECT PATTERN (its layer above ours):
+            key(FUNC, 1)                       # [FUNC]+[PTN] closes it, as a [PTN] press would (C2-1 fix)
+            key(PTN, 1)
+            tailmsg()
+            check(rd(syms["cl_hdrst"], 1) == 8, "[FUNC]+[PTN] held: the header state ORIG PTN (8)")
+            want = [(1, 0) if n == act else (0, 1 if hasdata(oslab(n)) else 0) for n in range(16)]
+            got = [led(n) for n in range(16)]
+            check(got == want and live_ok and got[z][1] == 1 and 0x400BF0F2 not in chain(LAYERS),
+                  f"[FUNC]+[PTN] held (after a latched SELECT PATTERN): the grid = the originals' pattern view {want} "
+                  f"({got}); pattern {z + 1} emptied live ({live_ok}) is green here; stock's [PTN] layer down")
+            shot("E2_origview")
+            tap(YES)
+            key(PTN, 0)
+            key(FUNC, 0)
+            u.mem_write(zad, zsave)
+            tailmsg()
+            check(rd(syms["cl_hdrst"], 1) == 0, "[FUNC] and [PTN] let go: the usual header")
+        else:
+            key(PTN, 1)                        # the chord pressed inside Clyps
+            key(BANK, 1)
+            tailmsg()
+            check(rd(syms["cl_hdrst"], 1) == 2, "chord held: the header shows ORIG PTN + PART")
+            tap(YES)
+            key(BANK, 0)
+            key(PTN, 0)
         check(all(rec(act, t) == pre[t] for t in range(3)), "chord + [YES]: all three back")
         check(state()["open"] == 1, "begun inside Clyps: Clyps stays")
         tap(NO)
@@ -952,11 +1064,7 @@ def main(argv):
                 mm = bytes(u.mem_read(0x1001614E + nrm * PATSTRIDE, PATSTRIDE))
                 md = [hex(i) for i in range(PATSTRIDE) if mm[i] != s9[i]]
                 check(not md, f"... the NVRAM mirror has the whole converted slab ({len(md)} bytes differ {md[:6]})")
-            key(PTN, 1)
-            key(BANK, 1)
-            tap(YES)
-            key(BANK, 0)
-            key(PTN, 0)
+            origptn_out()
             tap(NO)
             after = slab(nrm)
             diff = [i for i in range(PATSTRIDE) if after[i] != before[i]]
@@ -1158,7 +1266,10 @@ def main(argv):
             key(BANK, 0)
             key(PTN, 0)
             check(rd(0x800065BE, 1) == act, f"chord (begun outside) + trig {act + 1}: the OT goes to pattern {act + 1}")
-            closed_ok("... and Clyps closes")
+            if C2:                         # CLYPS 2 (the author, 2026-11-25): no close -- Clyps stays open
+                check(state()["open"] == 1, "... and Clyps stays open (CLYPS 2: the quick gesture's close is gone)")
+                tap(NO)
+            closed_ok("... and Clyps closes" + (" with [NO]" if C2 else ""))
             # playing: the reload cues pattern q the stock way (DIRECT JUMP off), CHAIN AFTER = 1 step
             sl = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
             q0 = rd(sl + 0x8E56, 1)
@@ -1185,7 +1296,10 @@ def main(argv):
             print(f"      playing: (act, pend) seen {sorted(seen)}; running {rd(0x800065B8, 4)}", flush=True)
             check(rd(0x800065B8, 4) == 1 and rd(0x800065BE, 1) == q,
                   f"playing: chord + trig {q + 1} reloads it and the OT switches to it (stock's cue)")
-            closed_ok("... Clyps closes (the chord began outside)")
+            if C2:
+                check(state()["open"] == 1, "... Clyps stays open (CLYPS 2)")
+                tap(NO)
+            closed_ok("... Clyps closes" + (" with [NO]" if C2 else " (the chord began outside)"))
             key(0x27, 1)                   # STOP
             key(0x27, 0)
             rt.run(ms=300)
@@ -1329,12 +1443,19 @@ def main(argv):
         tailmsg()
         check(state()["open"] == 1 and rd(syms["cl_hdrst"], 1) == 2,
               "the chord from outside: Clyps opens showing ORIG PTN + PART")
-        tap(YES)
-        key(BANK, 0)
-        key(PTN, 0)
+        if C2:
+            key(BANK, 0)
+            key(PTN, 0)
+            origptn()
+        else:
+            tap(YES)
+            key(BANK, 0)
+            key(PTN, 0)
         opart = bytes(u.mem_read(partbase(bank, act, syms["cl_bss"]), PARTSZ))
         check(slab(act) == oslab(act) and bytes(u.mem_read(dst, PARTSZ)) == opart,
               "chord + [PAGE] = ORIG PTN + PART: the whole pattern and its whole Part as loaded")
+        if C2:
+            tap(NO)
         closed_ok("... and Clyps closes (the chord began outside)")
         tap(0x10)
         key(PTN, 1)
@@ -1544,11 +1665,7 @@ def main(argv):
         mcheck(f"a group of T2 T3, trig {q + 1}")
         tap(NO)
         wr.clear()
-        key(PTN, 1)
-        key(BANK, 1)
-        tap(YES)
-        key(BANK, 0)
-        key(PTN, 0)
+        origptn_out()
         mcheck("[PTN]+[BANK]+[PAGE] (ORIG PTN+PART, 16 tracks + the Part)")
         key(PTN, 1)
         key(0x10, 1)
@@ -1835,11 +1952,7 @@ def main(argv):
         check(hid and state()["cur"] == q and pm() == 1,
               f"the [PTN]+[BANK] chord hides them while held; released: back on {q + 1} (header bits while held "
               f"{hid}, cur {state()['cur'] + 1}, shown {pm()})")
-        key(PTN, 1)                        # a pattern load leaves them where they were (the user, 2026-11-07)
-        key(BANK, 1)
-        tap(YES)
-        key(BANK, 0)
-        key(PTN, 0)
+        origptn()                          # a pattern load leaves them where they were (the user, 2026-11-07)
         tailmsg()
         check(state()["cur"] == q and pm() == 1, f"ORIG PTN+PRT: the arrows stay on {q + 1} (cur {state()['cur'] + 1})")
         q = next(x for x in range(16) if x not in (act, q) and rec(x, 0) != rec(act, 0))   # a slot T1 does not play
@@ -1945,15 +2058,16 @@ def main(argv):
                             begin=0x400A45BA, end=0x400A45BA)
             h2 = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: hits["cond"].append(
                 rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4)), begin=0x400A539C, end=0x400A539C)
-            key(PTN, 1, 0)
-            key(BANK, 1, 0)
+            k1_, k2_ = (FUNC, PTN) if C2 else (PTN, BANK)   # ORIG PTN's keys
+            key(k1_, 1, 0)
+            key(k2_, 1, 0)
             key(YES, 1, 0)
             s0 = rd(0x800065B2, 2)
             pend = rd(syms["cl_tog"], 2)
             still = restored() != ([], [])
             key(YES, 0, 0)
-            key(BANK, 0, 0)
-            key(PTN, 0, 0)
+            key(k2_, 0, 0)
+            key(k1_, 0, 0)
             n = 0
             while (rd(syms["cl_tog"], 2) or rd(syms["cl_nq"], 1)) and n < 800:
                 rt.run(ms=5)
@@ -2094,8 +2208,9 @@ def main(argv):
             def on_call(uc, ad, sz, ud):
                 cnt[names[ad]] += 1
             hk = [u.hook_add(er.eb.UC_HOOK_CODE, on_call, begin=ad_, end=ad_) for ad_ in names]
-            key(PTN, 1)
-            key(BANK, 1)
+            ok1_, ok2_ = (FUNC, PTN) if C2 else (PTN, BANK)
+            key(ok1_, 1)
+            key(ok2_, 1)
             tap(YES)
             c0 = dict(cnt)
             print(f"      after [PAGE]: {c0}, cl_nq {rd(syms['cl_nq'], 1)}, cl_flk {rd(syms['cl_flk'], 1)}", flush=True)
@@ -2133,8 +2248,8 @@ def main(argv):
             print(f"      phases: {''.join(map(str, trace))} ({flips} changes); calls {cnt}", flush=True)
             print(f"      landing posts reaching the UI tail (tick, mask): {[(i, hex(m)) for i, m in posts]}", flush=True)
             print(f"      instructions from ut_post to ut_out (the landing's UI pass): {costs}", flush=True)
-            key(BANK, 0)
-            key(PTN, 0)
+            key(ok2_, 0)
+            key(ok1_, 0)
             key(0x27, 1)
             key(0x27, 0)
             rt.run(ms=300)
@@ -2489,6 +2604,99 @@ def main(argv):
         check(PTNL in state()["layers"], "... [BANK] let go first: [PTN]'s overlay back")
         key(PTN, 0)
         check(state()["layers"] == s0["layers"] and state()["showwin"] == 0, "... [PTN] let go: layers back, no window")
+        tap(NO)
+        closed_ok("[NO]")
+
+    if "2" in a.only and C2:
+        # --- 2: CLYPS 2 (the author, 2026-11-25): [FUNC]+[PTN] + trig N = jump to pattern N as originally loaded, in one
+        # gesture (stopped: the change is at once). Both key orders; the pattern you are on = ORIG PTN in place; another
+        # bank (the view paged); the slab byte for byte (but the bytes the bank file never holds) and its Part = the originals
+        print("2: [FUNC]+[PTN] + trig: jump to a pattern's original (both orders, own pattern, another bank)")
+        ACT_, PB_ = 0x800065BE, 0x800065BD
+        tap(0x10)
+        act = rd(ACT_, 1)
+        key(PTN, 1)
+        key(BANK, 1)
+        key(BANK, 0)
+        key(PTN, 0)
+        q = next(n for n in range(16) if n != act and hasdata(oslab(n)))
+
+        def spoil(b_, n_):
+            # an edit of pattern n_ (its T1 trig mask) and of its Part (one byte) for the jump to undo
+            ad = BLOB + b_ * BANKSTRIDE + n_ * PATSTRIDE
+            u.mem_write(ad, bytes([rd(ad, 1) ^ 0x81]))
+            pb = partbase(b_, n_)
+            u.mem_write(pb + 0x2A, bytes([rd(pb + 0x2A, 1) ^ 0x10]))
+            return pb
+
+        def jumped(b_, n_, what, pb):
+            rt.run(ms=400)
+            tailmsg()
+            s_ = state()
+            opart = bytes(u.mem_read(partbase(b_, n_, syms["cl_bss"]), PARTSZ))
+            check(rd(PB_, 1) == b_ and rd(ACT_, 1) == n_ and seq_eq(slab(n_, b_), oslab(n_, b_))
+                  and bytes(u.mem_read(partbase(b_, n_), PARTSZ)) == opart and s_["open"] == 1 and s_["showwin"] == 0
+                  and s_["layers"][-1] == syms["cl_layer"] and 0x400BF0F2 not in s_["layers"],
+                  f"{what}: on {chr(65 + b_)}{n_ + 1:02d} (now {chr(65 + rd(PB_, 1))}{rd(ACT_, 1) + 1:02d}), its slab and "
+                  f"Part as loaded, Clyps open, no SELECT window, no stock [PTN] layer left")
+
+        def back(b_, n_):
+            # a stock pick back ([PTN] + trig; the view paged there first when another bank)
+            while state()["bank"] != b_:
+                key(BANK, 1)
+                tap(DOWN)
+                key(BANK, 0)
+            key(PTN, 1)
+            tap(n_)
+            key(PTN, 0)
+            rt.run(ms=300)
+
+        pb = spoil(bank, q)
+        key(FUNC, 1)
+        key(PTN, 1)
+        tailmsg()
+        check(rd(syms["cl_hdrst"], 1) == 8, "[FUNC] then [PTN] held: ORIG PTN's header state")
+        tap(q)
+        check(rd(syms["cl_fcode"], 2) == (bank << 8) | q, f"trig {q + 1}: its slot flashes")
+        key(PTN, 0)
+        key(FUNC, 0)
+        jumped(bank, q, f"[FUNC] then [PTN] + trig {q + 1}", pb)
+        back(bank, act)
+        pb = spoil(bank, q)
+        key(PTN, 1)                        # the other order: stock's [PTN] layer goes up first
+        key(FUNC, 1)
+        tailmsg()
+        check(rd(syms["cl_hdrst"], 1) == 8 and 0x400BF0F2 not in chain(LAYERS),
+              "[PTN] then [FUNC] held: ORIG PTN's header state, stock's [PTN] layer down")
+        tap(q)
+        key(FUNC, 0)
+        key(PTN, 0)
+        jumped(bank, q, f"[PTN] then [FUNC] + trig {q + 1}", pb)
+        u.mem_write(BLOB + bank * BANKSTRIDE + q * PATSTRIDE, bytes([rd(BLOB + bank * BANKSTRIDE + q * PATSTRIDE, 1) ^ 0x81]))
+        key(FUNC, 1)
+        key(PTN, 1)
+        tap(q)                             # the pattern you are on: ORIG PTN, in place
+        key(PTN, 0)
+        key(FUNC, 0)
+        rt.run(ms=300)
+        check(rd(ACT_, 1) == q and slab(q) == oslab(q), f"[FUNC]+[PTN] + the trig of the pattern you are on: ORIG PTN in place")
+        back(bank, act)
+        okb = [b for b in range(16) if b != bank and (snapok() >> b) & 1 and rd(BLOB + b * BANKSTRIDE + 0x9B336, 4) == 0]
+        b2 = next((b for b in okb if any(hasdata(oslab(n, b)) for n in range(16))), okb[0])
+        q2 = next((n for n in range(16) if hasdata(oslab(n, b2))), 0)    # (OT DEMO: only bank A has data)
+        pb = spoil(b2, q2)
+        while state()["bank"] != b2:
+            key(BANK, 1)
+            tap(DOWN)
+            key(BANK, 0)
+        key(FUNC, 1)
+        key(PTN, 1)
+        tap(q2)
+        key(PTN, 0)
+        key(FUNC, 0)
+        jumped(b2, q2, f"another bank, paged: [FUNC]+[PTN] + trig {q2 + 1}", pb)
+        back(bank, act)
+        check(rd(PB_, 1) == bank and rd(ACT_, 1) == act, "back where it began")
         tap(NO)
         closed_ok("[NO]")
 

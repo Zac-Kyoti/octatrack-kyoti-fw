@@ -109,6 +109,8 @@ def main(argv):
     CL46 = "cd_thide" in syms        # no cue frames: a cued slot's text blinks (the author, 2026-11-23)
     CL47b = "cl_hrel" in syms        # (CL47, the user on CLB15) a chord's toast and header both at the press, both
                                      # ended by the chord's release; a lone key's: their time
+    C2 = "cl_origpat" in syms        # CLYPS 2 (the author, 2026-11-25): the chord's header PROJ PTN (its trig and its
+                                     # [YES]: the card); ORIG PTN = [FUNC]+[PTN]+[YES]
     CL47 = "cl_bxt" in syms          # the chord hides nothing; the highlight alone lights solid red; a select box per
                                      # track and pattern (the user, 2026-11-24)
     out = pathlib.Path(a.out)
@@ -583,8 +585,16 @@ def main(argv):
         return "".join({(1, 1): "Y", (1, 0): "R", (0, 1): "G", (0, 0): "."}[(die(ledtbl[n]), die(ledtbl[n] + 1))]
                        for n in range(16))
 
-    def pgrid(b_):                      # stock's [PTN] grid of bank b_: green = data, red = the playing pattern there
-        g_ = ["G" if main_call(0x4009A464, n, b_) & 0xFFFFFFFF else "." for n in range(16)]
+    def ohas(b_, n):                    # CLYPS 2: stock's PAT_HASDATA test on the originals' slab (cl_snaphas)
+        sl = bytes(u.mem_read(syms["cl_bss"] + b_ * syms["BANKSZ"] + n * PATSTRIDE, PATSTRIDE))
+        for k in range(8):
+            a0, a1 = k * 0x91A, 0x48D8 + k * 0x8B0
+            if any(sl[a0 + o:a0 + o + 8] != bytes(8) for o in (0, 8, 24, 32, 40, 48)) or sl[a1 - 8:a1 + 8] != bytes(16):
+                return True
+        return False
+
+    def pgrid(b_, orig=False):          # stock's [PTN] grid of bank b_: green = data, red = the playing pattern there
+        g_ = ["G" if (ohas(b_, n) if orig else main_call(0x4009A464, n, b_) & 0xFFFFFFFF) else "." for n in range(16)]
         if b_ == rd(0x800065BD, 1):
             g_[rd(ACT, 1)] = "R"
         return "".join(g_)
@@ -933,7 +943,7 @@ def main(argv):
                 key(0x2E, 0)
                 if CL45:                      # CL45 (the user): the chord's header "PTN LOAD: ORIG PTN" (was ORIG PTN+PRT);
                     lw_ = 3 + fw(0x400C246A, "PTN LOAD:") + 4   # the reload's "PTN LOAD: PRJ PTN"
-                    qcheck(hc_[:2] == ["PTN LOAD:", "ORIG PTN"] and hx_[:2] == ["PTN LOAD:", PPTN]
+                    qcheck(hc_[:2] == ["PTN LOAD:", PPTN if C2 else "ORIG PTN"] and hx_[:2] == ["PTN LOAD:", PPTN]
                            and rd(syms["cl_hov"], 1) == (0 if CL47b else 6),
                            f"#{i} {opx}: the chord's header {hc_} ({fw(0x400C246A, 'ORIG PTN')} px, box to x "
                            f"{lw_ + fw(0x400C246A, 'ORIG PTN') + 1}); after the trig {hx_} ({fw(0x400C246A, PPTN)} px, "
@@ -1009,14 +1019,25 @@ def main(argv):
                 u.mem_write(psad, bytes([pre_p0 ^ 0x81]))
             if CL41:                          # [BANK] first (the other order than r's): the chord's grid and the view
                 vb_, pb_ = rd(syms["cl_bank"], 1), rd(0x800065BD, 1)    # before the [YES], the view moves at it
-                key(0x2F, 1); key(0x2E, 1)
-                g_, want_ = grid(), pgrid(vb_)
-                qcheck(g_ == want_ and rd(syms["cl_bank"], 1) == vb_,
-                       f"#{i} P: the chord held: the view stays on {chr(65 + vb_)} (playing {chr(65 + pb_)}), its grid = "
-                       f"bank {chr(65 + vb_)}'s pattern view {want_} ({g_})")
-                key(0x31, 1); key(0x31, 0); key(0x2E, 0); key(0x2F, 0)
+                if C2:                        # CLYPS 2: [FUNC] first, then [PTN]: the originals' pattern view
+                    key(0x2D, 1); key(0x2E, 1)
+                    g_, want_ = grid(), pgrid(vb_, orig=True)
+                    qcheck(g_ == want_ and rd(syms["cl_bank"], 1) == vb_,
+                           f"#{i} P: [FUNC]+[PTN] held: the view stays on {chr(65 + vb_)} (playing {chr(65 + pb_)}), its "
+                           f"grid = bank {chr(65 + vb_)}'s pattern view as loaded {want_} ({g_})")
+                    key(0x31, 1); key(0x31, 0); key(0x2E, 0); key(0x2D, 0)
+                else:
+                    key(0x2F, 1); key(0x2E, 1)
+                    g_, want_ = grid(), pgrid(vb_)
+                    qcheck(g_ == want_ and rd(syms["cl_bank"], 1) == vb_,
+                           f"#{i} P: the chord held: the view stays on {chr(65 + vb_)} (playing {chr(65 + pb_)}), its grid = "
+                           f"bank {chr(65 + vb_)}'s pattern view {want_} ({g_})")
+                    key(0x31, 1); key(0x31, 0); key(0x2E, 0); key(0x2F, 0)
             else:
-                key(0x2E, 1); key(0x2F, 1); key(0x31, 1); key(0x31, 0); key(0x2F, 0); key(0x2E, 0)
+                if C2:
+                    key(0x2D, 1); key(0x2E, 1); key(0x31, 1); key(0x31, 0); key(0x2E, 0); key(0x2D, 0)
+                else:
+                    key(0x2E, 1); key(0x2F, 1); key(0x31, 1); key(0x31, 0); key(0x2F, 0); key(0x2E, 0)
             if CL40:
                 mine = (rd(0x800065BD, 1) << 8) | rd(ACT, 1)
                 vw_ = (vb_ if CL41 else mine >> 8) if CL42 else mine >> 8
@@ -1476,7 +1497,7 @@ def main(argv):
             if CL47:                          # CL47 (the user, 2026-11-24): the chord hides nothing -- the arrows and
                 main_call(syms["cl_draw"])    # the select box drawn exactly as before it (only the header changes)
                 w2_ = qgrid(composed())
-                qcheck(w1_ == w0_ and w2_ == w0_ and n1_ == n0_ and h1_[:2] == ["PTN LOAD:", "ORIG PTN"],
+                qcheck(w1_ == w0_ and w2_ == w0_ and n1_ == n0_ and h1_[:2] == ["PTN LOAD:", PPTN if C2 else "ORIG PTN"],
                        f"#{i} B2: the chord held ({h1_}): the grid as before it, arrows and select box included "
                        f"({sum(a_ != b_ for r0, r1 in zip(w0_, w1_) for a_, b_ in zip(r0, r1))} px differ; after the "
                        f"arrows {sum(a_ != b_ for r0, r2 in zip(w0_, w2_) for a_, b_ in zip(r0, r2))}); arrow sets "
