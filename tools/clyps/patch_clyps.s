@@ -411,7 +411,6 @@ ce_noundo:
     move.l  %d0,PTN_CONSUMED            | [PTN] release -> teardown only
     clr.b   cl_bkarm                    | BANK_SEL 2 is ours now, not a pick
     clr.b   cl_bkdef                    | the chord's [BANK]: its release is stock's (BANK_SEL 2)
-    clr.w   cl_rqg
     clr.b   cl_ptfwd
     clr.b   cl_bkfwd
     jsr     cl_vplay                    | CL40 (the user, 2026-11-21): the view opens on the playing pattern's bank
@@ -669,8 +668,7 @@ cl_k_trig:
     moveq   #15,%d1
     and.l   4(%sp),%d1
     or.l    %d1,%d0                     | d0 = bank << 8 | N
-| kt_card (d0 = bank << 8 | N): that pattern from the card -- the chord + trig, and (CLYPS 2) the chord + [YES] for
-| the pattern you are on
+| kt_card (d0 = bank << 8 | N): that pattern from the card -- the chord + trig
 kt_card:
     move.l  %d0,-(%sp)                  | CLYPS 2: the pattern you are on: an undo point (another pattern is a
     moveq   #0,%d1                      | pattern switch: that resets the undo, cl_uitail)
@@ -765,10 +763,10 @@ cl_k_yes:
     clr.b   cl_flash
     tst.l   PTN_HELD
     beq.b   ky_noptn
-    tst.l   BANK_HELD
-    bne.w   kp_pat                      | the chord: the pattern you are on from the card (CLYPS 2; was ORIG PTN)
+    tst.l   BANK_HELD                   | CLYPS 2 (the author): the chord + [YES] and [FUNC]+[PTN]+[YES] do nothing
+    bne.w   ky_out                      | (the pattern you are on: its own trig in those gestures)
     tst.l   FUNC_HELD
-    bne.w   kp_orig                     | CLYPS 2: [FUNC]+[PTN]+[YES] = ORIG PTN, the pattern you are on as loaded
+    bne.w   ky_out
 .ifdef DJ_TOGGLE
     jmp     DJ_TOGGLE                   | [PTN]+[YES]: DIRECT JUMP on / off (a tail call: our
 .endif                                  | (keycode, event) are its arguments, in place)
@@ -1218,20 +1216,12 @@ tw_o:
     rts
 
 | [PAGE] (SCALE) 0x1b: nothing in Clyps (CL29, the user, 2026-11-12) -- the original is the trig of the pattern
-| you are on (ORIG SEQ; [FUNC] + it: ORIG SEQ/MCH/FX, cl_exec), ORIG PTN [FUNC]+[PTN] + [YES] or + its trig (kp_orig).
+| you are on (ORIG SEQ; [FUNC] + it: ORIG SEQ/MCH/FX, cl_exec), ORIG PTN [FUNC]+[PTN] + its trig (kp_orig).
 | Until CL28 [PAGE] restored (and with the chord, the whole pattern).
 cl_k_page:
     FWDCHK
     rts
-| kp_pat: the [PTN]+[BANK] chord + [YES] -- CLYPS 2 (the author, 2026-11-25): the pattern you are on from the card,
-| wherever the view is (kt_card; it was ORIG PTN, now [FUNC]+[PTN]+[YES]).
-kp_pat:
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    lsl.l   #8,%d0
-    move.b  ACT_PAT,%d0
-    bra.w   kt_card
-| kp_orig: ORIG PTN, the pattern you are on as loaded -- [FUNC]+[PTN] + [YES], or + its trig (CLYPS 2)
+| kp_orig: ORIG PTN, the pattern you are on as loaded -- [FUNC]+[PTN] + its trig (CLYPS 2)
 kp_orig:
     jsr     cl_uplay                    | CLYPS 2: for the undo
     jsr     cl_restorepat
@@ -1328,9 +1318,9 @@ ktr_b:
     moveq   #RQ_TRKFULL,%d1
 ktr_req:
 |   CLYPS 2 (the author, 2026-11-25): a Multi member's TRACK reloads every member (each its own track); a non-member's,
-|   that track alone; every TRACK pressed while [PTN] / [BANK] is held adds its own (cl_rqg: the hold's tracks). The
-|   flash only when the track the view shows is one of them (a slot that is not targeted never flashes); the toast
-|   names the track ("T3 SEQ" / "M2 FULL", line 2 "RELOADED FROM PROJ") or, several, "TRK SEQS" / "TRKS FULL".
+|   that track alone; every TRACK pressed while [PTN] / [BANK] is held adds its own. The flash only when the track the
+|   view shows is one of them (a slot that is not targeted never flashes); the toast names the track pressed ("T3 SEQ" /
+|   "M2 FULL", line 2 "RELOADED FROM PROJ"), a Multi's "TRK SEQS" / "TRKS FULL".
     move.l  4(%sp),%d0
     andi.l  #7,%d0
     tst.l   MIDI_MODE
@@ -1368,10 +1358,6 @@ ktr_n:
     addq.l  #1,%d5
     cmpi.l  #16,%d5
     bne.b   ktr_l
-    moveq   #0,%d0
-    move.w  cl_rqg,%d0
-    or.l    %d3,%d0
-    move.w  %d0,cl_rqg
     jsr     cl_trk
     btst    %d0,%d3
     beq.b   ktr_nfl                     | the view's track not reloaded: no flash
@@ -1381,12 +1367,11 @@ ktr_n:
     move.b  ACT_PAT,%d0
     jsr     cl_flcode
 ktr_nfl:
-    moveq   #0,%d0
-    move.w  cl_rqg,%d0
-    moveq   #0,%d1
-    jsr     cl_popc                     | d1 = the hold's tracks
+    move.l  %d3,%d0                     | CLYPS 2 (the author): a Multi's several tracks -- "TRK SEQS" / "TRKS FULL",
+    moveq   #0,%d1                      | "MULTI LOAD:"; else the track pressed ("Tn SEQ", cl_rlreq), each press its own
+    jsr     cl_popc                     | toast (a new toast, a new time)
     cmpi.l  #1,%d1
-    beq.b   ktr_h                       | one: cl_rlreq wrote "Tn SEQ" / "Tn FULL"
+    beq.b   ktr_h
     lea     rq_s_seqs,%a0               | several: "TRK SEQS" / "TRKS FULL"
     cmpi.l  #RQ_TRKSEQ,%d4
     beq.b   ktr_pl
@@ -1440,7 +1425,6 @@ cl_k_chord:
 |   [PTN]
     cmpi.l  #1,%d0
     bne.b   kc_pfwd
-    clr.w   cl_rqg                      | CLYPS 2: a new hold, a new set of card track reloads
     tst.b   cl_fn
     beq.b   kc_pnf
     tst.b   cl_ptfwd                    | CLYPS 2: [FUNC]+[PTN] over a SELECT PATTERN a [PTN] tap latched (its layer
@@ -1505,7 +1489,6 @@ kc_bhold:
     move.l  %d0,BANK_TAP
     rts
 kc_bpress:
-    clr.w   cl_rqg
     clr.b   cl_bkfwd
     tst.b   cl_fn
     bne.w   cl_rename                   | [FUNC]+[BANK] (EDIT): name the box's sequence
@@ -3546,6 +3529,13 @@ ty_ours:
     beq.b   ty_sd
     lsl.l   #8,%d3                      | d3 = the held tracks, bit t (MIDI 8..15)
 ty_sd:
+    moveq   #-1,%d2                     | d2 = the toast's track: the TRACK key pressed last (cl_trkp) when held;
+    moveq   #0,%d0                      | -1: a Multi's (several)
+    move.b  cl_lastk,%d0
+    btst    %d0,%d3
+    beq.b   ty_lk
+    move.l  %d0,%d2
+ty_lk:
     tst.b   cl_open                     | CLYPS 2 (the author, 2026-11-25): a Multi member held = every member
     beq.b   ty_ng
     moveq   #0,%d0
@@ -3555,6 +3545,11 @@ ty_sd:
     moveq   #0,%d0
     move.w  cl_grp,%d0
     or.l    %d0,%d3
+    move.l  %d3,%d0                     | a Multi of several: TEMP TRKS
+    subq.l  #1,%d0
+    and.l   %d3,%d0
+    beq.b   ty_ng
+    moveq   #-2,%d2
 ty_ng:
     move.l  %d3,%d0
     moveq   #0,%d1
@@ -3579,6 +3574,7 @@ ty_bpok:
     beq.b   ty_nu
     jsr     cl_uplay
 ty_nu:
+    move.l  %d2,-(%sp)                  | (the toast's track)
     jsr     cl_bbeg
     moveq   #0,%d2
     moveq   #0,%d5                      | d5 = how many were done
@@ -3593,6 +3589,7 @@ ty_n:
     cmpi.l  #16,%d2
     bne.b   ty_l
     jsr     cl_bend
+    move.l  (%sp)+,%d2
     tst.l   %d5                         | CL44b (the user, 2026-11-22): done -- the execute flash on the pattern you
     beq.b   ty_nfl                      | are on (its own slot: the track's sequence there)
     moveq   #0,%d0
@@ -3601,11 +3598,14 @@ ty_n:
     move.b  ACT_PAT,%d0
     jsr     cl_flcode
 ty_nfl:
-    moveq   #-1,%d2                     | d2 = the one track (MIDI 8..15); -1: several (CL45)
-    move.l  %d3,%d1
-    subq.l  #1,%d1
-    and.l   %d3,%d1
-    bne.b   ty_m                        | several
+    cmpi.l  #-2,%d2                     | a Multi of several: -1 (TEMP TRKS, MULTI LOAD:)
+    bne.b   ty_nm
+    moveq   #-1,%d2
+    bra.b   ty_m
+ty_nm:
+    tst.l   %d2
+    bpl.b   ty_m                        | the TRACK pressed last
+    moveq   #-1,%d2                     | (none of the held ones: the lowest held)
     move.l  %d3,%d1
 ty_lo:
     addq.l  #1,%d2
@@ -8028,6 +8028,13 @@ cl_uitail:
     clr.b   cl_drq
     jsr     cl_draw                     | (Clyps closed meanwhile: cl_draw draws nothing)
 ut_ndq:
+    tst.b   cl_rfq                      | CLYPS 2: a card landing -- the view refreshed (its slot classes)
+    beq.b   ut_nrf
+    clr.b   cl_rfq
+    tst.b   cl_open
+    beq.b   ut_nrf
+    jsr     cl_refresh
+ut_nrf:
     jsr     cl_ucommit                  | CLYPS 2: a load that changed something: its undo
     tst.b   cl_undop                    | CLYPS 2: an undo's landing is out -- the provenance as it was
     beq.b   ut_nup
@@ -9159,6 +9166,9 @@ cd_nosel:
 |   the pre-select arrows: the cursor, the one set of arrows in the window (CL40, the user: never a second set)
     tst.b   cl_pmoved
     beq.w   cd_boxed
+    jsr     cl_hstate                   | CLYPS 2 (the author): [PTN] alone, [FUNC]+[PTN] or [PTN]+[BANK] held (a pattern
+    andi.l  #14,%d0                     | gesture) -- not drawn meanwhile; back where they were on the release
+    bne.w   cd_boxed
     jsr     cl_tuck                     | CL34: tucked under the select box -- not drawn
     tst.l   %d0
     bne.w   cd_boxed
@@ -9268,6 +9278,24 @@ nm_redraw:
     rts
 | COPY TRACK (0x4002994e audio / 0x40029742 MIDI, jsr over `clr.l 0x460c80f4`; 4(sp) the clipboard, 8 pattern, 12
 | track): its name -> cl_nclip
+| cl_trkp (0x40040250, stock's base TRACK handler, jmp over `move.l d2,-(sp); move.l 8(sp),d1`): CLYPS 2 -- the TRACK
+| key pressed last (cl_lastk, MIDI 8..15) for the temp toast; then stock's handler.
+    .global cl_trkp
+cl_trkp:
+    moveq   #1,%d1
+    cmp.l   8(%sp),%d1
+    bne.b   tkp_go
+    move.l  4(%sp),%d1
+    andi.l  #7,%d1
+    tst.l   MIDI_MODE
+    beq.b   tkp_a
+    addq.l  #8,%d1
+tkp_a:
+    move.b  %d1,cl_lastk
+tkp_go:
+    move.l  %d2,-(%sp)
+    move.l  8(%sp),%d1
+    jmp     0x40040256
 cl_ncpm:
     clr.l   0x460c80f4
     NSAVE
@@ -10458,7 +10486,8 @@ cl_fcode:   .short 0                    | the load confirmation's slot: bank << 
 cl_pclose:  .byte 0                     | a project load: close Clyps at the UI tail
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
-cl_rqg:     .short 0                    | CLYPS 2: the tracks the [PTN] / [BANK] hold reloaded from the card
+cl_lastk:   .byte 0                     | CLYPS 2: the TRACK key pressed last, 0..15 (cl_trkp)
+cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
 cl_uok:     .byte 0                     | CLYPS 2: an undo is there (set cl_uidx) ...
 cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it (cl_upset)
 cl_uidx:    .byte 0                     | ... the committed set (the other is the spare cl_usave fills)

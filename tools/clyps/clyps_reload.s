@@ -1031,7 +1031,9 @@ qa_n:
     clr.w   rq_fullm
     move.l  (%sp)+,%d2
 qa_out:
-    rts
+    moveq   #1,%d0                      | CLYPS 2 (the author's report): the view's slot classes (cl_cls) follow what
+    move.b  %d0,cl_rfq                  | landed -- a refresh at the UI tail (a slot emptied by a load read "---" until
+    rts                                 | the next press refreshed it)
 
 | cl_rqarm1 (d0 = t, d1 = 1 FULL / 0 the sequence): the card's copy of t, at its next step start, in phase
 | (cl_cueload now = 1: Clyps' temp reload path); stopped: at once. A NORMAL pattern whose saved length /
