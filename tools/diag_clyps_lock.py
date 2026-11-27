@@ -1058,6 +1058,20 @@ def main(argv):
                     key(0x2D, 1); key(0x2E, 1); key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
                 else:
                     key(0x2E, 1); key(0x2F, 1); key(0x31, 1); key(0x31, 0); key(0x2F, 0); key(0x2E, 0)
+            if C2 and CL41 and vb_ != pb_:   # CLYPS 2 (C2-8: no [YES] form): [FUNC]+[PTN] + trig acts on the bank SHOWN --
+                k_ = rd(ACT, 1)               # another bank in view: the jump to ITS pattern as loaded, not ORIG PTN in place
+                jad_ = BLOB + vb_ * BANKSTRIDE + k_ * PATSTRIDE
+                settle(600)
+                NOS_ = {0x899 + t * TRAC_A for t in range(8)} | set(range(0x8E5C, PATSTRIDE))
+                js_ = bytes(u.mem_read(jad_, PATSTRIDE))
+                jo_ = bytes(u.mem_read(syms["cl_bss"] + vb_ * syms["BANKSZ"] + k_ * PATSTRIDE, PATSTRIDE))
+                qcheck(rd(syms["cl_fcode"], 2) == (vb_ << 8) | k_ and all(js_[j] == jo_[j] for j in range(PATSTRIDE) if j not in NOS_)
+                       and rd(psad, 1) != pre_p0 and rd(syms["cl_bank"], 1) == vb_,
+                       f"#{i} P: bank {chr(65 + vb_)} shown, {chr(65 + pb_)} playing: [FUNC]+[PTN] + trig {k_ + 1} = the jump to "
+                       f"{chr(65 + vb_)}{k_ + 1:02d} as loaded (its flash {rd(syms['cl_fcode'], 2):#06x}, its slab = the originals'), "
+                       f"the playing pattern untouched, the view stays")
+                print(f"#{i} P: cur {rd(syms['cl_cur'], 1) + 1} sbank {rd(syms['cl_sbank'], 1)}", flush=True)
+                continue
             if CL40:
                 mine = (rd(0x800065BD, 1) << 8) | rd(ACT, 1)
                 vw_ = (vb_ if CL41 else mine >> 8) if CL42 else mine >> 8
@@ -1458,6 +1472,11 @@ def main(argv):
             nr_ = len(reqs)
             key(0x31, 1); key(0x31, 0)
             settle(600)
+            if ARW:                           # CLYPS 2: the arrows always aim somewhere -- [YES] fires their slot
+                qcheck(rd(syms["cl_flk"], 1) > 0 and rd(syms["cl_fcode"], 2) == (rd(syms["cl_bank"], 1) << 8) | rd(syms["cl_cur"], 1),
+                       f"#{i} Y0: [YES] (CLYPS 2: the arrows always shown) fires their slot: {len(reqs) - nr_} request(s), "
+                       f"flash {rd(syms['cl_flk'], 1)} on {rd(syms['cl_fcode'], 2):#06x}; {view()}")
+                continue
             qcheck(len(reqs) == nr_ and (not CL43 or rd(syms["cl_flk"], 1) == 0),
                    f"#{i} Y0: [YES] with no arrows shown and none under the box: {len(reqs) - nr_} "
                    f"request(s), flash {rd(syms['cl_flk'], 1)}; {view()}")
@@ -1469,8 +1488,8 @@ def main(argv):
             continue
         if op == "Yf":                        # CL43 (D1 / D3): [YES] with the arrows hidden under the box / highlight --
             fc_ = main_call(syms["cl_srccode"]) & 0x0F0F   # that slot again: the execute flash even when nothing differs
-            if CL44 and not CL44b:            # CL44: hidden = covered, and no load moves them: the arrows' own slot
-                fc_ = (rd(syms["cl_sbank"], 1) << 8) | rd(syms["cl_cur"], 1)
+            if CL44 and not CL44b or ARW:     # CL44: hidden = covered, and no load moves them: the arrows' own slot
+                fc_ = (rd(syms["cl_sbank"], 1) << 8) | rd(syms["cl_cur"], 1)   # (CLYPS 2: always shown, the same)
             key(0x31, 1); key(0x31, 0)
             fl_, fc2 = rd(syms["cl_flk"], 1), rd(syms["cl_fcode"], 2)
             settle(600)

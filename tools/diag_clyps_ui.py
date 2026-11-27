@@ -2952,7 +2952,8 @@ def main(argv):
         tap(0x10)                          # the view on T1
         edit(2)
         edit(3)
-        key(PTN, 1)                        # [PTN] + T3, then + T4: both reloaded, "TRK SEQS"; neither is the view's: no flash
+        key(PTN, 1)                        # [PTN] + T3, then + T4: both reloaded, each press its own toast (the author,
+                                           # 2026-11-26: "T4 SEQ", not a plural); neither is the view's: no flash
         key(0x12, 1)
         fl1 = rd(syms["cl_flk"], 1)
         l1 = cstr("rq_line1")
@@ -2962,8 +2963,8 @@ def main(argv):
         key(PTN, 0)
         card_wait()
         check(l1 == "T3 SEQ" and fl1 == 0, f"[PTN] + T3 (the view on T1): toast line 1 {l1!r} (want 'T3 SEQ'), no flash ({fl1})")
-        check(rec_eq(rec(act, 2), oslot(act, 2), 2) and rec_eq(rec(act, 3), oslot(act, 3), 3) and cstr("rq_line1") == "TRK SEQS"
-              and fl2 == 0, f"... + T4 in the same hold: T3 and T4 from the card, line 1 {cstr('rq_line1')!r} (want 'TRK SEQS'), "
+        check(rec_eq(rec(act, 2), oslot(act, 2), 2) and rec_eq(rec(act, 3), oslot(act, 3), 3) and cstr("rq_line1") == "T4 SEQ"
+              and fl2 == 0, f"... + T4 in the same hold: T3 and T4 from the card, line 1 {cstr('rq_line1')!r} (want 'T4 SEQ'), "
               f"no flash ({fl2})")
         edit(0)
         key(BANK, 1)                       # [BANK] + T1, the view's track: its flash, "T1 FULL"
