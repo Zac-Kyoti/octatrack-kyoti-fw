@@ -151,22 +151,28 @@ def main(argv):
         return r_
 
     fails = []
-    # CLYPS 2 (the author, 2026-11-25): ORIG PTN = [FUNC]+[PTN]+[YES] (and [FUNC]+[PTN] + its trig); the chord + [YES]
-    # = the pattern you are on from the card; [FUNC]+[PTN] + another pattern's trig = a jump to its original (gate 2)
+    # CLYPS 2 (the author, 2026-11-25): ORIG PTN = [FUNC]+[PTN] + the trig of the pattern you are on; the chord + that
+    # trig = the pattern you are on from the card; [FUNC]+[PTN] + another pattern's trig = a jump to its original (gate 2);
+    # the chord + [YES] and [FUNC]+[PTN]+[YES] do nothing (C2-8)
     C2 = "cl_origpat" in syms
+    okey = lambda: rd(0x800065BE, 1) if C2 else YES      # ORIG PTN's last key
+    # CLYPS 2 C2-9: the arrows always shown (cl_pmoved / cl_tuck / cl_ysup deleted); C2-A: one blink clock (cl_cblink)
+    ARW = "cl_cblink" in syms and "cl_pmoved" not in syms
+    pmv = lambda: rd(syms["cl_pmoved"], 1) if "cl_pmoved" in syms else 1
 
     def origptn(settle=60):
-        # ORIG PTN, Clyps open: [FUNC]+[PTN]+[YES] on a CLYPS 2 image, the chord + [YES] before
+        # ORIG PTN, Clyps open: [FUNC]+[PTN] + its trig on a CLYPS 2 image, the chord + [YES] before
         ks = [FUNC, PTN] if C2 else [PTN, BANK]
         for k_ in ks:
             key(k_, 1, settle)
-        key(YES, 1, settle)
-        key(YES, 0, settle)
+        k_ = okey()
+        key(k_, 1, settle)
+        key(k_, 0, settle)
         for k_ in reversed(ks):
             key(k_, 0, settle)
     def origptn_out():
         # ORIG PTN from outside Clyps: the old chord + [YES] (begun outside, it closed Clyps); CLYPS 2: open, [FUNC]+[PTN]
-        # +[YES], [NO]
+        # + its trig, [NO]
         if not C2:
             origptn()
             return
@@ -289,10 +295,12 @@ def main(argv):
         key(3, 1)
         key(3, 0)
         s = state()
-        check(s["open"] == 1 and (CL44 or s["cur"] == 3 and s["sbank"] == bank), "trig 4: the box on slot 4, Clyps stays"
-              + (" (CL44: the arrows stay, the box's LED below)" if CL44 else ""))
+        check(s["open"] == 1 and (CL44 or ARW or s["cur"] == 3 and s["sbank"] == bank), "trig 4: the box on slot 4, Clyps stays"
+              + (" (CL44: the arrows stay, the box's LED below)" if CL44 else "")
+              + (" (CLYPS 2: no load moves the arrows)" if ARW else ""))
         check(rec(act) == src, "trig 4 loaded pattern 4's sequence")
-        check(led(3) == (1, 0), "slot 4 (the box) is red (cl_blink flashes it on hardware)")
+        check(led(3) == (1, 0) and (not ARW or rd(0x400B9714 + led_tbl[3], 1) == 7),
+              "slot 4 (the box) is red" + (" -- dim, level 7 (CLYPS 2)" if ARW else " (cl_blink flashes it on hardware)"))
         check(led(act) == (1, 0), "your pattern is still red")
         flk = lambda: (rd(syms["cl_flk"], 1), rd(syms["cl_fph"], 1))
         f0 = flk()
@@ -401,6 +409,10 @@ def main(argv):
                 npost = [0]
                 hp_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: npost.__setitem__(0, npost[0] + 1),
                                  begin=syms["dp_post"], end=syms["dp_post"])
+                if ARW:     # CLYPS 2: the blink clock's own repaint posts (cl_lrq) left out: a phase held over 10 ticks
+                    u.mem_write(syms["cl_bt"], b"\x05")
+                    u.mem_write(syms["cl_rph"], b"\x00")
+                    u.mem_write(syms["cl_cph"], b"\x01")
                 u.mem_write(0x460D5DE0, (5).to_bytes(4, "big"))
                 for _ in range(5):
                     main_call_r(0x40056C28)
@@ -556,7 +568,7 @@ def main(argv):
 
     if "Y" in a.only:
         # --- Y: [YES] loads the box; the chord + [YES] and [PTN]+[YES] never load
-        print("Y: chord + YES = ORIG PTN+PART (CLYPS 2: the card's, and never closes) (closes if the chord opened Clyps); PTN+YES: nothing; "
+        print("Y: chord + YES = ORIG PTN+PART (CLYPS 2: nothing, never closes) (closes if the chord opened Clyps); PTN+YES: nothing; "
               "YES loads the box; NO")
         ad_ = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
         if C2:
@@ -565,9 +577,9 @@ def main(argv):
         key(BANK, 1)
         tap(YES)
         if C2:
-            rt.run(ms=2000)                                    # the card job (worker), then its landing (stopped: at once)
-            check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
-                  "chord (begun outside) + [YES]: the pattern you are on from the card (CLYPS 2), Clyps stays open")
+            rt.run(ms=2000)                                    # (a card job would have landed by now)
+            check(state()["open"] == 1 and slab(act) != oslab(act),
+                  "chord (begun outside) + [YES]: nothing (CLYPS 2 C2-8), Clyps stays open")
         else:
             check(state()["open"] == 0 and slab(act) == oslab(act),
                   "chord (begun outside) + [YES]: the pattern as loaded (ORIG PTN+PART), Clyps closes")
@@ -584,30 +596,39 @@ def main(argv):
         check(state()["open"] == 1 and rec(act) == before, "[PTN]+[YES]: no load, Clyps stays")
         key(PTN, 0)
         if C2:
-            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
+            # CLYPS 2 C2-8: the chord + [YES] and [FUNC]+[PTN]+[YES] (either order) do nothing, no DIRECT JUMP toggle;
+            # the pattern you are on from the card = the chord + its trig, ORIG PTN = [FUNC]+[PTN] + its trig
+            ed_ = slab(act)                                    # (still edited: the [YES] above loaded nothing)
+            r0_ = rd(djm_y, 4) if (djm_y := syms.get("DJ_MODE")) else None
             key(PTN, 1)
             key(BANK, 1)
             tap(YES)
             key(BANK, 0)
             key(PTN, 0)
             rt.run(ms=2000)
-            check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
-                  "the chord pressed inside + [YES]: the card's copy (CLYPS 2), Clyps stays")
-            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
-            r0_ = rd(djm_y, 4) if (djm_y := syms.get("DJ_MODE")) else None
-            origptn()
-            check(state()["open"] == 1 and slab(act) == oslab(act)
-                  and (r0_ is None or rd(djm_y, 4) == r0_),
-                  "[FUNC]+[PTN]+[YES]: ORIG PTN (the pattern as loaded), no DIRECT JUMP toggle, Clyps stays")
-            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
-            key(PTN, 1)                    # the other order: [PTN] first (stock's [PTN] layer up), then [FUNC]
-            key(FUNC, 1)
-            tap(YES)
-            key(FUNC, 0)
+            check(state()["open"] == 1 and slab(act) == ed_, "the chord pressed inside + [YES]: nothing, Clyps stays")
+            for ks_ in ((FUNC, PTN), (PTN, FUNC)):
+                for k_ in ks_:
+                    key(k_, 1)
+                tap(YES)
+                for k_ in reversed(ks_):
+                    key(k_, 0)
+                check(state()["open"] == 1 and slab(act) == ed_ and (r0_ is None or rd(djm_y, 4) == r0_)
+                      and state()["showwin"] == 0,
+                      f"{'[FUNC] then [PTN]' if ks_[0] == FUNC else '[PTN] then [FUNC]'} + [YES]: nothing, no DIRECT JUMP "
+                      f"toggle, no SELECT window")
+            key(PTN, 1)
+            key(BANK, 1)
+            tap(act)
+            key(BANK, 0)
             key(PTN, 0)
-            check(state()["open"] == 1 and slab(act) == oslab(act) and (r0_ is None or rd(djm_y, 4) == r0_)
-                  and state()["showwin"] == 0,
-                  "[PTN] then [FUNC] + [YES]: ORIG PTN too, no DIRECT JUMP toggle, no SELECT window")
+            rt.run(ms=2000)                                    # the card job (worker), then its landing (stopped: at once)
+            check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
+                  f"the chord + trig {act + 1} (the pattern you are on): the card's copy, Clyps stays")
+            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
+            origptn()
+            check(state()["open"] == 1 and slab(act) == oslab(act) and (r0_ is None or rd(djm_y, 4) == r0_),
+                  f"[FUNC]+[PTN] + trig {act + 1}: ORIG PTN (the pattern as loaded), no DIRECT JUMP toggle, Clyps stays")
         else:
             key(PTN, 1)
             key(BANK, 1)
@@ -615,7 +636,8 @@ def main(argv):
             key(BANK, 0)
             key(PTN, 0)
             check(state()["open"] == 1 and slab(act) == oslab(act), "the chord pressed inside + [YES]: restore, Clyps stays")
-        q = next(n for n in range(16) if n != act and rec(n) != before)
+        cur_r = rec(act)
+        q = next(n for n in range(16) if n != act and rec(n) != cur_r)
         while state()["cur"] != q:
             tap(DOWN)
         tap(YES)
@@ -630,7 +652,7 @@ def main(argv):
         act = rd(0x800065BE, 1)
         key(PTN, 1)                        # earlier scenarios loaded onto tracks: every track back first
         key(BANK, 1)                       # (chord + [YES] = ORIG PTN + PART since CL29; begun outside: closes)
-        if C2:                             # CLYPS 2: ORIG PTN is [FUNC]+[PTN]+[YES], inside Clyps
+        if C2:                             # CLYPS 2: ORIG PTN is [FUNC]+[PTN] + its trig, inside Clyps
             key(BANK, 0)
             key(PTN, 0)
             origptn()
@@ -703,7 +725,7 @@ def main(argv):
                   f"[FUNC]+[PTN] held (after a latched SELECT PATTERN): the grid = the originals' pattern view {want} "
                   f"({got}); pattern {z + 1} emptied live ({live_ok}) is green here; stock's [PTN] layer down")
             shot("E2_origview")
-            tap(YES)
+            tap(act)                           # ORIG PTN: [FUNC]+[PTN] + the trig of the pattern you are on
             key(PTN, 0)
             key(FUNC, 0)
             u.mem_write(zad, zsave)
@@ -717,7 +739,7 @@ def main(argv):
             tap(YES)
             key(BANK, 0)
             key(PTN, 0)
-        check(all(rec(act, t) == pre[t] for t in range(3)), "chord + [YES]: all three back")
+        check(all(rec(act, t) == pre[t] for t in range(3)), "ORIG PTN" + ("" if C2 else " (chord + [YES])") + ": all three back")
         check(state()["open"] == 1, "begun inside Clyps: Clyps stays")
         tap(NO)
         closed_ok("[NO]")
@@ -1416,14 +1438,14 @@ def main(argv):
         key(FUNC, 1)
         tap(sq)
         key(FUNC, 0)
-        if "cl_hov" in syms:        # CL44b: hidden ones stay where they were hidden (the highlight there), no tuck
+        if "cl_hov" in syms and "cl_ysup" in syms:  # CL44b: hidden ones stay where they were hidden (the highlight there), no tuck
             check(pslice(t, dst) == ssl and state()["cur"] == act and rd(syms["cl_ysup"], 1),
                   f"[FUNC]+trig again: ALL; the hidden arrows stay under the highlight (CL44b; cur {state()['cur'] + 1})")
         elif "cl_phide" in syms:    # CL42 (the user's arrow rule): ORIG landed on the arrows' slot and hid them; hidden
             check(pslice(t, dst) == ssl and state()["cur"] == sq and rd(syms["cl_ysup"], 1),   # ones are as none:
                   f"[FUNC]+trig again: ALL; the hidden arrows go under its box (CL42; cur {state()['cur'] + 1})")  # CL22
         else:
-            check(pslice(t, dst) == ssl and state()["cur"] == act and rd(syms["cl_pmoved"], 1),
+            check(pslice(t, dst) == ssl and state()["cur"] == act and pmv(),
                   f"[FUNC]+trig again: ALL; the arrows stay on ORIG (the user, 2026-11-07 / 11-12: no load moves them; "
                   f"cur {state()['cur'] + 1})")
         tap(rd(0x800065BE, 1))  # CL29: ORIG = the trig of the pattern you are on ([PAGE] does nothing)
@@ -1790,7 +1812,7 @@ def main(argv):
             print(f"      {kind}: record diffs {e2[0]}, eff {e2[1]} vs {e2[2]}, mode {e2[3]} vs {e2[4]}; box "
                   f"{state()['cur'] + 1}; home 0x{rd(syms['cl_home'], 2):04x}", flush=True)
             check(not e2[0] and e2[1] == e2[2], f"{kind}: T1 equals its original (no edited mark)")
-            check(state()["cur"] == q and rd(syms["cl_pmoved"], 1) and rd(syms["cl_home"], 2) == 0xFFFF,
+            check(state()["cur"] == q and pmv() and rd(syms["cl_home"], 2) == 0xFFFF,
                   f"... no Clyps source left; the arrows stay on {q + 1} (the user, 2026-11-07 / 11-12; cur "
                   f"{state()['cur'] + 1})")
             whole = keys_ is None
@@ -1821,7 +1843,7 @@ def main(argv):
             key(src, 0)
             e1 = edited()
             print(f"      NORMAL pattern {act + 1}, T1 from {src + 1}: mode {e1[3]} (saved {e1[4]}), eff {e1[1]} vs {e1[2]}", flush=True)
-            cur0, pm0 = state()["cur"], rd(syms["cl_pmoved"], 1)
+            cur0, pm0 = state()["cur"], pmv()
             key(PTN, 1)
             key(0x10, 1)
             rt.run(ms=6000)
@@ -1835,12 +1857,168 @@ def main(argv):
                   f"{state()['cur'] + 1}; mirror diffs {md}", flush=True)
             check(not e2[0] and e2[1] == e2[2] and e2[3] == e2[4] and slab(act)[:0x8E5C] == oslab(act)[:0x8E5C],
                   "NORMAL pattern: the card's TRK SEQ undoes the conversion (no edited mark, the slab as loaded)")
-            check(rd(syms["cl_pmoved"], 1) == pm0 and (state()["cur"] == cur0 if pm0 else True) and not md,
+            check(pmv() == pm0 and (state()["cur"] == cur0 if pm0 else True) and not md,
                   f"... the arrows as they were (shown {pm0}: a card reload neither shows nor moves them); the NVRAM "
                   f"mirror follows the whole slab")
             tap(NO)
 
-    if "V" in a.only:
+    if "V" in a.only and ARW:
+        # --- V (CLYPS 2, C2-9..C2-G; the author, 2026-11-26): the arrows always shown, per track; ONE blink clock
+        # (cl_cblink, the UI tick) restarted by stock's LED tick (cl_blink: cl_bt = 0): on (cl_cph) its first 20 ticks,
+        # the arrows' yellow flick (cl_rph) its first 3. The grid (cl_paint, first match): a cued slot yellow / off;
+        # the arrows on the highlight or the select box red with the flick, elsewhere yellow; the highlight solid red
+        # (it wins over the select box); the select box dim red (level 7, steady); data green.
+        print("V: arrows per track, always shown; the blink clock; highlight / select box / arrows / cued LEDs")
+        led_tbl_ = [rd(0x400A74CE + 4 * k, 4) for k in range(16)]
+        def lk(n):                     # Y yellow, R red 15, r dim red 7, G/g green 15/7, - off
+            rr, gg = led(n)
+            rb, gb = rd(0x400B9714 + led_tbl_[n], 1), rd(0x400B9714 + led_tbl_[n] + 1, 1)
+            if rr and gg:
+                return "Y"
+            if rr:
+                return "R" if rb == 15 else "r" if rb == 7 else f"r{rb}"
+            if gg:
+                return "G" if gb == 15 else "g" if gb == 7 else f"g{gb}"
+            return "-"
+        def paint(rph=None, cph=None):
+            rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+            if rph is not None:
+                u.mem_write(syms["cl_rph"], bytes([rph]))
+            if cph is not None:
+                u.mem_write(syms["cl_cph"], bytes([cph]))
+            main_call_r(0x4007E998, args=(0,), budget=600000)
+        def uitick():
+            rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+            main_call_r(0x40056C28, budget=600000)
+        tap(0x10)
+        act = rd(0x800065BE, 1)
+        key(PTN, 1)
+        key(BANK, 1)
+        key(BANK, 0)
+        key(PTN, 0)
+        check(state()["open"] == 1 and state()["cur"] == act, f"open on T1: the arrows on its sequence, your pattern {act + 1}")
+        # the clock: cl_blink (stock's LED tick) restarts it; the phases follow the tick count
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        main_call_r(syms["cl_blink"], budget=600000)
+        bt0 = rd(syms["cl_bt"], 1)
+        tr = []
+        for _ in range(30):
+            uitick()
+            tr.append((rd(syms["cl_bt"], 1), rd(syms["cl_rph"], 1), rd(syms["cl_cph"], 1)))
+        rph_n, cph_n = sum(x[1] for x in tr), sum(x[2] for x in tr)
+        print(f"      clock after cl_blink: bt {bt0}; ticks (bt, rph, cph) {tr}", flush=True)
+        check(bt0 == 0 and all(b == k + 1 for k, (b, _, _) in enumerate(tr)), "cl_blink restarts the clock; each UI tick counts one")
+        check(all(r_ == (b - 1 < 3) and c_ == (b - 1 < 20) for b, r_, c_ in tr),
+              "the phases follow the count of UI ticks since the LED tick (0 first): the flick for 0-2, on for 0-19")
+        check(rph_n == 3 and cph_n == 20, f"per 30-tick period (cl_blink every 30): a 3-tick yellow flick ({rph_n}), "
+              f"20 ticks on ({cph_n}) -- the author's spec")
+        tailmsg()
+        q = next(x for x in range(16) if x != act and rec(x, 0) != rec(act, 0))
+        r = next(x for x in range(16) if x not in (act, q))
+        tap(q)
+        check(state()["cur"] == act and rec(act, 0) == rec(q, 0),
+              f"trig {q + 1}: loaded; no load moves the arrows (the user, 2026-11-07 / 11-12; cur {state()['cur'] + 1})")
+        while state()["cur"] != r:
+            tap(DOWN)
+        g = []
+        for ph in (0, 1):
+            paint(rph=ph, cph=1)
+            g.append((lk(r), lk(q), lk(act)))
+        check(g == [("Y", "r", "R")] * 2, f"arrows on {r + 1}: solid yellow; the select box ({q + 1}) dim red, steady; "
+              f"your pattern ({act + 1}) solid red -- in both phases of the flick ({g})")
+        tap(0x11)
+        tap(0x10)
+        check(state()["cur"] == r, f"T2 and back: T1's arrows where they were ({r + 1}), per track (cur {state()['cur'] + 1})")
+        tap(NO)
+        key(PTN, 1)
+        key(BANK, 1)
+        key(BANK, 0)
+        key(PTN, 0)
+        check(state()["open"] == 1 and state()["cur"] == r,
+              f"Clyps closed and opened again: T1's arrows still on {r + 1} (cur {state()['cur'] + 1})")
+        while state()["cur"] != q:
+            tap(DOWN)
+        g = []
+        for ph in (1, 0):
+            paint(rph=ph, cph=1)
+            g.append((lk(q), lk(act)))
+        check(g == [("Y", "R"), ("R", "R")], f"the arrows on the select box ({q + 1}): yellow in the flick, red after it; "
+              f"your pattern solid red ({g})")
+        while state()["cur"] != act:
+            tap(DOWN)
+        g = []
+        for ph in (1, 0):
+            paint(rph=ph, cph=1)
+            g.append((lk(act), lk(q)))
+        check(g == [("Y", "r"), ("R", "r")], f"the arrows on the highlight ({act + 1}): yellow in the flick, red after it; "
+              f"the select box dim red ({g})")
+        while state()["cur"] != q:
+            tap(DOWN)
+        tap(0x11)
+        check(state()["cur"] == act, f"T2: the arrows on T2's sequence (its original: your pattern {act + 1}; cur {state()['cur'] + 1})")
+        tap(0x10)
+        check(state()["cur"] == q, f"back to T1: its arrows where they were left ({q + 1}); cur {state()['cur'] + 1}")
+        tap(rd(0x800065BE, 1))  # ORIG = the trig of the pattern you are on
+        paint(rph=0, cph=1)
+        check(state()["cur"] == q and rd(syms["cl_ftgt"], 1) == 2 and rd(syms["cl_flk"], 1)
+              and rd(syms["cl_fcode"] + 1, 1) == rd(0x800065BE, 1) and lk(act) == "R" and lk(q) == "Y",
+              f"the trig of your own pattern (ORIG TRK SEQ): the arrows stay on {q + 1} (yellow: no select box there now), "
+              f"its slot flashes; the highlight red (cur {state()['cur'] + 1}, flash {rd(syms['cl_ftgt'], 1)}/"
+              f"{rd(syms['cl_flk'], 1)}, leds {lk(q)} {lk(act)})")
+        tap(r)
+        paint(rph=0, cph=1)
+        check(state()["cur"] == q and lk(r) == "r" and lk(q) == "Y",
+              f"trig {r + 1} (a load of another slot): the arrows stay on {q + 1}, yellow; {r + 1} the select box, dim red "
+              f"(cur {state()['cur'] + 1}; leds {lk(q)} {lk(r)})")
+        tap(YES)
+        paint(rph=0, cph=1)
+        check(rec(act, 0) == rec(q, 0) and state()["cur"] == q and lk(q) == "R" and lk(r) != "r",
+              f"[YES] loads {q + 1} (the slot under the arrows): they stay; it is the select box now (red after the "
+              f"flick; leds {lk(q)} {lk(r)})")
+        key(PTN, 1)
+        key(BANK, 1)
+        tailmsg()                          # V's keys post no UI tail of their own (posttail off)
+        hc = rd(syms["cl_hdrst"], 1) & 2
+        cur_h = state()["cur"]
+        key(BANK, 0)
+        key(PTN, 0)
+        check(hc and cur_h == q and state()["cur"] == q,
+              f"the [PTN]+[BANK] chord (its header while held, {hc}) leaves the arrows on {q + 1} (cur {state()['cur'] + 1})")
+        origptn()                          # a pattern load leaves them where they were (the user, 2026-11-07)
+        tailmsg()
+        check(state()["cur"] == q, f"ORIG PTN: the arrows stay on {q + 1} (cur {state()['cur'] + 1})")
+        q = next(x for x in range(16) if x not in (act, q) and rec(x, 0) != rec(act, 0))   # a slot T1 does not play
+        # running: a cue blinks yellow / off with the clock
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        rt.internal_clock()
+        rt.frame = True
+        rt.next_frame = rt.sample + er.FRAME_PERIOD
+        rt.exact_clock()
+        rt.start_transport_live()
+        rt.run(ms=300)
+        key(q, 1, 0)
+        key(q, 0, 0)
+        cued = rd(syms["cl_cue"], 2)
+        g = []
+        for ph in (1, 0):
+            paint(rph=0, cph=ph)
+            g.append(lk(q))
+        check(cued != 0xFFFF and g == ["Y", "-"], f"cued {q + 1}: yellow in the on phase, off in the off phase ({g}, cue 0x{cued:04x})")
+        tap(0x11)                          # T2 (CL30: cl_paint read T1's cue for every track -- red / green on T2..)
+        q2 = next(x for x in range(16) if x not in (act, q) and rec(x, 1) != rec(act, 1))
+        key(q2, 1, 0)
+        key(q2, 0, 0)
+        cued2 = rd(syms["cl_cue"] + 2, 2)
+        paint(rph=0, cph=1)
+        check(cued2 != 0xFFFF and lk(q2) == "Y", f"T2: cued {q2 + 1} painted yellow ({lk(q2)}, cue 0x{cued2:04x})")
+        tap(0x10)
+        key(0x27, 1)
+        key(0x27, 0)
+        rt.run(ms=300)
+        tap(NO)
+        closed_ok("[NO]")
+
+    if "V" in a.only and not ARW:
         # --- V: each track's box (the user, 2026-11-04): Clyps opens / a track change puts the box on that
         # track's sequence (where what it plays was loaded from; its own slot for an original); moving it is
         # free within a view; LEDs: the sequence red (+ a 3-tick green flash), the box elsewhere solid
@@ -1883,7 +2061,7 @@ def main(argv):
               f"(box {led(r)}, seq {led(q)}, yours {led(act)})")
         check((led_tbl_[q] + 1, 3) in fl and not any(d in (led_tbl_[r], led_tbl_[r] + 1) for d, _ in fl),
               f"... cl_blink: the sequence's green die 3 ticks; the box not flashed ({fl})")
-        pm = lambda: rd(syms["cl_pmoved"], 1)
+        pm = lambda: pmv()
         tap(0x11)
         tap(0x10)
         check(state()["cur"] == r and pm() == 1, f"T2 and back: T1's pre-select arrows where they were ({r + 1}), "
@@ -2059,13 +2237,14 @@ def main(argv):
             h2 = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: hits["cond"].append(
                 rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4)), begin=0x400A539C, end=0x400A539C)
             k1_, k2_ = (FUNC, PTN) if C2 else (PTN, BANK)   # ORIG PTN's keys
+            k3_ = okey()
             key(k1_, 1, 0)
             key(k2_, 1, 0)
-            key(YES, 1, 0)
+            key(k3_, 1, 0)
             s0 = rd(0x800065B2, 2)
             pend = rd(syms["cl_tog"], 2)
             still = restored() != ([], [])
-            key(YES, 0, 0)
+            key(k3_, 0, 0)
             key(k2_, 0, 0)
             key(k1_, 0, 0)
             n = 0
@@ -2211,7 +2390,7 @@ def main(argv):
             ok1_, ok2_ = (FUNC, PTN) if C2 else (PTN, BANK)
             key(ok1_, 1)
             key(ok2_, 1)
-            tap(YES)
+            tap(okey())
             c0 = dict(cnt)
             print(f"      after [PAGE]: {c0}, cl_nq {rd(syms['cl_nq'], 1)}, cl_flk {rd(syms['cl_flk'], 1)}", flush=True)
             # 60 UI ticks (1 s): between ticks the system runs 16 ms; a pending landing post goes through
@@ -2393,7 +2572,7 @@ def main(argv):
         tap(0x10 + a0)
         check(rd(0x80000000, 1) == actv and state()["cur"] == q4,
               f"TRACK {a0 + 1} (no member): nothing -- the active track and the view stay")
-        st_y = (state()["cur"], rd(syms["cl_pmoved"], 1), rd(syms["cl_ysup"], 1) if "cl_ysup" in syms else -1, list(bytes(u.mem_read(syms["cl_pre"], 32))))
+        st_y = (state()["cur"], pmv(), rd(syms["cl_ysup"], 1) if "cl_ysup" in syms else -1, list(bytes(u.mem_read(syms["cl_pre"], 32))))
         tap(YES)
         check(rec(act, other) == rec(q3, other) and rec(act, actv) == rec(q4, actv),
               f"[YES]: T{other + 1} slot {q3 + 1}, T{actv + 1} slot {q4 + 1} -- each its own arrows "

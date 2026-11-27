@@ -18,8 +18,8 @@ that loads on the audio side (OT DEMO), from pattern 1:
   G  [PTN] + [TRACK 1] then [TRACK 2]: both land. H  SEQ then FULL of T1: FULL wins (the slice back).
   P  the trig of the pattern you are on (ORIG SEQ, T1 edited; [PAGE] until CL28): in place -- at T1's next
      step, in the tick, not at the CHAIN AFTER point.
-  O  [PTN] + [BANK] + [YES] (ORIG PTN+PRT; + [PAGE] until CL28, T1 T3 + the Part edited): together, in the tick; as loaded; no
-     stock pattern switch.
+  O  [PTN] + [BANK] + [YES] (ORIG PTN+PRT; + [PAGE] until CL28; CLYPS 2: [FUNC] + [PTN] + its trig; T1 T3 + the Part
+     edited): together, in the tick; as loaded; no stock pattern switch.
   M  a group T1 T2, T1's arrows on its own slot (a restore), T2's on another (a load): [YES] lands both at the
      cued point (CHAIN AFTER 4 steps), not T1 earlier.
   I  on P1, [PTN] + [BANK] + trig P2, then trig P1 300 / 1500 ms later: P2 never plays.
@@ -480,15 +480,16 @@ def main(argv):
         check(same_rec(rec(0), orig_slab[:TRAC_A]), "P: T1 as loaded")
 
     if "O" in a.only:
-        C2 = "cl_origpat" in syms         # CLYPS 2: ORIG PTN = [FUNC]+[PTN]+[YES] (the chord + [YES] = the card's)
-        print("O: " + ("[FUNC] + [PTN]" if C2 else "[PTN] + [BANK]") + " + [YES] = ORIG PTN+PRT, together, in place", flush=True)
+        C2 = "cl_origpat" in syms         # CLYPS 2: ORIG PTN = [FUNC]+[PTN] + its trig ([YES] there does nothing, C2-8)
+        print("O: " + ("[FUNC] + [PTN] + its trig" if C2 else "[PTN] + [BANK] + [YES]") + " = ORIG PTN+PRT, together, in place",
+              flush=True)
         p_ = pb()
         flip(slab_ad, 0x81)
         flip(slab_ad + 2 * TRAC_A, 0x81)
         flip(p_ + 0x2A, 0x55)
         sw0 = stock_sw["n"]
         if C2:
-            gesture([(0x2D, 1), (PTN, 1), (YES, 1), (YES, 0), (PTN, 0), (0x2D, 0)])
+            gesture([(0x2D, 1), (PTN, 1), (act, 1), (act, 0), (PTN, 0), (0x2D, 0)])
         else:
             gesture([(PTN, 1), (BANK, 1), (YES, 1), (YES, 0), (BANK, 0), (PTN, 0)])
         res = landing("O", list(range(16)))

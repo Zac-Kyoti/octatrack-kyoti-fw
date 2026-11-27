@@ -2134,13 +2134,14 @@ cb_cq:
 |   painted from these phases (cl_paint, at the UI tail: cl_lrq), so the LEDs and the screen turn on together.
 cb_clk:
     moveq   #0,%d0
-    move.b  cl_bt,%d0
-    addq.l  #1,%d0
-    cmpi.l  #60,%d0                     | (cl_blink restarts it every ~30; free-running only if its tick stops)
+    move.b  cl_bt,%d0                   | d0 = UI ticks since stock's LED tick (0 = the first after it): the phases
+    moveq   #1,%d1                      | read this count, cl_bt keeps the next one (C2-H: comparing after the
+    add.l   %d0,%d1                     | increment gave a 2-tick flick and 19 on)
+    cmpi.l  #60,%d1                     | (cl_blink restarts it every ~30; free-running only if its tick stops)
     bcs.b   cb_k
-    moveq   #0,%d0
+    moveq   #0,%d1
 cb_k:
-    move.b  %d0,cl_bt
+    move.b  %d1,cl_bt
     moveq   #0,%d1
     cmpi.l  #3,%d0                      | the arrows' yellow flick: 3 ticks at the on edge (stock's p-locked trig)
     bcc.b   cb_r

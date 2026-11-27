@@ -111,10 +111,15 @@ def main(argv):
                                      # ended by the chord's release; a lone key's: their time
     C2 = "cl_origpat" in syms
     C2M = "cl_rqg" in syms           # CLYPS 2 (the author, 2026-11-25): card / temp toasts name the track ("T3 SEQ" /
-                                     # "T3 TEMP SAVED"); a card reload of a track the view does not show flashes nothing        # CLYPS 2 (the author, 2026-11-25): the chord's header PROJ PTN (its trig and its
-                                     # [YES]: the card); ORIG PTN = [FUNC]+[PTN]+[YES]
+                                     # "T3 TEMP SAVED"); a card reload of a track the view does not show flashes nothing; the chord's
+                                     # header the card's (FROM PROJECT, C2-G); ORIG PTN = [FUNC]+[PTN] + its trig (C2-8)
     CL47 = "cl_bxt" in syms          # the chord hides nothing; the highlight alone lights solid red; a select box per
                                      # track and pattern (the user, 2026-11-24)
+    ARW = "cl_cblink" in syms and "cl_pmoved" not in syms   # CLYPS 2 C2-9: the arrows always shown (cl_pmoved / cl_tuck /
+                                     # cl_ysup deleted: shown = 1, hidden = 0); C2-A: one blink clock, cl_blink restarts it
+    pmv = lambda: rd(syms["cl_pmoved"], 1) if "cl_pmoved" in syms else 1
+    ysup = lambda: rd(syms["cl_ysup"], 1) if "cl_ysup" in syms else 0
+    tuck = lambda: main_call(syms["cl_tuck"]) if "cl_tuck" in syms else 0
     out = pathlib.Path(a.out)
     if not out.is_absolute():
         out = ROOT / out
@@ -274,7 +279,10 @@ def main(argv):
     u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: stoasts.append(
         (st["tick"], bytes(uc.mem_read(rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4), 32)).split(b"\0")[0].decode("latin-1"))),
         begin=0x4005A2B8, end=0x4005A2B8)
-    CURRP = "CURR PTN" if CL45 else "CURR PTN+PRT"   # CL45 (the user): renamed
+    CURRP = "CURR PTN" if CL45 else "CURR PTN+PRT"   # CL45 (the user): renamed; CLYPS 2 C2-G: CURRENT (read from the image)
+    if "cl_s_currp" in syms:
+        CURRP = bytes(u.mem_read(syms["cl_s_currp"], 12)).split(b"\0")[0].decode()
+    ORIGP = bytes(u.mem_read(syms["cl_s_origp"], 12)).split(b"\0")[0].decode() if "cl_s_origp" in syms else "ORIG PTN"
     PPTN = bytes(u.mem_read(syms["cl_s_pptn"], 12)).split(b"\0")[0].decode() if "cl_s_pptn" in syms else "PRJ PTN"
     EXH = {"TEMP TRK", "TEMP TRKS", "PROJ TRK SEQ", "PROJ TRK FULL", CURRP, PPTN}   # CL44b / CL45 execution labels
                                                      # (CL47c: PRJ PTN -> PROJ PTN, read from the image)
@@ -347,12 +355,12 @@ def main(argv):
             lcd_view.png(lcd_view.pixels(bytes(u.mem_read(0x46C7E0EA, 1024))), str(shots / f"{nm}.png"))
 
     def view():     # CL34: the arrows (shown / tucked under the box), and their slot's LED (base bits)
-        tk = main_call(syms["cl_tuck"]) & 0xFF if "cl_tuck" in syms else -1
+        tk = tuck() & 0xFF if "cl_tuck" in syms else -1
         cur, base = rd(syms["cl_cur"], 1), bytes(u.mem_read(0x460BA98C, 17))
         bit = lambda die: (base[die // 8] >> (die % 8)) & 1
         led = {(1, 1): "yellow", (1, 0): "red", (0, 1): "green", (0, 0): "off"}[(bit(ledtbl[cur]), bit(ledtbl[cur] + 1))]
-        return (f"arrows on {rd(syms['cl_sbank'], 1) + 1}:{cur + 1} pmoved {rd(syms['cl_pmoved'], 1)} "
-                f"ysup {rd(syms['cl_ysup'], 1) if 'cl_ysup' in syms else '-'} tucked {tk} -> {'SHOWN' if rd(syms['cl_pmoved'], 1) and not tk else 'not shown'}; "
+        return (f"arrows on {rd(syms['cl_sbank'], 1) + 1}:{cur + 1} pmoved {pmv()} "
+                f"ysup {ysup() if 'cl_ysup' in syms else '-'} tucked {tk} -> {'SHOWN' if pmv() and not tk else 'not shown'}; "
                 f"their slot's LED {led}")
 
     # CL39 (the user, 2026-11-20): a stock pattern cue's second highlight. Per UI tick (0x40056c28 -> cl_uitick ->
@@ -370,10 +378,16 @@ def main(argv):
         main_call(0x40013ABC)
         return bytes(u.mem_read(buf_, 1024))
 
+    ledt = [0]                          # CLYPS 2 (C2-A): stock's LED tick (cl_blink) every 30 UI ticks, as on the unit
+
     def qsample(n, ms=17):
         seq = []
         for _ in range(n):
             rt.run(ms=ms)
+            if ARW:
+                ledt[0] += 1
+                if ledt[0] % 30 == 0:
+                    main_call(syms["cl_blink"])
             main_call(0x40056C28)
             tail()
             seq.append(dict(ph=rd(syms["cl_cph"], 1), pcq=rd(syms["cl_pcq"], 2),
@@ -555,13 +569,13 @@ def main(argv):
                 cov.add((pb_ << 8) | pp_)
             if "cl_hc" in syms:         # CL44b: hidden only while cl_ysup and its mark (cl_hc: the highlight or the
                 hc_ = rd(syms["cl_hc"], 2) & 0x0F0F     # select box) is still there, in the mark's bank (cl_tuck ran
-                hid_ = (rd(syms["cl_ysup"], 1) and sb_ == hc_ >> 8                 # in this draw: a mark gone has
+                hid_ = (ysup() and sb_ == hc_ >> 8                 # in this draw: a mark gone has
                         and hc_ in {(rd(0x800065BD, 1) << 8) | rd(ACT, 1),         # cleared cl_ysup already)
                                     u.reg_read(er.eb.UC_M68K_REG_D7) & 0x0F0F})
-                want_ = int(bool(rd(syms["cl_pmoved"], 1)) and sb_ == vb_
+                want_ = int(bool(pmv()) and sb_ == vb_
                             and (CL47 or not rd(syms["cl_hdrst"], 1) & 2) and not hid_)
             else:
-                want_ = int(bool(rd(syms["cl_pmoved"], 1)) and sb_ == vb_ and not rd(syms["cl_hdrst"], 1) & 2
+                want_ = int(bool(pmv()) and sb_ == vb_ and not rd(syms["cl_hdrst"], 1) & 2
                             and code_ not in cov)
             pure["n"] += 1
             if want_ != arw["n"]:
@@ -623,7 +637,7 @@ def main(argv):
             on, off = qtext(seq, qcues() | {code}, label)
             if on and off:
                 qst.update(code=code, on=on[-1]["scr"], off=off[-1]["scr"], rect=qbox(code & 15), act=rd(ACT, 1),
-                           arw=bool(rd(syms["cl_pmoved"], 1)) and not rd(syms["cl_ysup"], 1)
+                           arw=bool(pmv()) and not ysup()
                            and ((rd(syms["cl_sbank"], 1) << 8) | rd(syms["cl_cur"], 1)) == code)
             return
         if CL40 and fl and same:    # the flash: the cell inverted / plain, no frame meanwhile
@@ -644,8 +658,8 @@ def main(argv):
             else:
                 qcheck(not d, f"{label}: another bank shown -- the on and off phases draw the same screen ({len(d)} px differ)")
             qst.update(code=code, on=on[-1]["scr"], off=off[-1]["scr"], rect=R, act=rd(ACT, 1),
-                       arw=bool(rd(syms["cl_pmoved"], 1))                                       # CL42: the arrows
-                       and not (rd(syms["cl_ysup"], 1) if "cl_ysup" in syms else main_call(syms["cl_tuck"]) & 0xFF)
+                       arw=bool(pmv())                                       # CL42: the arrows
+                       and not (ysup() if "cl_ysup" in syms else tuck() & 0xFF)
                        and ((rd(syms["cl_sbank"], 1) << 8) | rd(syms["cl_cur"], 1)) == code)   # shown on the cue
         # the screen is stable within a phase (no flicker): every on-phase screen equal, every off-phase one too
         non, noff = len({qwin(x["scr"]) for x in on}), len({qwin(x["scr"]) for x in off})
@@ -945,7 +959,7 @@ def main(argv):
                 key(0x2E, 0)
                 if CL45:                      # CL45 (the user): the chord's header "PTN LOAD: ORIG PTN" (was ORIG PTN+PRT);
                     lw_ = 3 + fw(0x400C246A, "PTN LOAD:") + 4   # the reload's "PTN LOAD: PRJ PTN"
-                    qcheck(hc_[:2] == ["PTN LOAD:", PPTN if C2 else "ORIG PTN"] and hx_[:2] == ["PTN LOAD:", PPTN]
+                    qcheck(hc_[:2] == ["PTN LOAD:", PPTN if C2 else ORIGP] and hx_[:2] == ["PTN LOAD:", PPTN]
                            and rd(syms["cl_hov"], 1) == (0 if CL47b else 6),
                            f"#{i} {opx}: the chord's header {hc_} ({fw(0x400C246A, 'ORIG PTN')} px, box to x "
                            f"{lw_ + fw(0x400C246A, 'ORIG PTN') + 1}); after the trig {hx_} ({fw(0x400C246A, PPTN)} px, "
@@ -1011,7 +1025,7 @@ def main(argv):
         if op == "d":                         # one DOWN arrow: where the arrows show
             key(0x20, 1); key(0x20, 0)
             settle(300)
-            print(f"#{i} d: cur {rd(syms['cl_cur'], 1) + 1} shown {rd(syms['cl_pmoved'], 1)}", flush=True)
+            print(f"#{i} d: cur {rd(syms['cl_cur'], 1) + 1} shown {pmv()}", flush=True)
             continue
         if op == "P":                         # ORIG PTN+PRT: [PTN]+[BANK]+[YES]
             psad = BLOB + rd(0x800065BD, 1) * BANKSTRIDE + rd(ACT, 1) * PATSTRIDE    # CL42: an in-RAM edit of the
@@ -1027,7 +1041,8 @@ def main(argv):
                     qcheck(g_ == want_ and rd(syms["cl_bank"], 1) == vb_,
                            f"#{i} P: [FUNC]+[PTN] held: the view stays on {chr(65 + vb_)} (playing {chr(65 + pb_)}), its "
                            f"grid = bank {chr(65 + vb_)}'s pattern view as loaded {want_} ({g_})")
-                    key(0x31, 1); key(0x31, 0); key(0x2E, 0); key(0x2D, 0)
+                    k_ = rd(ACT, 1)           # (C2-8: [FUNC]+[PTN]+[YES] does nothing; ORIG PTN = + its trig)
+                    key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
                 else:
                     key(0x2F, 1); key(0x2E, 1)
                     g_, want_ = grid(), pgrid(vb_)
@@ -1037,7 +1052,8 @@ def main(argv):
                     key(0x31, 1); key(0x31, 0); key(0x2E, 0); key(0x2F, 0)
             else:
                 if C2:
-                    key(0x2D, 1); key(0x2E, 1); key(0x31, 1); key(0x31, 0); key(0x2E, 0); key(0x2D, 0)
+                    k_ = rd(ACT, 1)
+                    key(0x2D, 1); key(0x2E, 1); key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
                 else:
                     key(0x2E, 1); key(0x2F, 1); key(0x31, 1); key(0x31, 0); key(0x2F, 0); key(0x2E, 0)
             if CL40:
@@ -1051,14 +1067,14 @@ def main(argv):
             if CL42:
                 qcheck(rd(psad, 1) == pre_p0, f"#{i} P: the playing pattern's originals restored (T1's edited byte "
                        f"{rd(psad, 1):#04x}, as loaded {pre_p0:#04x})")
-            print(f"#{i} P: cur {rd(syms['cl_cur'], 1) + 1} shown {rd(syms['cl_pmoved'], 1)} "
+            print(f"#{i} P: cur {rd(syms['cl_cur'], 1) + 1} shown {pmv()} "
                   f"sbank {rd(syms['cl_sbank'], 1)}", flush=True)
             continue
         if op[0] == "K" and op[1:].isdigit():  # CL41: TRACK N -- the view stays; the track's arrows (if any) in it
             t_, vb_ = int(op[1:]) - 1, rd(syms["cl_bank"], 1)
             key(0x10 + t_, 1); key(0x10 + t_, 0)
             settle(200)
-            pm_, sb_ = rd(syms["cl_pmoved"], 1), rd(syms["cl_sbank"], 1)
+            pm_, sb_ = pmv(), rd(syms["cl_sbank"], 1)
             qcheck(rd(0x80000000, 1) == t_ and rd(syms["cl_bank"], 1) == vb_ and (not pm_ or sb_ == vb_),
                    f"#{i} {op}: track {t_ + 1}; the view stays on {chr(65 + vb_)} (now {chr(65 + rd(syms['cl_bank'], 1))}); "
                    f"{view()}")
@@ -1158,7 +1174,7 @@ def main(argv):
                    and (not (full_ and t_ == 0) or a.bankb or rd(pad + 0x2A, 1) == pre_m),
                    f"#{i} {opx}: the in-RAM edit undone by the card's copy (record byte {rd(sad, 1):#04x} want {want_r:#04x}"
                    + (f", machine byte {rd(pad + 0x2A, 1):#04x} want {pre_m:#04x}" if full_ and t_ == 0 else "") + ")")
-            qcheck(rd(syms["cl_open"], 1) == 1 and rd(syms["cl_bank"], 1) == vb_ and rd(syms["cl_boxreq"], 1) == 0,
+            qcheck(rd(syms["cl_open"], 1) == 1 and rd(syms["cl_bank"], 1) == vb_ and (rd(syms["cl_boxreq"], 1) if "cl_boxreq" in syms else 0) == 0,
                    f"#{i} {opx}: the view stays on {chr(65 + vb_)} (now {chr(65 + rd(syms['cl_bank'], 1))}); {view()}")
             continue
         if op in ("TS", "TR", "PF", "TSm", "TRm"):   # CL44b (the user): one flash rule -- TS / TR = TRACK held + [YES] /
@@ -1380,8 +1396,8 @@ def main(argv):
             want_ = op[-1] == "+"
             if len(op) == 2:
                 main_call(syms["cl_draw"])
-                tk_ = main_call(syms["cl_tuck"]) & 0xFF
-                sh_ = bool(rd(syms["cl_pmoved"], 1)) and not tk_ and rd(syms["cl_sbank"], 1) == rd(syms["cl_bank"], 1)
+                tk_ = tuck() & 0xFF
+                sh_ = bool(pmv()) and not tk_ and rd(syms["cl_sbank"], 1) == rd(syms["cl_bank"], 1)
                 qcheck(sh_ == want_ and (arw["n"] == 1) == want_,
                        f"#{i} {op}: the arrows {'shown' if want_ else 'hidden'} (state {sh_}, drawn {arw['n']}); {view()}")
                 if CL44b and want_:           # CL44b (the user): "and the led grid" -- their trig yellow, the highlight too
@@ -1390,7 +1406,7 @@ def main(argv):
                     d_ = ledtbl[rd(syms["cl_cur"], 1)]
                     yl_ = ((b_[d_ // 8] >> (d_ % 8)) & 1, (b_[(d_ + 1) // 8] >> ((d_ + 1) % 8)) & 1)
                     qcheck(yl_ == (1, 1), f"#{i} {op}: their trig LED yellow ({yl_})")
-                if CL45 and not want_ and rd(syms["cl_pmoved"], 1) and rd(syms["cl_cq"], 4) == 0xFFFFFFFF \
+                if CL45 and not want_ and pmv() and rd(syms["cl_cq"], 4) == 0xFFFFFFFF \
                         and rd(0x800065BF, 1) >= 16:  # CL45 (the user): hidden, their trig no longer yellow (no cue)
                     main_call(0x4007E998, 0)
                     b_ = bytes(u.mem_read(0x460BA98C, 17))
@@ -1424,7 +1440,7 @@ def main(argv):
         if op == "^":                         # CL42: one UP arrow
             key(0x33, 1); key(0x33, 0)
             settle(300)
-            print(f"#{i} ^: cur {rd(syms['cl_cur'], 1) + 1} shown {rd(syms['cl_pmoved'], 1)}", flush=True)
+            print(f"#{i} ^: cur {rd(syms['cl_cur'], 1) + 1} shown {pmv()}", flush=True)
             continue
         if op == "Y0":                        # CL42: a bare [YES] with nothing to aim at on screen: loads nothing
             g = 0                             # (CL43: no flash -- the last load's flash ends first)
@@ -1459,7 +1475,9 @@ def main(argv):
             pre_ = bytes(u.mem_read(sl_, 12))
             u.mem_write(sl_ + 6, bytes([3 if pre_[6] != 3 else 4]))
             nt0, nl0, k_ = len(toasts), len(lands), rd(ACT, 1)
-            if op == "PT":
+            if op == "PT" and C2:             # CLYPS 2: ORIG PTN = [FUNC]+[PTN] + its trig (C2-8)
+                key(0x2D, 1); key(0x2E, 1); key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
+            elif op == "PT":
                 key(0x2E, 1); key(0x2F, 1); key(0x31, 1); key(0x31, 0); key(0x2F, 0); key(0x2E, 0)
             else:
                 key(0x2E, 1); key(0x2F, 1); key(k_, 1); key(k_, 0); key(0x2F, 0); key(0x2E, 0)
@@ -1495,7 +1513,7 @@ def main(argv):
                    f"{chr(65 + pend[0])}{pend[1] + 1:02d}, {len(reqs) - nr_} Clyps load(s), open {rd(syms['cl_open'], 1)}")
             continue
         if op == "B2":                        # CL43 (B2): arrows while the chord is held do nothing
-            c0_, b0_, m0_ = rd(syms["cl_cur"], 1), rd(syms["cl_bank"], 1), rd(syms["cl_pmoved"], 1)
+            c0_, b0_, m0_ = rd(syms["cl_cur"], 1), rd(syms["cl_bank"], 1), pmv()
             main_call(syms["cl_draw"])
             w0_, n0_ = qgrid(composed()), arw["n"]
             key(0x2E, 1); key(0x2F, 1)
@@ -1506,16 +1524,16 @@ def main(argv):
             if CL47:                          # CL47 (the user, 2026-11-24): the chord hides nothing -- the arrows and
                 main_call(syms["cl_draw"])    # the select box drawn exactly as before it (only the header changes)
                 w2_ = qgrid(composed())
-                qcheck(w1_ == w0_ and w2_ == w0_ and n1_ == n0_ and h1_[:2] == ["PTN LOAD:", PPTN if C2 else "ORIG PTN"],
+                qcheck(w1_ == w0_ and w2_ == w0_ and n1_ == n0_ and h1_[:2] == ["PTN LOAD:", PPTN if C2 else ORIGP],
                        f"#{i} B2: the chord held ({h1_}): the grid as before it, arrows and select box included "
                        f"({sum(a_ != b_ for r0, r1 in zip(w0_, w1_) for a_, b_ in zip(r0, r1))} px differ; after the "
                        f"arrows {sum(a_ != b_ for r0, r2 in zip(w0_, w2_) for a_, b_ in zip(r0, r2))}); arrow sets "
                        f"{n0_} -> {n1_}")
             key(0x2F, 0); key(0x2E, 0)
             settle(200)
-            qcheck((rd(syms["cl_cur"], 1), rd(syms["cl_bank"], 1), rd(syms["cl_pmoved"], 1)) == (c0_, b0_, m0_),
+            qcheck((rd(syms["cl_cur"], 1), rd(syms["cl_bank"], 1), pmv()) == (c0_, b0_, m0_),
                    f"#{i} B2: arrows with the chord held: cur {c0_ + 1} -> {rd(syms['cl_cur'], 1) + 1}, view "
-                   f"{chr(65 + b0_)} -> {chr(65 + rd(syms['cl_bank'], 1))}, shown {m0_} -> {rd(syms['cl_pmoved'], 1)}")
+                   f"{chr(65 + b0_)} -> {chr(65 + rd(syms['cl_bank'], 1))}, shown {m0_} -> {pmv()}")
             continue
         if op[:2] == "FP" and len(op) == 4:   # CL47c (the user on CLB16): [FUNC] held + page key hex pressed 4 times, as
             k_ = int(op[2:], 16)              # stock: page 1 <-> SETUP each press; in Clyps while peeking, Clyps' window
@@ -1574,7 +1592,7 @@ def main(argv):
             sc_ = main_call(syms["cl_srccode"]) & 0x0F0F
             g_ = grid()
             vb_ = rd(syms["cl_bank"], 1)
-            ar_ = rd(syms["cl_pmoved"], 1) and not main_call(syms["cl_tuck"]) and \
+            ar_ = pmv() and not tuck() and \
                 (rd(syms["cl_sbank"], 1) << 8 | rd(syms["cl_cur"], 1)) == sc_
             cue_ = rd(syms["cl_cue"] + 2 * (main_call(syms["cl_trk"]) & 0xFF), 2)
             box_ = sc_ != pc_ and sc_ >> 8 == vb_ and not ar_ and cue_ != sc_
