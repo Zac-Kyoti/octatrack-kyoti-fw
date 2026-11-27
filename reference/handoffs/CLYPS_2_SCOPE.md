@@ -45,7 +45,10 @@ constants). Full gate set NOT run on C2-G; the 52-job lock run of 2026-11-25 is 
 3. Walk-through in FLASHING §4 is the C2-7 one -- refresh it for C2-G; manual change list `out/c2/manual_changes.md`
    is stale (rev 3 + everything above) -- refresh before sending to the manual session.
 4. RELOAD_FROM_PROJECT standalone / KYOTI V1.8 / octabam `reload-from-project` follow-up PR (after approval).
-5. Backport candidate: the job-5 fix to the promoted CLYPS (it affects CL47c on main) -- ask the author.
+5. Job-5 fix NOT backported (the author, 2026-11-26: "wait to replace" -- it reaches main when CLYPS 2 replaces CL47c).
+6. C2-H (2026-11-26, `1a7a2f6`): KYOTI V1.8BC `out/c2/OCTATRACK_KYOTI_V1.8BC.bin` sha256 `05e231c5…` (`KY18BCC2-H`),
+   the blink clock's off-by-one fixed (flick 3 / on 20); gates updated for C2-G's rules; full set running; FLASHING §4 =
+   the C2-H walk-through (+ R regression). The author: "very close to, if not final".
 
 **Status:** built as test images `C2-2` (2026-11-25), not flashed. Worktree `../octatrack-kyoti-fw-clyps2`,
 branch `clyps2`, from origin/main `211055b` (CLYPS CL47c FINAL). The promoted CLYPS on `main` is untouched;
