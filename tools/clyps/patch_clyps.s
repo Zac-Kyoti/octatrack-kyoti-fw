@@ -665,7 +665,8 @@ cl_k_trig:
     moveq   #15,%d1
     and.l   4(%sp),%d1
     or.l    %d1,%d0                     | d0 = bank << 8 | N
-| kt_card (d0 = bank << 8 | N): that pattern from the card -- the chord + trig
+| kt_card (d0 = bank << 8 | N): that pattern from the card -- the chord + trig, and the chord + [YES] for the pattern
+| you are on (kp_pat)
 kt_card:
     move.l  %d0,-(%sp)                  | CLYPS 2: the pattern you are on: an undo point (another pattern is a
     moveq   #0,%d1                      | pattern switch: that resets the undo, cl_uitail)
@@ -760,10 +761,10 @@ cl_k_yes:
     clr.b   cl_flash
     tst.l   PTN_HELD
     beq.b   ky_noptn
-    tst.l   BANK_HELD                   | CLYPS 2 (the author): the chord + [YES] and [FUNC]+[PTN]+[YES] do nothing
-    bne.w   ky_out                      | (the pattern you are on: its own trig in those gestures)
-    tst.l   FUNC_HELD
-    bne.w   ky_out
+    tst.l   BANK_HELD                   | CLYPS 2 (the author, 2026-11-27: back, after C2-8 removed them): the chord +
+    bne.w   kp_pat                      | [YES] = the playing pattern from the card, [FUNC]+[PTN]+[YES] = it as loaded
+    tst.l   FUNC_HELD                   | (ORIG PTN) -- whichever bank is in view (its trig acts on the bank shown)
+    bne.w   kp_orig
 .ifdef DJ_TOGGLE
     jmp     DJ_TOGGLE                   | [PTN]+[YES]: DIRECT JUMP on / off (a tail call: our
 .endif                                  | (keycode, event) are its arguments, in place)
@@ -1213,12 +1214,19 @@ tw_o:
     rts
 
 | [PAGE] (SCALE) 0x1b: nothing in Clyps (CL29, the user, 2026-11-12) -- the original is the trig of the pattern
-| you are on (ORIG SEQ; [FUNC] + it: ORIG SEQ/MCH/FX, cl_exec), ORIG PTN [FUNC]+[PTN] + its trig (kp_orig).
+| you are on (ORIG SEQ; [FUNC] + it: ORIG SEQ/MCH/FX, cl_exec), ORIG PTN [FUNC]+[PTN] + [YES] or + its trig (kp_orig).
 | Until CL28 [PAGE] restored (and with the chord, the whole pattern).
 cl_k_page:
     FWDCHK
     rts
-| kp_orig: ORIG PTN, the pattern you are on as loaded -- [FUNC]+[PTN] + its trig (CLYPS 2)
+| kp_pat: the [PTN]+[BANK] chord + [YES] -- the playing pattern from the card, wherever the view is (kt_card)
+kp_pat:
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    lsl.l   #8,%d0
+    move.b  ACT_PAT,%d0
+    bra.w   kt_card
+| kp_orig: ORIG PTN, the pattern you are on as loaded -- [FUNC]+[PTN] + [YES] (wherever the view is) or + its trig
 kp_orig:
     jsr     cl_uplay                    | CLYPS 2: for the undo
     jsr     cl_restorepat
