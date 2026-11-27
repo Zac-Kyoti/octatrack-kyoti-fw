@@ -2965,12 +2965,32 @@ def main(argv):
         print(f"      PASTE PATTERN calls: {hits_}; q now {[nget(q, t) for t in range(4)]}", flush=True)
         check([nget(q, t) for t in range(16)] == [f"P{t:02d}" for t in range(16)],
               f"pattern {act + 1} pasted on {q + 1}: its 16 names {[nget(q, t) for t in range(4)]}...")
+        uh_ = []
+        hku_ = [u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud, n_=n_: uh_.append(n_), begin=a_, end=a_)
+                for n_, a_ in (("undo-wrapper", 0x4002ba2c), ("snapshot", 0x40026ef0), ("paste", 0x4002ba9c),
+                               ("cl_nunp", syms["cl_nunp"]), ("cl_npsp", syms["cl_npsp"]), ("loader", syms["cl_projload"]))]
+        print(f"      before the undo press: stock undo op {rd(0x460C80F4, 4):#x} kind {rd(0x460C80F0, 4)} pat "
+              f"{rd(0x460C80F8, 4)}", flush=True)
+        sl0_ = slab(q)
         fk(STOP_)
-        check([nget(q, t) for t in range(16)] == qold, f"... undone: {q + 1}'s names back {[nget(q, t) for t in range(4)]}...")
+        for h_ in hku_:
+            u.hook_del(h_)
+        print(f"      the undo press ran: {uh_}; the slab {'changed' if slab(q) != sl0_ else 'unchanged'}", flush=True)
+        # the names follow what stock DID with the second press: its undo (cl_nunp) -> the old names; its undo state
+        # cleared meanwhile (kind 0: stock's job-5 bank load after a pattern paste, measured) -> a paste again
+        want_ = qold if "cl_nunp" in uh_ else [f"P{t:02d}" for t in range(16)]
+        check([nget(q, t) for t in range(16)] == want_,
+              f"... the second press ({'stock undid' if 'cl_nunp' in uh_ else 'stock pasted again: its undo state was gone'}): "
+              f"{q + 1}'s names {[nget(q, t) for t in range(4)]}... as stock's sequence data")
+        pre_c = [nget(q, t) for t in range(16)]
         fk(PLAY_)                          # CLEAR PATTERN
         check(all(nget(q, t) == "" for t in range(16)), "CLEAR PATTERN: no names")
+        uh_ = []
+        h_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: uh_.append(1), begin=syms["cl_nunp"], end=syms["cl_nunp"])
         fk(PLAY_)
-        check([nget(q, t) for t in range(16)] == qold, "... undone: the names back")
+        u.hook_del(h_)
+        check([nget(q, t) for t in range(16)] == (pre_c if uh_ else [""] * 16),
+              f"... the second press ({'stock undid: the names back' if uh_ else 'stock cleared again'})")
         key(PTN, 1)
         tap(act)
         key(PTN, 0)
