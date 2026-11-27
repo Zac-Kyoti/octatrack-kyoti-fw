@@ -2830,9 +2830,17 @@ def main(argv):
               "the provenance too")
         tap(q)
         tailmsg()
+        s_l = slab(act)
         undo()
-        undo()
-        check(slab(act) == s0, "one level: a second [FUNC]+[NO] does nothing more")
+        if "cl_uredo" in syms:             # CLYPS 2 C2-F: [FUNC]+[NO] toggles -- undo, redo, undo
+            check(slab(act) == s0, "[FUNC]+[NO]: undone")
+            undo()
+            check(slab(act) == s_l, "[FUNC]+[NO] again: redone (the load back, byte for byte)")
+            undo()
+            check(slab(act) == s0, "... and again: undone")
+        else:
+            undo()
+            check(slab(act) == s0, "one level: a second [FUNC]+[NO] does nothing more")
         qf = next((n for n in range(16) if n != act and pslice(0, partbase(bank, n)) != pslice(0, partbase(bank, act))), None)
         if qf is not None:
             key(FUNC, 1)

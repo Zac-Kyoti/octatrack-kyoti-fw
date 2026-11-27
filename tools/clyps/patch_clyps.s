@@ -451,6 +451,7 @@ ce_nsu:
     clr.w   cl_grp                      | no group (scope §1.9)
     clr.b   cl_uok                      | CLYPS 2: nothing to undo at the open
     clr.b   cl_unew
+    clr.b   cl_uredo
     clr.b   cl_undop
     clr.b   cl_cuh
     jsr     cl_gupd
@@ -5112,6 +5113,7 @@ cl_ucommit:
     beq.b   uc_out
     clr.b   cl_unew
     clr.b   cl_uchg
+    clr.b   cl_uredo                    | a new load: its undo first (no redo left)
     move.b  cl_uidx,%d0
     eori.l  #1,%d0
     move.b  %d0,cl_uidx
@@ -5149,7 +5151,9 @@ up_bx:
     move.l  %d0,RDRAW
     rts
 | cl_undo ([FUNC]+[NO] in Clyps). Nothing to undo (none since the open, or a pattern switch since: cl_uitail resets
-| it) -> "NOTHING TO UNDO" (the author). A card read in progress: nothing (try again).
+| it) -> "NOTHING TO UNDO" (the author). A card read in progress: nothing (try again). CLYPS 2 (the author, 2026-11-26):
+| it toggles -- the state it replaces goes into the spare set, which becomes the undo set: the next press redoes
+| ("REDO LOAD"), the one after undoes again; a new load or a pattern switch ends it.
 cl_undo:
     clr.b   cl_unew                     | a pending candidate is no undo any more (the undo's own landings change)
     tst.b   rq_busy
@@ -5171,6 +5175,8 @@ cl_undo:
     movea.l %a0,%a4                     | a4 = the undo's set
     move.l  %a4,cl_upset
     jsr     cl_cardvoid
+    jsr     cl_uplay                    | CLYPS 2 (the author, 2026-11-26): the state now -> the spare set: the next
+    clr.b   cl_unew                     | [FUNC]+[NO] puts it back (a redo; then an undo again, and so on)
 |   in place, as the card's reload of the pattern you are on
     pea     PATSTRIDE
     pea     U_SLAB(%a4)
@@ -5208,7 +5214,19 @@ cl_undo:
     jsr     cl_flcode
     movem.l (%sp),%d2/%a2/%a4
     lea     12(%sp),%sp
-    pea     cl_s_undo
+    move.b  cl_uidx,%d0                 | the spare becomes the undo set: the next press toggles
+    eori.l  #1,%d0
+    move.b  %d0,cl_uidx
+    moveq   #1,%d0
+    move.b  %d0,cl_uok
+    pea     cl_s_undo                   | "UNDO LOAD" / "REDO LOAD" by turns
+    tst.b   cl_uredo
+    beq.b   ud_t1
+    move.l  #cl_s_redo,(%sp)
+ud_t1:
+    move.b  cl_uredo,%d0
+    eori.l  #1,%d0
+    move.b  %d0,cl_uredo
     bra.b   ud_toast
 ud_none:
     pea     cl_s_nundo
@@ -7944,8 +7962,9 @@ ut_run:
     cmp.w   cl_lasth,%d0
     beq.b   ut_run2
     move.w  %d0,cl_lasth
-    clr.b   cl_uok                      | CLYPS 2 (the author): a pattern switch resets the undo -- a new load makes
-    clr.b   cl_unew                     | the next undo point
+    clr.b   cl_uok                      | CLYPS 2 (the author): a pattern switch resets the undo and redo -- a new load
+    clr.b   cl_unew                     | makes the next undo point
+    clr.b   cl_uredo
 ut_run2:
     tst.b   cl_open
     bne.b   ut_op
@@ -10240,6 +10259,7 @@ cl_uok:     .byte 0                     | CLYPS 2: an undo is there (set cl_uidx
 cl_undop:   .byte 0                     | ... its landing is on its way: the provenance after it (cl_upset)
 cl_uidx:    .byte 0                     | ... the committed set (the other is the spare cl_usave fills)
 cl_unew:    .byte 0                     | ... the spare holds a candidate
+cl_uredo:   .byte 0                     | ... the next [FUNC]+[NO] is a redo (it toggles)
 cl_uchg:    .byte 0                     | ... and its load changed something (cl_ucommit)
             .align 2
 cl_upset:   .long 0
@@ -10426,6 +10446,7 @@ cl_s_tsv:   .asciz "TEMP SAVED"
 cl_s_trl:   .asciz "TEMP RELOADED"
 cl_s_undo:  .asciz "UNDO LOAD"
 cl_s_nundo: .asciz "NOTHING TO UNDO"
+cl_s_redo:  .asciz "REDO LOAD"
             .align 2
 cl_ntail:   .long 0                     | CLYPS 2: cl_nclt / cl_nclm's stock clear (its tail call)
 cl_nclip:   .space 16*NAME_W            | CLYPS 2: the names stock's clipboard holds (COPY)
