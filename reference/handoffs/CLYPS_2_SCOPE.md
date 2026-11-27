@@ -49,6 +49,12 @@ constants). Full gate set NOT run on C2-G; the 52-job lock run of 2026-11-25 is 
 6. C2-H (2026-11-26, `1a7a2f6`): KYOTI V1.8BC `out/c2/OCTATRACK_KYOTI_V1.8BC.bin` sha256 `05e231c5…` (`KY18BCC2-H`),
    the blink clock's off-by-one fixed (flick 3 / on 20); gates updated for C2-G's rules; full set running; FLASHING §4 =
    the C2-H walk-through (+ R regression). The author: "very close to, if not final".
+7. C2-I (2026-11-26, `8d7b682`): `out/c2i/OCTATRACK_KYOTI_V1.8BC.bin` sha256 `e9c1286a…` (`KY18BCC2-I`), FLASHED? -- the
+   author flashed C2-H, ran A-G; asked: TEMP TRK label, PTN LOAD: PROJECT, a Multi's non-member card reload = nothing;
+   D3 = one reload per TRACK press (my walk-through was wrong). Full gate set on C2-I (2026-11-27): all UI sections
+   (section 3 had been silently skipped since C2-8 -- cl_rqg guard, fixed), quant, lock 48/52; the 4 failing lock jobs
+   (rzb17, rzb17r, dCb17, tCxb17) fail identically on CL47 (CLB17): pre-existing op-list / injected-failure checks.
+   C2 consequence told the author: ORIG PTN needs its own bank in view (no [YES] form). Waiting: H, I, R, K on the unit.
 
 **Status:** built as test images `C2-2` (2026-11-25), not flashed. Worktree `../octatrack-kyoti-fw-clyps2`,
 branch `clyps2`, from origin/main `211055b` (CLYPS CL47c FINAL). The promoted CLYPS on `main` is untouched;
