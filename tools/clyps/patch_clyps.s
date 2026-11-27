@@ -1262,7 +1262,7 @@ cl_k_track:
     FWDCHK
     tst.w   cl_grp                      | a group (and [CUE] up): only a member can be the active track --
     beq.b   ktr_any                     | another track's key does nothing, the view stays (the user,
-    tst.l   PTN_HELD                    | (CLYPS 2: but [PTN] / [BANK] + its TRACK still reloads that track)
+    tst.l   PTN_HELD                    | ([PTN] / [BANK] + its TRACK: on, consumed -- ktr_req refuses it)
     bne.b   ktr_any
     tst.l   BANK_HELD
     bne.b   ktr_any
@@ -1314,8 +1314,8 @@ ktr_b:
     move.b  %d0,cl_bkused               | no SELECT BANK on [BANK]'s release
     moveq   #RQ_TRKFULL,%d1
 ktr_req:
-|   CLYPS 2 (the author, 2026-11-25): a Multi member's TRACK reloads every member (each its own track); a non-member's,
-|   that track alone; every TRACK pressed while [PTN] / [BANK] is held adds its own. The flash only when the track the
+|   CLYPS 2 (the author, 2026-11-25): a Multi member's TRACK reloads every member (each its own track); a non-member's
+|   nothing (the author, 2026-11-26: as its temp save / reload); every TRACK pressed while [PTN] / [BANK] is held adds its own. The flash only when the track the
 |   view shows is one of them (a slot that is not targeted never flashes); the toast names the track pressed ("T3 SEQ" /
 |   "M2 FULL", line 2 "RELOADED FROM PROJ"), a Multi's "TRK SEQS" / "TRKS FULL".
     move.l  4(%sp),%d0
@@ -1327,19 +1327,18 @@ ktr_t:
     lea     -16(%sp),%sp
     movem.l %d2-%d5,(%sp)
     move.l  %d1,%d4                     | d4 = kind (RQ_TRKSEQ / RQ_TRKFULL)
-    move.l  %d0,%d2
-    jsr     cl_uplay                    | CLYPS 2: for the undo (a later TRACK in the same hold: taken again --
-    move.l  %d2,%d0                     | before IT; the earlier ones are still on their way)
     move.l  %d0,%d2                     | d2 = t
     moveq   #1,%d3
-    lsl.l   %d2,%d3                     | d3 = the tracks: t ...
+    lsl.l   %d2,%d3                     | d3 = the tracks: t alone ...
     moveq   #0,%d0
     move.w  cl_grp,%d0
-    and.l   %d3,%d0
     beq.b   ktr_one
-    moveq   #0,%d3
-    move.w  cl_grp,%d3                  | ... or, t a member, the whole Multi
+    and.l   %d0,%d3
+    beq.w   ktr_no                      | ... a Multi's non-member: nothing
+    move.l  %d0,%d3                     | ... or, t a member, the whole Multi
 ktr_one:
+    jsr     cl_uplay                    | CLYPS 2: for the undo (a later TRACK in the same hold: taken again --
+                                        | before IT; the earlier ones are still on their way)
     moveq   #0,%d5
 ktr_l:
     btst    %d5,%d3
@@ -1392,6 +1391,10 @@ ktr_h:
     moveq   #1,%d0
     move.b  %d0,cl_trl
     bra.w   cl_draw
+ktr_no:
+    movem.l (%sp),%d2-%d5
+    lea     16(%sp),%sp
+    rts
 ktr_fwd:
     move.l  8(%sp),-(%sp)
     move.l  8(%sp),-(%sp)
@@ -8485,12 +8488,12 @@ cd_nov:
     lea     cl_s_currp,%a2              | CL42 (the user, 2026-11-21): [PTN] alone held, "PTN LOAD: CURR PTN+PRT"
     btst    #2,%d7                      | (46 px, as ORIG PTN+PRT: its box ends at x 86)
     bne.b   cd_rl
-    lea     cl_s_origp,%a2              | CLYPS 2: [FUNC]+[PTN] held, "PTN LOAD: ORIG PTN"
+    lea     cl_s_origp,%a2              | CLYPS 2: [FUNC]+[PTN] held, "PTN LOAD: ORIGINAL"
     btst    #3,%d7
     bne.b   cd_rl
     btst    #1,%d7
     beq.b   cd_r1
-    lea     cl_s_pptn,%a2               | CLYPS 2: the chord held, "PTN LOAD: PROJ PTN" (its trig and its [YES]: the card)
+    lea     cl_s_pptn,%a2               | CLYPS 2: the chord held, "PTN LOAD: PROJECT" (its trig: the card)
     bra.b   cd_rl
 cd_r1:
     jsr     cl_onorig
@@ -9424,7 +9427,7 @@ sl_saved:
     jsr     cl_same
     tst.l   %d0
     bne.b   sl_none
-    lea     cl_s_saved,%a0
+    lea     cl_s_ttrk,%a0               | "TEMP TRK" (the author, 2026-11-26; was TEMP SAVE, SAVED TRK)
     bra.b   sl_out
 sl_none:
     suba.l  %a0,%a0
@@ -10417,13 +10420,12 @@ cl_s_orig:  .asciz "ORIG"
 cl_s_origs: .asciz "ORIG TRK SEQ"
 cl_s_origf: .asciz "ORIG TRK FULL"
 cl_s_origp: .asciz "ORIGINAL"             | CLYPS 2 (the author): was ORIG PTN -- 31 px, its box ends at x 71
-cl_s_pptn:  .asciz "FROM PROJECT"         | CLYPS 2 (the author): was PROJ PTN -- 46 px, its box ends at x 86 (BNK's at 88)
+cl_s_pptn:  .asciz "PROJECT"              | CLYPS 2 (the author, 2026-11-26): was FROM PROJECT, PROJ PTN -- 27 px
 cl_s_currp: .asciz "CURRENT"              | [PTN] alone held (CL42); CLYPS 2 (the author): was CURR PTN -- 27 px
-cl_s_ttrk:  .asciz "TEMP TRK"             | CL44b: the execution headers (header font 0x400c246a): 30 px
+cl_s_ttrk:  .asciz "TEMP TRK"             | CL44b: the execution headers (header font 0x400c246a): 30 px; CLYPS 2: the slot label after a temp reload too
 cl_s_ttrks: .asciz "TEMP TRKS"            | CL45: several tracks held, 34 px
 cl_s_pseq:  .asciz "PROJ TRK SEQ"         | 45 px
 cl_s_pfull: .asciz "PROJ TRK FULL"        | 49 px: after "Tn LOAD:" its box ends at x 85 (BNK's box: 88)
-cl_s_saved: .asciz "TEMP SAVE"           | 34 px: the slot label after a temp reload (CLYPS 2, the author; was SAVED TRK)
 cl_fmt_srct:.asciz "%c%02d %02d TR"       | 33 px: "B14 06 TR" (the user, 2026-10-29)
 cl_fmt_srcl:.asciz "%c%02d %02d LK"       | as cl_fmt_lk
 cl_fmt_srce:.asciz "%c%02d ---"
