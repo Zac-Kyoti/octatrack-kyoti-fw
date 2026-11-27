@@ -747,7 +747,7 @@ def main(argv):
 
     if "G" in a.only:
         # --- G: the source label on your pattern's slot (screens; the label text is drawn there)
-        print("G: temp save T1; load slot 3: your slot reads 'A3 n TRG'; T1+NO reload: 'SAVED TRK'; PAGE: plain")
+        print("G: temp save T1; load slot 3: your slot reads 'A3 n TRG'; T1+NO reload: 'SAVED TRK' (CLYPS 2: TEMP TRK); PAGE: plain")
         tap(0x10)
         key(0x10, 1)
         tap(YES)
@@ -2881,7 +2881,7 @@ def main(argv):
         tap(NO)
         closed_ok("[NO]")
 
-    if "3" in a.only and "cl_rqg" in syms:
+    if "3" in a.only and C2:              # (C2-3..C2-7 marked by cl_rqg, deleted in C2-8)
         # --- 3: CLYPS 2 (the author, 2026-11-25): every track-specific action on every Multi member; several TRACK keys
         # under one [PTN] / [BANK] hold; a card reload of a track the view does not show flashes nothing; the toasts name
         # the track ("T3 SEQ" / "RELOADED FROM PROJ", "T1 TEMP SAVED"), several: "TRK SEQS" / "TRKS FULL" / "TEMP TRKS ..."
@@ -2936,6 +2936,17 @@ def main(argv):
         card_wait()
         check(rec_eq(rec(act, 0), oslot(act, 0), 0) and rec_eq(rec(act, 1), oslot(act, 1), 1) and cstr("rq_line1") == "TRK SEQS",
               f"[PTN] + T1 (a member): T1 and T2 from the card; toast line 1 {cstr('rq_line1')!r} (want 'TRK SEQS')")
+        if C2 and "cl_s_saved" not in syms:   # C2-I (the author, 2026-11-26): a non-member's card reload does
+            edit(2)                        # nothing, as its temp save / reload
+            r3_, g3_ = rec(act, 2), rd(syms["rq_gen"], 1)
+            for k_ in (PTN, BANK):
+                key(k_, 1)
+                tap(0x12)
+                key(k_, 0)
+                card_wait()
+            check(rec(act, 2) == r3_ and rd(syms["rq_gen"], 1) == g3_ and rd(syms["cl_grp"], 2) == 0x3,
+                  f"[PTN] / [BANK] + T3 (not a member): nothing -- T3 as edited, no card job (gen {g3_} -> "
+                  f"{rd(syms['rq_gen'], 1)}), the Multi stays")
         tap(NO)                            # the Multi goes; Clyps stays
         check(rd(syms["cl_grp"], 2) == 0 and state()["open"] == 1, "[NO]: the Multi dismissed, Clyps open")
         tap(0x10)                          # the view on T1

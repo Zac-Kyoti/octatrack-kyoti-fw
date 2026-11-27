@@ -110,7 +110,7 @@ def main(argv):
     CL47b = "cl_hrel" in syms        # (CL47, the user on CLB15) a chord's toast and header both at the press, both
                                      # ended by the chord's release; a lone key's: their time
     C2 = "cl_origpat" in syms
-    C2M = "cl_rqg" in syms           # CLYPS 2 (the author, 2026-11-25): card / temp toasts name the track ("T3 SEQ" /
+    C2M = C2                         # CLYPS 2 (the author, 2026-11-25): card / temp toasts name the track ("T3 SEQ" /
                                      # "T3 TEMP SAVED"); a card reload of a track the view does not show flashes nothing; the chord's
                                      # header the card's (FROM PROJECT, C2-G); ORIG PTN = [FUNC]+[PTN] + its trig (C2-8)
     CL47 = "cl_bxt" in syms          # the chord hides nothing; the highlight alone lights solid red; a select box per
@@ -378,16 +378,14 @@ def main(argv):
         main_call(0x40013ABC)
         return bytes(u.mem_read(buf_, 1024))
 
-    ledt = [0]                          # CLYPS 2 (C2-A): stock's LED tick (cl_blink) every 30 UI ticks, as on the unit
+    # CLYPS 2 (C2-A): stock's LED tick (cl_blink) restarts the blink clock every 30 UI ticks, as on the unit (qsample)
 
     def qsample(n, ms=17):
         seq = []
         for _ in range(n):
             rt.run(ms=ms)
-            if ARW:
-                ledt[0] += 1
-                if ledt[0] % 30 == 0:
-                    main_call(syms["cl_blink"])
+            if ARW and rd(syms["cl_bt"], 1) >= 30:   # (other ops tick the UI too: count from the clock itself)
+                main_call(syms["cl_blink"])
             main_call(0x40056C28)
             tail()
             seq.append(dict(ph=rd(syms["cl_cph"], 1), pcq=rd(syms["cl_pcq"], 2),
@@ -567,7 +565,9 @@ def main(argv):
             pb_, pp_ = rd(0x800065BF, 1), rd(0x800065C0, 1)
             if rd(RUNNING, 4) and pb_ < 16 and pp_ < 16:
                 cov.add((pb_ << 8) | pp_)
-            if "cl_hc" in syms:         # CL44b: hidden only while cl_ysup and its mark (cl_hc: the highlight or the
+            if ARW:                     # CLYPS 2 C2-9: always drawn, in the bank viewed (nothing covers or hides them)
+                want_ = int(sb_ == vb_)
+            elif "cl_hc" in syms:       # CL44b: hidden only while cl_ysup and its mark (cl_hc: the highlight or the
                 hc_ = rd(syms["cl_hc"], 2) & 0x0F0F     # select box) is still there, in the mark's bank (cl_tuck ran
                 hid_ = (ysup() and sb_ == hc_ >> 8                 # in this draw: a mark gone has
                         and hc_ in {(rd(0x800065BD, 1) << 8) | rd(ACT, 1),         # cleared cl_ysup already)
@@ -939,6 +939,8 @@ def main(argv):
                 oad = BLOB + pb_ * BANKSTRIDE + k_ * PATSTRIDE      # the playing bank's pattern K
                 opd = BLOB + pb_ * BANKSTRIDE + 0x8ED80 + (rd(oad + 0x8E57, 1) & 3) * 0x18B2
                 pre_s, pre_p = bytes(u.mem_read(sad, PATSTRIDE)), bytes(u.mem_read(pad, 0x18B2))
+                if "BANKSZ" in syms:          # the slab as loaded (the originals): an op list's earlier loads onto
+                    pre_s = bytes(u.mem_read(syms["cl_bss"] + tb_ * syms["BANKSZ"] + k_ * PATSTRIDE, PATSTRIDE))
                 pre_os, pre_op = bytes(u.mem_read(oad, PATSTRIDE)), bytes(u.mem_read(opd, 0x18B2))
                 u.mem_write(sad, bytes([rd(sad, 1) ^ 0x81]))
                 u.mem_write(pad + 0x2A, bytes([rd(pad + 0x2A, 1) ^ 0x55]))
@@ -1393,7 +1395,7 @@ def main(argv):
             # (cl_pmoved and not hidden) AND the window as drawn now (cd_arrows calls in one cl_draw); aN+ / aN- =
             # track N's record (shown = 0x8000 without 0x4000). The trig LED under shown arrows is yellow (except the
             # pattern you are on, CL34 option b).
-            want_ = op[-1] == "+"
+            want_ = op[-1] == "+" or ARW      # CLYPS 2 C2-9: nothing hides them -- an op list's a- reads "shown"
             if len(op) == 2:
                 main_call(syms["cl_draw"])
                 tk_ = tuck() & 0xFF
@@ -1405,7 +1407,13 @@ def main(argv):
                     b_ = bytes(u.mem_read(0x460BA98C, 17))
                     d_ = ledtbl[rd(syms["cl_cur"], 1)]
                     yl_ = ((b_[d_ // 8] >> (d_ % 8)) & 1, (b_[(d_ + 1) // 8] >> ((d_ + 1) % 8)) & 1)
-                    qcheck(yl_ == (1, 1), f"#{i} {op}: their trig LED yellow ({yl_})")
+                    want_l, what_l = (1, 1), "yellow"
+                    if ARW:                   # CLYPS 2: on the select box / the highlight red, yellow only in the flick
+                        here_ = (rd(syms["cl_bank"], 1) << 8) | rd(syms["cl_cur"], 1)
+                        if here_ in {main_call(syms["cl_srccode"]) & 0x0F0F, (rd(0x800065BD, 1) << 8) | rd(ACT, 1)}:
+                            want_l = (1, 1) if rd(syms["cl_rph"], 1) else (1, 0)
+                            what_l = "red / yellow in the flick (on the select box or the highlight)"
+                    qcheck(yl_ == want_l, f"#{i} {op}: their trig LED {what_l} ({yl_})")
                 if CL45 and not want_ and pmv() and rd(syms["cl_cq"], 4) == 0xFFFFFFFF \
                         and rd(0x800065BF, 1) >= 16:  # CL45 (the user): hidden, their trig no longer yellow (no cue)
                     main_call(0x4007E998, 0)
@@ -1416,7 +1424,7 @@ def main(argv):
             else:
                 t_ = int(op[1:-1]) - 1
                 rec_ = rd(syms["cl_pre"] + 2 * t_, 2)
-                qcheck(((rec_ & 0xC000) == 0x8000) == want_,
+                qcheck(((rec_ & 0xC000) == 0x8000) == want_ if not ARW else not rec_ & 0x4000,
                        f"#{i} {op}: T{t_ + 1}'s arrows {'shown' if want_ else 'hidden'} in its record ({rec_:#06x})")
             continue
         if op == "H":                         # CL42: [PTN] alone held -- the header "PTN LOAD: CURR PTN+PRT" (drawn by
@@ -1581,6 +1589,21 @@ def main(argv):
             qcheck(sc_ == want_, f"#{i} SB{k_}: T{(main_call(syms['cl_trk']) & 0xFF) + 1} on "
                    f"{chr(65 + (pc_ >> 8))}{(pc_ & 15) + 1:02d}: its select box {sc_:#06x} (want {want_:#06x}"
                    f"{', none: the highlight alone' if k_ == '-' else ''})")
+            continue
+        if op == "LB" and ARW:                # CLYPS 2 (the author, 2026-11-26): the select box dim red, steady (level 7);
+            pc_ = (rd(0x800065BD, 1) << 8) | rd(ACT, 1)   # the highlight wins; the arrows on it red / yellow (the flick)
+            sc_ = main_call(syms["cl_srccode"]) & 0x0F0F
+            vb_ = rd(syms["cl_bank"], 1)
+            g_ = grid()
+            ar_ = (vb_ << 8 | rd(syms["cl_cur"], 1)) == sc_
+            cue_ = rd(syms["cl_cue"] + 2 * (main_call(syms["cl_trk"]) & 0xFF), 2)
+            box_ = sc_ != pc_ and sc_ >> 8 == vb_ and not ar_ and cue_ != sc_
+            rd_ = ledtbl[sc_ & 15]
+            bri_ = rd(0x400B9714 + rd_, 1)
+            ok_ = (g_[sc_ & 15] == "R" and bri_ == 7) if box_ else True
+            qcheck(ok_ and (vb_ != pc_ >> 8 or g_[pc_ & 15] in "RY"),
+                   f"#{i} LB: {'a select box' if sc_ != pc_ else 'the highlight alone'} ({sc_:#06x}, playing {pc_:#06x}, "
+                   f"arrows on it {ar_}): dim red, steady (red level {bri_}, want 7 when a box shows: {box_}); grid {g_}")
             continue
         if op == "LB":                        # CL47 (the user, 2026-11-24): the select box's trig flashes red / yellow
             flz_ = []                         # (cl_blink: its green die 3 LED ticks); the highlight alone never does
