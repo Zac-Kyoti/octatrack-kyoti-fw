@@ -1,4 +1,51 @@
-# Clyps 2 — pattern gestures (scope rev 3, 2026-11-25)
+# Clyps 2 — pattern gestures and the C2 test series (scope rev 3 + handoff, 2026-11-26)
+
+## §0 HANDOFF (2026-11-26) — start here
+
+**State.** Worktree `../octatrack-kyoti-fw-clyps2`, branch `clyps2` (24 commits on origin/main `211055b`, NOT pushed,
+NOT promoted; the promoted CLYPS CL47c on main is untouched). Latest test image **C2-G** = KYOTI V1.8BC
+`out/c2/OCTATRACK_KYOTI_V1.8BC.bin` sha256 `076599463295a24981d4b0a3397072c9d8936702d20df48c0d84026a6c96d2de` (syx
+`d2839f3d…`), OS VERSION `KY18BCC2-G`, NOT flashed. The author last flashed **C2-B**. Standalone RELOAD_FROM_PROJECT
+test image: `out/RELOAD_FROM_PROJECT/OCTATRACK_RELOAD_FROM_PROJECT.bin` (`7c465cdb…`, C2-8 toasts).
+
+**Working style (the author):** quick iterative -- hand over the flashable `.bin` (full path + sha256) AS SOON AS it is
+built; emulator checks run afterwards in the background. Never run two builds at once (they share `out/KYOTI`).
+Build: `KYOTI_ALLOW_WIP=1 KYOTI_VERSTR="KY18BCC2-H" python3 tools/build_kyoti.py --clyps-bp`, then copy
+`out/KYOTI/{mainos_kyoti_v1.8bc.bin,OCTATRACK_OS1.40C_KYOTI_V1.8BC.syx,OCTATRACK_KYOTI_V1.8BC.bin}` to `out/c2/`.
+Checks: `out/c2/c23_run.sh` (edit its VERSTRs / section lists; builds V1.8C, CLYPS, RELOAD, KYOTI V1.8, extracts the
+syms, runs `out/c2/ui_run.sh c|bc|s SECTIONS`); lock set `out/c2/lock_run.sh out/c2/jobs_lock.txt 10`; full set
+`out/c2/full_run.sh`. Run long ones with `nohup … &` (the 2 h background limit). Logs: `out/c2/ui/`, `out/c2/ui_re/`.
+
+**Everything new since CL47c (all built, C2-1..C2-G):**
+- [FUNC]+[PTN] + trig N = jump to N as originally loaded (cl_origpat); its own trig = ORIG PTN in place (kp_orig).
+  [PTN]+[BANK]+[YES] and [FUNC]+[PTN]+[YES] do nothing (removed). The opening chord only opens Clyps (cl_chordout gone).
+- Headers `PTN LOAD: CURRENT / ORIGINAL / FROM PROJECT`; the grid shows the originals while [FUNC]+[PTN] is held.
+- Multi: temp save / reload and card reloads act on every member (a member's TRACK); several TRACKs per [PTN] / [BANK]
+  hold; toasts `T3 SEQ` / `RELOADED FROM PROJ`, `T3 TEMP SAVED`; plural (`TRK SEQS`, `TEMP TRKS ...`, `MULTI LOAD:`)
+  only for a Multi or several TRACKs held for temp; no flash when the reloaded track is not the viewed one.
+- Undo / redo [FUNC]+[NO] (toggle, UNDO LOAD / REDO LOAD / NOTHING TO UNDO; two sets UNDO_A/B, committed only when a
+  load changed something; a pattern switch clears it; refused while a card read runs).
+- Names follow stock track / pattern COPY / PASTE / CLEAR and their undo (14 detours, cl_nclip / cl_nund); a same-data
+  load still brings the name (cl_nsame); a rename shows at once on every pattern whose box record is that slot.
+- Stock's job 5 (bank reload after a PATTERN PASTE, 0x40084d66) is no project load once a project is in place
+  (cl_ldproj): it wiped every name / temp save -- this bug is in the promoted CL47c too.
+- Arrows always shown (all hiding code deleted); one blink clock (cl_cblink) locked to stock's LED tick (cl_blink
+  resets it); grid: cued yellow/off, select box dim red (level 7), highlight solid red (wins), arrows on highlight /
+  select box red with a 3-tick yellow flick, elsewhere yellow. A card landing refreshes the view (cl_rfq).
+- Temp-reloaded slot label `TEMP SAVE`. Standalone RELOAD toasts name the track asked last.
+
+**Emulator status:** UI sections 2, 3, R, 5 PASS on C2-F (V1.8C; 5 on V1.8BC too); 4 (undo) failed only on the old
+"no undo left" expectation -- gate fixed in 401ce06, NOT re-run. ABCDY / V / lock / quant expect removed gestures, the old
+arrow / LED rules and the old header texts -- **to update** (Y, E, V sections; lock P / header checks; PPTN/CURRP
+constants). Full gate set NOT run on C2-G; the 52-job lock run of 2026-11-25 is invalid (image / syms mismatch).
+
+**Open / next:**
+1. Re-run 4, then update ABCDY / V / lock / quant for C2-G's rules and run the full set (`full_run.sh`).
+2. The author's hardware checks of C2-C..C2-G (H3 pattern names after paste on the unit; LEDs; undo/redo; names).
+3. Walk-through in FLASHING §4 is the C2-7 one -- refresh it for C2-G; manual change list `out/c2/manual_changes.md`
+   is stale (rev 3 + everything above) -- refresh before sending to the manual session.
+4. RELOAD_FROM_PROJECT standalone / KYOTI V1.8 / octabam `reload-from-project` follow-up PR (after approval).
+5. Backport candidate: the job-5 fix to the promoted CLYPS (it affects CL47c on main) -- ask the author.
 
 **Status:** built as test images `C2-2` (2026-11-25), not flashed. Worktree `../octatrack-kyoti-fw-clyps2`,
 branch `clyps2`, from origin/main `211055b` (CLYPS CL47c FINAL). The promoted CLYPS on `main` is untouched;
