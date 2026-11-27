@@ -10415,9 +10415,9 @@ cl_s_emp:   .asciz "---"
 cl_s_orig:  .asciz "ORIG"
 cl_s_origs: .asciz "ORIG TRK SEQ"
 cl_s_origf: .asciz "ORIG TRK FULL"
-cl_s_origp: .asciz "ORIG PTN"             | CL45 (the user): was ORIG PTN+PRT -- 30 px, its box ends at x 70
-cl_s_pptn:  .asciz "PROJ PTN"             | CL47c (the user): was PRJ PTN -- 30 px, its box ends at x 70 (BNK's at 88)
-cl_s_currp: .asciz "CURR PTN"             | [PTN] alone held (CL42, the user); CL45 (the user): was CURR PTN+PRT -- 30 px
+cl_s_origp: .asciz "ORIGINAL"             | CLYPS 2 (the author): was ORIG PTN -- 31 px, its box ends at x 71
+cl_s_pptn:  .asciz "FROM PROJECT"         | CLYPS 2 (the author): was PROJ PTN -- 46 px, its box ends at x 86 (BNK's at 88)
+cl_s_currp: .asciz "CURRENT"              | [PTN] alone held (CL42); CLYPS 2 (the author): was CURR PTN -- 27 px
 cl_s_ttrk:  .asciz "TEMP TRK"             | CL44b: the execution headers (header font 0x400c246a): 30 px
 cl_s_ttrks: .asciz "TEMP TRKS"            | CL45: several tracks held, 34 px
 cl_s_pseq:  .asciz "PROJ TRK SEQ"         | 45 px

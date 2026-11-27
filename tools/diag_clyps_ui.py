@@ -2825,7 +2825,8 @@ def main(argv):
         tap(q)                             # the same slot again: nothing changes -- not an undo of its own
         tailmsg()
         undo()
-        check(slab(act) == s0 and bytes(u.mem_read(syms["cl_src"], 64)) == src0 and rd(syms["cl_uok"], 1) == 0,
+        check(slab(act) == s0 and bytes(u.mem_read(syms["cl_src"], 64)) == src0
+              and rd(syms["cl_uok"], 1) == (1 if "cl_uredo" in syms else 0),
               "[FUNC]+[NO] (after a load that changed nothing): the state before the real load, the slab byte for byte, "
               "the provenance too")
         tap(q)
