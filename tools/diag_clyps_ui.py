@@ -1271,8 +1271,9 @@ def main(argv):
             # the OT goes to the reloaded pattern (the user, 2026-11-06): stopped = at once
             s_ = state()
             print(f"      after: act {rd(0x800065BE, 1)} pend {rd(0x800065C0, 1)} open {s_['open']} box {s_['cur']}", flush=True)
-            check(rd(0x800065BE, 1) == q and s_["open"] == 1 and (CL44 or s_["cur"] == q),
-                  f"... stopped: the OT goes to pattern {q + 1} at once; Clyps stays, its box on it")
+            check(rd(0x800065BE, 1) == q and s_["open"] == 1 and (CL44 or ARW or s_["cur"] == q),
+                  f"... stopped: the OT goes to pattern {q + 1} at once; Clyps stays, its box on it"
+                  + (" (CLYPS 2: the arrows stay)" if ARW else ""))
         if ndl0 is not None:
             ndl = rd(syms["rq_ndir"], 4) - ndl0
             check(ndl >= 4, f"every card reload above read its chunks directly (the seek path: {ndl} direct reloads)")
@@ -1869,6 +1870,7 @@ def main(argv):
         # the arrows on the highlight or the select box red with the flick, elsewhere yellow; the highlight solid red
         # (it wins over the select box); the select box dim red (level 7, steady); data green.
         print("V: arrows per track, always shown; the blink clock; highlight / select box / arrows / cued LEDs")
+        u.mem_write(syms["cl_pre"], bytes(32))      # a fresh start: no arrows left by the scenarios before
         led_tbl_ = [rd(0x400A74CE + 4 * k, 4) for k in range(16)]
         def lk(n):                     # Y yellow, R red 15, r dim red 7, G/g green 15/7, - off
             rr, gg = led(n)
