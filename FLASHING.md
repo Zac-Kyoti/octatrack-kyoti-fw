@@ -207,6 +207,12 @@ quick check for each:
   on solid red; the box dim red, steady; the arrows yellow; the arrows on the box or on your pattern: red with a short yellow
   flick, in time with stock's flashing locked trigs (a p-locked trig on screen flashes at the same moment); a cued slot
   yellow / off, its text blinking with it. I4 T2 and back: T1's arrows where you left them.
+  **R. Regression (CL47c, briefly).** R1 slot loads SEQ / FULL (trig, arrows + [YES], [FUNC]), cued with Direct Jump off,
+  legato on; ORIG / ORIG FULL with the active pattern's trig. R2 a cued load: its slot blinks, picking what plays cancels
+  it. R3 [PTN] + trig picks a pattern, Clyps stays; [BANK] + arrows pages; [BANK] + bank + pattern. R4 peek: hold AMP, turn
+  a knob, release: the view back as it was. R5 rename ([FUNC] + [BANK]); SAVE PROJECT, RELOAD PROJECT: names, x marks and
+  originals as saved. R6 a Multi of 3 tracks, [CUE] + trig, [NO] ends it, [NO] closes. R7 [FUNC] + [CUE] does nothing in
+  Clyps. R8 power-cycle: the loads are still there, temp saves / undo gone.
   **K. Standalone RELOAD FROM PROJECT** (image B). [PTN] + T3: toast `T3 SEQ` / `RELOADED FROM PROJ`; [BANK] + T3: `T3 FULL`;
   hold [PTN], press T2 + T4 before it lands: the toast names the track pressed last; [BANK] + several: the same; MIDI side
   `M2 ...`.
