@@ -734,6 +734,7 @@ def main(argv):
         print(f"Part reads watched: 0x{pr_base[0]:08x} (Part {(rd(slab_ad + 0x8E57, 1) & 3) + 1})", flush=True)
 
     nl0_va, na0_va = [0], [0]            # (VA: the landings / applies since the last VA)
+    usnap = [None]                       # (US / UN=: the playing pattern before a load)
     for i, opx in enumerate(a.ops.split(",")):
         op, _, when = opx.partition("@")
         if when.startswith("m"):
@@ -764,6 +765,62 @@ def main(argv):
             key(0x2D, 1); key(0x2E, 1); key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
             settle(200)
             print(f"#{i} {opx}: [FUNC]+[PTN] + trig {k_ + 1} (view {chr(65 + rd(syms['cl_bank'], 1))})", flush=True)
+            continue
+        if op[:2] == "PD" and op[2:].isdigit():   # CLYPS 2 (the Multi FULL bug, 2026-11-27): stock's TRK_APPLY 0x40001f18
+            pb_, pa_ = rd(0x800065BD, 1), rd(ACT, 1)  # (bank, part, t) for the tracks given (1-based digits) -- every write
+            pi_ = rd(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE + 0x8E57, 1) & 3   # that CHANGES a value (outside the
+            sp_ = u.reg_read(er.eb.UC_M68K_REG_A7)                                 # stack): what the landing left stale
+            chg_ = {}
+            def on_w(uc, acc, ad, sz, val, ud):
+                if sp_ - 0x2000 <= ad <= sp_ + 0x100:
+                    return
+                old_ = int.from_bytes(bytes(uc.mem_read(ad, sz)), "big")
+                if old_ != (val & ((1 << (8 * sz)) - 1)):
+                    chg_.setdefault(ad, (sz, old_, val & ((1 << (8 * sz)) - 1)))
+            hw_ = u.hook_add(er.eb.UC_HOOK_MEM_WRITE, on_w)
+            for c_ in op[2:]:
+                t_ = int(c_) - 1
+                main_call(0x40001F18, pb_, pi_, t_)
+            u.hook_del(hw_)
+            ads_ = sorted(chg_)
+            runs_, cur_ = [], None
+            for ad in ads_:
+                if cur_ and ad <= cur_[1] + 8:
+                    cur_[1] = ad
+                else:
+                    cur_ = [ad, ad]
+                    runs_.append(cur_)
+            print(f"#{i} {op}: on {chr(65 + pb_)}{pa_ + 1:02d} Part {pi_ + 1}: {len(chg_)} changed writes in {len(runs_)} "
+                  f"runs {[(hex(r[0]), hex(r[1])) for r in runs_[:24]]}", flush=True)
+            for ad in ads_[:60]:
+                sz, o_, n_ = chg_[ad]
+                print(f"        {ad:#010x} /{sz}: {o_:#x} -> {n_:#x}", flush=True)
+            continue
+        if op == "US":                        # CLYPS 2: the playing pattern as it is now (slab, its Part), for UN
+            pb_, pa_ = rd(0x800065BD, 1), rd(ACT, 1)
+            pi_ = rd(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE + 0x8E57, 1) & 3
+            usnap[0] = (pb_, pa_, bytes(u.mem_read(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE, PATSTRIDE)),
+                        bytes(u.mem_read(BLOB + pb_ * BANKSTRIDE + 0x8ED80 + pi_ * 0x18B2, 0x18B2)))
+            print(f"#{i} US: {chr(65 + pb_)}{pa_ + 1:02d} taken; cl_uok {rd(syms['cl_uok'], 1)}", flush=True)
+            continue
+        if op[:2] == "UN":                    # CLYPS 2 (the author, 2026-11-27: undo fails on the unit after a temp /
+            ns0 = len(stoasts)                # card track reload): [FUNC]+[NO] -- the toast, then (UN=) the pattern = US's
+            uok0, ubusy0 = rd(syms["cl_uok"], 1), rd(syms["rq_busy"], 1)
+            key(0x2D, 1); key(0x32, 1); key(0x32, 0); key(0x2D, 0)
+            settle(3000)
+            got_ = [x[1] for x in stoasts[ns0:]]
+            print(f"#{i} {op}: toasts {got_}; cl_uok {uok0} -> {rd(syms['cl_uok'], 1)}, a card read busy {ubusy0}", flush=True)
+            if op == "UN=" and usnap[0]:
+                pb_, pa_, sl0_, pt0_ = usnap[0]
+                sl1_ = bytes(u.mem_read(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE, PATSTRIDE))
+                pi_ = rd(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE + 0x8E57, 1) & 3
+                pt1_ = bytes(u.mem_read(BLOB + pb_ * BANKSTRIDE + 0x8ED80 + pi_ * 0x18B2, 0x18B2))
+                NOS_ = {0x899 + t * TRAC_A for t in range(8)} | set(range(0x8E5C, PATSTRIDE))
+                ds_ = [hex(j) for j in range(PATSTRIDE) if j not in NOS_ and sl0_[j] != sl1_[j]]
+                dp_ = [hex(j) for j in range(0x18B2) if pt0_[j] != pt1_[j]]
+                qcheck(got_ and got_[0] == "UNDO LOAD" and not ds_ and not dp_,
+                       f"#{i} UN=: [FUNC]+[NO] -> {got_}: the pattern as at US (slab differs at {ds_[:6]} ({len(ds_)}), "
+                       f"Part at {dp_[:6]} ({len(dp_)}))")
             continue
         if op == "VA":                        # CLYPS 2 (the author's Multi report, 2026-11-27): every track of the
             pb_, pa_ = rd(0x800065BD, 1), rd(ACT, 1)    # playing pattern = as loaded (records, the bytes the bank file
