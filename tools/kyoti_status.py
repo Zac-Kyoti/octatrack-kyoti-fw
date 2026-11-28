@@ -63,11 +63,8 @@ FINAL = {
         "mainos_varispeed_emus.bin":                         "f3b08c791b888f1683f13a57b14f7f44f3f331d79f383b588a161803bf1a4123",
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
-    "build_kyoti.py": {
+    "build_kyoti.py": {                           # CLYPS, V1.8C, V1.8BC: WIP until CLYPS 2 (the author, 2026-11-28)
         "mainos_kyoti_v1.8.bin":                             "02e30123328b8aeca3959804f68cf91c571ec386f282d981201e79c1de9f8810",
-        "mainos_kyoti_v1.8c.bin":                            "94fe94c29baea5cc8d9ed9e5793991b698c3aa05da7cf58db5b18b8f7b44fc33",
-        "mainos_clyps.bin":                                  "eb3cc85bd2666efe3994a482539e5948d33cabff2017e0bd5334c2d7974afcd3",
-        "mainos_kyoti_v1.8bc.bin":                           "0a8aad47407fe12a8144ada288156ccec38011ac6603f51397da5cd7e9e7ce95",
     },
     "build_blackpyramids_303.py":          "d73bbc34066808f2c32bbe9390bb7e336dc34300df0f5335778b70cd5eb29e0d",
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",

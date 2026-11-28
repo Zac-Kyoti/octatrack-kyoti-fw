@@ -158,6 +158,11 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-11-28: CLYPS, KYOTI V1.8C and V1.8BC are WIP until CLYPS 2** (the author's word): their pins are out of
+  `kyoti_status.FINAL` and their README entries are gone; `build_kyoti.py --clyps` / `--clyps-bp` /
+  `--clyps-standalone` (`build_clyps.py`) need `KYOTI_ALLOW_WIP=1`. The last finals (V1.8C `94fe94c2…`, V1.8BC
+  `0a8aad47…`, CLYPS `eb3cc85b…`) stay rebuildable from `211055b`. CLYPS 2 (worktree `clyps2`) re-promotes all three
+  and restores their README entries. KYOTI V1.8, BLACKPYRAMIDS_303, VARISPEED and VARISPEED_EMUS stay final.
 - **2026-11-28: BLACKPYRAMIDS_303 RE-PROMOTED FINAL** (the author's word, after OCTABAM45 passed every test): unit
   `d73bbc34…`, feature image `64333506…` (`140C_BP303`, syx `9dadf588…`; its runtime = OCTABAM45's, not flashed as
   this image). In it: VARI_TAKE / VARI_BACK through weak symbols (octabam's VARISPEED resolves them) and the

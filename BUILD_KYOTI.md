@@ -40,7 +40,6 @@ image of a feature without them. Each writes its image to `out/<FEATURE>/`:
 | MUTE_MODES | `python3 tools/build_mute_modes.py` | `140C_MM` |
 | DIRECT_JUMP_KYOTI | `python3 tools/build_direct_jump_kyoti.py` | `140C_KDJ7` |
 | SIDECHAIN_COMPRESSOR | `python3 tools/build_sidechain_compressor.py` | `140C_SC` |
-| CLYPS (with DIRECT_JUMP_KYOTI built in) | `python3 tools/build_clyps.py` | `CLYPS V1.0` |
 | RELOAD_FROM_PROJECT | `python3 tools/build_reload_from_project.py` | `140C_RL` |
 | QUANTIZE_LIVE_REC_TOGGLE | `python3 tools/build_quantize_live_rec_toggle.py` | `140C_QLR` |
 | ERASE_EMPTY_TRIGLESS_LOCKS | `python3 tools/build_erase_empty_trigless_locks.py` | `140C_TL` |
@@ -49,6 +48,7 @@ image of a feature without them. Each writes its image to `out/<FEATURE>/`:
 | VARISPEED | `python3 tools/build_varispeed.py` | `140C_VARI1` |
 | VARISPEED_EMUS | `python3 tools/build_varispeed_emus.py` | `140C_VEM11` |
 | BATCH_BUGFIXES (the three fixes alone) | `python3 tools/build_batch_bugfixes.py` | `140C_FIXES` |
+| CLYPS (with DIRECT_JUMP_KYOTI built in; WIP until CLYPS 2) | `KYOTI_ALLOW_WIP=1 python3 tools/build_clyps.py` | `CLYPS V1.0` |
 | SIDECHAIN_COMPRESSOR light (the earlier version; WIP, not recommended; no bug fixes) | `KYOTI_ALLOW_WIP=1 python3 tools/build_sidechain_compressor_light.py` | `140C_SCLT` |
 
 Each build writes, in `out/<FEATURE>/`:
@@ -74,9 +74,12 @@ third with BLACKPYRAMIDS_303:
 
 ```sh
 python3 tools/build_kyoti.py            # KYOTI V1.8:  RELOAD_FROM_PROJECT + DIRECT_JUMP_KYOTI
-python3 tools/build_kyoti.py --clyps    # KYOTI V1.8C: CLYPS (Direct Jump Kyoti built in), no RELOAD
-python3 tools/build_kyoti.py --clyps-bp # KYOTI V1.8BC: V1.8C + BLACKPYRAMIDS_303 (SPRING + PLATE REV given up)
+KYOTI_ALLOW_WIP=1 python3 tools/build_kyoti.py --clyps    # KYOTI V1.8C: CLYPS (Direct Jump Kyoti built in), no RELOAD
+KYOTI_ALLOW_WIP=1 python3 tools/build_kyoti.py --clyps-bp # KYOTI V1.8BC: V1.8C + BLACKPYRAMIDS_303 (SPRING + PLATE REV given up)
 ```
+
+V1.8C, V1.8BC and the CLYPS image are **WIP until CLYPS 2** is promoted (the author, 2026-11-28): their builders
+need `KYOTI_ALLOW_WIP=1`. KYOTI V1.8 is final.
 
 They write `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8.syx` (OS VERSION `KYOTI V1.8`),
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8C.syx` (OS VERSION `KYOTI 1.8C`) and

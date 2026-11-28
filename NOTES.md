@@ -40990,3 +40990,10 @@ runtime = OCTABAM45's, byte-checked by octabam's build). KYOTI V1.8BC left at `0
 re-pins it once, `--clyps-bp` needs the opt-in until then). Every other FINAL rebuilds to its pin without the opt-in
 (out/pc32/final_regress.log: V1.8, V1.8C, CLYPS, the eleven feature images). Docs: README Hardware line, FLASHING §4
 (OCTABAM44 / 45 results, item 15), START_HERE §6.
+
+**2026-11-28: CLYPS, KYOTI V1.8C and V1.8BC made WIP until CLYPS 2** (the author's word): their three pins removed
+from `kyoti_status.FINAL["build_kyoti.py"]` (V1.8C `94fe94c2…`, V1.8BC `0a8aad47…`, CLYPS `eb3cc85b…`; rebuildable
+from `211055b`), their README entries removed (catalogue rule: no WIP), BUILD_KYOTI shows the opt-in, START_HERE §6.
+`--clyps` / `--clyps-bp` / `--clyps-standalone` now refuse without `KYOTI_ALLOW_WIP=1`. Rebuilt as FINAL and copied
+into the main checkout: KYOTI V1.8 (`02e30123…`), BLACKPYRAMIDS_303 (`64333506…`), VARISPEED (`fe4e7f50…`),
+VARISPEED_EMUS (`f3b08c79…`), all matching their pins. CLYPS 2 re-promotes the three and restores their entries.
