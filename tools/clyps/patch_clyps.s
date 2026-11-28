@@ -1460,6 +1460,11 @@ cl_k_chord:
     cmpi.l  #0x2f,%d1
     beq.w   kc_bank
 |   [PTN]
+    tst.l   %d0
+    bne.b   kc_pnr
+    tst.b   cl_fpdn                     | C2-N: the release of the [FUNC]+[PTN] that opened Clyps from outside
+    bne.w   fk_rel
+kc_pnr:
     cmpi.l  #1,%d0
     bne.b   kc_pfwd
     tst.b   cl_fn
@@ -9082,7 +9087,10 @@ cl_fpk:
     beq.b   fk_press
     tst.l   %d0
     bne.b   fk_out                      | (hold: nothing, as stock)
-    tst.b   cl_fpdn                     | the release of a press that opened Clyps
+| fk_rel: [PTN]'s release after such a press -- here only once Clyps closed; while it is open the release goes to
+| the top layer's [PTN] record, ours (cl_k_chord branches here).
+fk_rel:
+    tst.b   cl_fpdn
     beq.b   fk_out
     clr.b   cl_fpdn
     tst.b   cl_open

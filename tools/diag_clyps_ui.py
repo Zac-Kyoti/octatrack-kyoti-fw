@@ -571,6 +571,7 @@ def main(argv):
         # --- Y: [YES] loads the box; the chord + [YES] and [PTN]+[YES] never load
         print("Y: chord + YES = ORIG PTN+PART (CLYPS 2: nothing, never closes) (closes if the chord opened Clyps); PTN+YES: nothing; "
               "YES loads the box; NO")
+        tap(0x10)                          # T1 (run alone, the boot's active track may play one sequence everywhere)
         ad_ = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
         if C2:
             u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))      # an edit the card's copy undoes
@@ -579,8 +580,10 @@ def main(argv):
         tap(YES)
         if C2Y:
             rt.run(ms=2000)                                    # the card job (worker), then its landing (stopped: at once)
-            check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
-                  "chord (begun outside) + [YES]: the playing pattern from the card (C2-J), Clyps stays open")
+            qo_ = "cl_qopen" in syms                           # C2-N: begun outside, the [YES] closes Clyps again
+            check(state()["open"] == (0 if qo_ else 1) and seq_eq(slab(act), oslab(act)),
+                  "chord (begun outside) + [YES]: the playing pattern from the card (C2-J), Clyps "
+                  + ("closes (C2-N)" if qo_ else "stays open"))
             u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))      # edited again for the rest
         elif C2:
             rt.run(ms=2000)                                    # (a card job would have landed by now)
@@ -591,7 +594,7 @@ def main(argv):
                   "chord (begun outside) + [YES]: the pattern as loaded (ORIG PTN+PART), Clyps closes")
         key(BANK, 0)
         key(PTN, 0)
-        if C2:
+        if C2 and state()["open"]:
             tap(NO)
         closed_ok("... keys released" + (", [NO]" if C2 else ""))
         before = rec(act)
@@ -3326,6 +3329,94 @@ def main(argv):
         tap(NO)
         check(state()["open"] == 0 and su() != 0 and (rd(su() + 32, 4) & 1),
               f"[NO]: Clyps closed; AMP SETUP still open and drawn, as the user left it (handle {su():#x})")
+
+    if "6" in a.only and "cl_fpk" in syms:
+        # --- 6: C2-N (the author, 2026-11-27): gestures begun OUTSIDE Clyps -- [FUNC]+[PTN] opens Clyps at the press
+        # ([YES] = ORIG PTN of the playing pattern, then Clyps closes; released with nothing pressed: Clyps closes and
+        # stock's arranger opens, on the release); the chord + [YES] = the playing pattern from the card, then closes;
+        # the chord + a trig stays open
+        print("6: [FUNC]+[PTN] / the chord from outside: [YES] loads and closes; [FUNC]+[PTN] alone = the arranger on release")
+        act = rd(0x800065BE, 1)
+        ad6 = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
+        arr_ = []
+        ha_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: arr_.append(1), begin=0x40061010, end=0x40061010)
+        key(FUNC, 1)
+        key(PTN, 1)
+        tailmsg()
+        check(state()["open"] == 1 and rd(syms["cl_hdrst"], 1) == 8 and not arr_,
+              f"[FUNC]+[PTN] pressed outside: Clyps opens (header ORIGINAL, state {rd(syms['cl_hdrst'], 1)}), no arranger yet")
+        ev6 = []
+        hk6 = [u.hook_add(er.eb.UC_HOOK_CODE, (lambda nm: lambda uc, ad, sz, ud: ev6.append(
+            (nm, rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4), rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + 8, 4))))(nm_),
+            begin=ad_, end=ad_) for nm_, ad_ in (("cl_fpk", syms["cl_fpk"]), ("cl_k_chord", syms["cl_k_chord"]),
+                                                   ("stock PTN", 0x4005a044))]
+        key(PTN, 0)
+        key(FUNC, 0)
+        tailmsg()
+        for h_ in hk6:
+            u.hook_del(h_)
+        print(f"      the release went to {ev6}; open {state()['open']}, qopen {rd(syms['cl_qopen'], 1)}, "
+              f"qtouch {rd(syms['cl_qtouch'], 1)}, fpdn {rd(syms['cl_fpdn'], 1)}", flush=True)
+        check(state()["open"] == 0 and arr_ == [1] and state()["layers"][-1] != syms["cl_layer"],
+              f"... released with nothing pressed: Clyps closed, stock's arranger opener ran once ({len(arr_)})")
+        if rd(0x460D1AEC, 4) or rd(WIN_SLOT, 4):      # whatever it opened: back to the pattern screen
+            tap(NO)
+            rt.run(ms=300)
+            if rd(0x460D1AEC, 4) or rd(WIN_SLOT, 4):
+                key(FUNC, 1)
+                key(PTN, 1)
+                key(PTN, 0)
+                key(FUNC, 0)
+                rt.run(ms=300)
+        print(f"      after the arranger: ARR_ACT {rd(0x460D1AEC, 4)}, window {rd(WIN_SLOT, 4):#x}", flush=True)
+        u.hook_del(ha_)
+        u.mem_write(ad6, bytes([rd(ad6, 1) ^ 0x80]))      # an edit ORIG PTN undoes
+        arr_.clear()
+        ha_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: arr_.append(1), begin=0x40061010, end=0x40061010)
+        key(FUNC, 1)
+        key(PTN, 1)
+        tap(YES)
+        tailmsg()
+        o6 = state()["open"]
+        key(PTN, 0)
+        key(FUNC, 0)
+        tailmsg()
+        check(slab(act) == oslab(act) and o6 == 0 and state()["open"] == 0 and not arr_,
+              f"[FUNC]+[PTN]+[YES] from outside: ORIG PTN (the pattern as loaded), Clyps closed at the [YES] ({o6}), "
+              f"no arranger on the release ({len(arr_)})")
+        closed_ok("... keys released")
+        u.mem_write(ad6, bytes([rd(ad6, 1) ^ 0x80]))      # an edit the card's copy undoes
+        key(PTN, 1)
+        key(BANK, 1)
+        tap(YES)
+        rt.run(ms=2000)
+        tailmsg()
+        o6 = state()["open"]
+        key(BANK, 0)
+        key(PTN, 0)
+        tailmsg()
+        check(seq_eq(slab(act), oslab(act)) and o6 == 0, f"the chord + [YES] from outside: the playing pattern from the "
+              f"card, Clyps closed ({o6})")
+        closed_ok("... keys released")
+        q6 = next(n for n in range(16) if n != act and hasdata(slab(n)))
+        key(PTN, 1)
+        key(BANK, 1)
+        tap(q6)
+        rt.run(ms=2000)
+        key(BANK, 0)
+        key(PTN, 0)
+        tailmsg()
+        check(state()["open"] == 1, f"the chord + trig {q6 + 1} from outside: Clyps stays open")
+        key(FUNC, 1)                        # inside now: [FUNC]+[PTN]+[YES] stays (begun inside)
+        key(PTN, 1)
+        tap(YES)
+        key(PTN, 0)
+        key(FUNC, 0)
+        tailmsg()
+        check(state()["open"] == 1 and not arr_, "... [FUNC]+[PTN]+[YES] begun inside: Clyps stays, no arranger")
+        u.hook_del(ha_)
+        tap(NO)
+        closed_ok("[NO]")
 
     if "9" in a.only:
         # --- 9 (CL36, the user 2026-11-15): stock SAVE PART makes the saved Part that Part's original
