@@ -40977,3 +40977,9 @@ on all three.
 - BPWK2 (standalone): `out/KYOTI_WIP/BPWK2/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303.syx` `38ca1ea0…`, mainos `64333506…`.
   BPWK1 kept in out/KYOTI_WIP/BPWK1/. KY18BC WK1 and OCTABAM44 are superseded as test images.
 Commits (kyoti-bp, not pushed): 5a42203 (fix + gate + module), 16f3a68 (module manifest / README pin).
+
+**2026-11-28: OCTABAM45 FLASHED on the author's MKI (`38636b41…`): ALL TESTS PASS** -- item 8 retested as switch-by-switch
+round trips (at least 4 switches each; T3 -> T2 and T2 -> T3; incoming first trig on step 1 and on step 5; the other
+track FLEX with no trigs: the stale-pair case), the cued-switch half of item 4 (no pop, the last step plays, also into
+a Part with no BLKPYRAMD) and item 9 (a tie held through a same-Part pattern change, back and forth). KY18BC WK2 and
+BPWK2 not flashed. Not promoted, not pushed.
