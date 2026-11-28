@@ -3094,6 +3094,50 @@ def main(argv):
         undo()
         check(slab(act) == s1, "closed and opened again: nothing to undo")
         tap(act)                           # T1 back to its original
+        tailmsg()
+        # the author (2026-11-27): a temp reload and a card track reload are loads -- [FUNC]+[NO] undoes / redoes them
+        tad_ = BLOB + bank * BANKSTRIDE + act * PATSTRIDE   # T1's first trig-mask byte
+        key(0x10, 1)
+        tap(YES)                           # T1 temp-saved as it is now
+        key(0x10, 0)
+        tailmsg()
+        u.mem_write(tad_, bytes([rd(tad_, 1) ^ 0x81]))      # an edit the temp reload undoes
+        s_t = slab(act)
+        key(0x10, 1)
+        tap(NO)                            # temp reload T1
+        key(0x10, 0)
+        rt.run(ms=600)
+        tailmsg()
+        s_tl = slab(act)
+        undo()
+        rt.run(ms=600)
+        tailmsg()
+        check(s_tl != s_t and slab(act) == s_t, "a temp reload, then [FUNC]+[NO]: undone (T1 as before the reload)")
+        undo()
+        rt.run(ms=600)
+        tailmsg()
+        check(slab(act) == s_tl, "... [FUNC]+[NO] again: the temp reload redone")
+        u.mem_write(tad_, bytes([rd(tad_, 1) ^ 0x81]))      # an edit the card reload undoes
+        s_c = slab(act)
+        key(PTN, 1)
+        tap(0x10)                          # [PTN] + T1: T1 from the card
+        key(PTN, 0)
+        for _ in range(60):
+            rt.run(ms=100)
+            if not rd(syms["rq_busy"], 1) and not rd(syms["rq_kind"], 1):
+                break
+        rt.run(ms=600)
+        tailmsg()
+        s_cl = slab(act)
+        undo()
+        rt.run(ms=600)
+        tailmsg()
+        check(s_cl != s_c and slab(act) == s_c, "a card track reload ([PTN] + T1), then [FUNC]+[NO]: undone")
+        undo()
+        rt.run(ms=600)
+        tailmsg()
+        check(slab(act) == s_cl, "... [FUNC]+[NO] again: the card reload redone")
+        tap(act)                           # T1 back to its original
         tap(NO)
         closed_ok("[NO]")
 
