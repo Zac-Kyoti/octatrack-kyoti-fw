@@ -4816,6 +4816,7 @@ snh_no:
 cl_origpat:
     lea     -40(%sp),%sp
     movem.l %d2-%d7/%a2-%a5,(%sp)
+    clr.w   cl_papq                     | C2-L: a newer pattern request (re-armed by cl_pwrite if its Part does not sound)
     move.l  %d0,%d6                     | d6 = bank
     move.l  %d1,%d7                     | d7 = N
     jsr     cl_cardvoid
@@ -4970,6 +4971,10 @@ op_r2:
     cmp.l   %d2,%d0
     beq.b   op_papply
 op_pmk:
+    move.l  %d6,%d0                     | C2-L: stock's light apply at the landing is not enough after FULL loads --
+    lsl.l   #8,%d0                      | the whole apply once N plays (cl_papdo)
+    or.l    %d7,%d0
+    jsr     cl_paparm
     move.l  %d2,%d3
     moveq   #0,%d4                      | the whole Part
     move.l  %d6,%d0
@@ -6871,6 +6876,40 @@ ts_orig:
     move.b  ACT_PAT,%d1
     jmp     cl_snapslab
 
+| cl_paparm (d0 = bank << 8 | N; UI task) / cl_papdo (the UI tail): CLYPS 2 C2-L (the author's report, 2026-11-27: FULL
+| loads on a Multi, a pattern reload of another bank's pattern, then of bank A's: some tracks kept the FULL loads' sounds
+| until the next reload of the sounding Part). A pattern reload whose Part does not sound at the write (another bank,
+| another Part) is marked only, and the landing gets stock's light Part apply 0x40009e00 (seq_goto_pattern), which never
+| restarts the engine (memory-map "the part-apply family"); measured: no PART_APPLY / TRK_APPLY at that landing. So the
+| whole apply 0x40009094(bank, its Part) -- what a reload of the sounding Part does at once -- runs once N plays.
+| A newer pattern request re-arms or clears it (cl_dropcard, cl_origpat). Use d0-d1/a0-a1.
+cl_paparm:
+    ori.l   #0x8000,%d0
+    move.w  %d0,cl_papq
+    rts
+cl_papdo:
+    move.w  cl_papq,%d0
+    bpl.b   pd_out                      | (bit 15: armed)
+    andi.l  #0x0f0f,%d0
+    moveq   #0,%d1
+    move.b  PLAY_BANK,%d1
+    lsl.l   #8,%d1
+    move.b  ACT_PAT,%d1
+    cmp.l   %d1,%d0
+    bne.b   pd_out
+    clr.w   cl_papq
+    jsr     cl_live
+    move.l  #TRAILER+7,%d0
+    move.b  (%a0,%d0.l),%d0             | its Part link
+    andi.l  #3,%d0
+    move.l  %d0,-(%sp)
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    move.l  %d0,-(%sp)
+    jsr     RL_PARTAPP
+    addq.l  #8,%sp
+pd_out:
+    rts
 | cl_live -> a0 = the playing pattern's slab. Uses d0-d1/a0.
 cl_live:
     moveq   #0,%d0
@@ -7989,6 +8028,7 @@ ut_run:
     clr.b   cl_unew                     | makes the next undo point
     clr.b   cl_uredo
 ut_run2:
+    jsr     cl_papdo                    | C2-L: a reloaded pattern's whole-Part apply, once it plays
     tst.b   cl_open
     bne.b   ut_op
     clr.b   cl_pclose
@@ -10291,6 +10331,8 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
+    .even
+cl_papq:    .short 0                    | C2-L: 0x8000 | bank << 8 | N -- that pattern's whole-Part apply once it plays
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
 cl_nold:    .space NAME_W               | CLYPS 2: cl_nsame's name before
 cl_ldproj:  .byte 0                     | CLYPS 2: the bank load running is a project load (cl_projload)

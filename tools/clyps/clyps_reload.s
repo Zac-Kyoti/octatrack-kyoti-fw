@@ -520,7 +520,13 @@ rj_ptn:
     beq.b   rj_papply                   | the Part sounding: applied, and cl_postpart marks it
 rj_pmk:
 |   another Part than the one sounding: nothing to apply, but stock's edited mark follows the reload --
-|   of the Part pattern P links to (as just reloaded) and no other (the user, 2026-11-02)
+|   of the Part pattern P links to (as just reloaded) and no other (the user, 2026-11-02); C2-L: the whole apply once
+|   P plays (cl_papdo: stock's light apply at the landing is not enough after FULL loads)
+    moveq   #0,%d0
+    move.b  rq_jbk,%d0
+    lsl.l   #8,%d0
+    or.l    %d5,%d0
+    jsr     cl_paparm
     moveq   #0,%d0
     move.b  rq_jbk,%d0
     move.l  %d5,%d1
@@ -1111,6 +1117,7 @@ q1_out:
 
 | cl_dropcard (UI task): every pending card landing goes (a new generation replaced it). Keeps d2-d7.
 cl_dropcard:
+    clr.w   cl_papq                     | C2-L: a newer generation (rj_pmk re-arms it)
     move.l  %d6,-(%sp)
     moveq   #0,%d6
 dc_l:
