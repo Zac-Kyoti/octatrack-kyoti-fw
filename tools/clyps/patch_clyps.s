@@ -271,6 +271,9 @@
     tst.l   %d0
     bne.w   cl_fwdbase
     .endm
+    .macro STKRST                       | a Clyps action press ends stock's CLEAR / PASTE undo (cl_stkrst)
+    jsr     cl_stkrst
+    .endm
     .global cl_ptn, cl_bankp, cl_bankr, cl_land, cl_uitail, cl_wrap, cl_projload, cl_rstall, cl_creset, cl_psv
     .global cl_yes, cl_no
     .global cl_hwrite, cl_hstorep, cl_hstoreb, cl_hrestp, cl_hrestb, cl_hdel, cl_hexp
@@ -548,6 +551,7 @@ cl_pfollow:
 | [BANK] held: UP = previous bank, DOWN = next bank.
 cl_k_ud:
     FWDCHK
+    STKRST
     tst.l   8(%sp)
     beq.b   ku_out
     jsr     cl_hstate                   | CL43 (the user, B2): the [PTN]+[BANK] chord held -- arrows do nothing
@@ -599,6 +603,7 @@ ku_out:
 | nothing on ORIG. [BANK] held: LEFT = previous bank, RIGHT = next bank.
 cl_k_lr:
     FWDCHK
+    STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   kl_out
@@ -645,6 +650,7 @@ kl_out:
 | running). [BANK] held: nothing yet (stock's bank select inside Clyps is the next step).
 cl_k_trig:
     FWDCHK
+    STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.w   kt_out
@@ -755,6 +761,7 @@ kt_out:
 | its entry), nothing here; never a load. [FUNC]+[YES] -> save (§1.6).
 cl_k_yes:
     FWDCHK
+    STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   ky_out                      | [FUNC]+[YES]: the same, FULL (cl_load / ky_orig read cl_fn)
@@ -794,6 +801,7 @@ ky_out:
 | [NO]: close Clyps (the only key that does). [FUNC]+[NO]: nothing (temp reload lives outside).
 | With a group (scope §1.9): dismiss the group instead; Clyps stays.
 cl_k_no:
+    STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   kn_out
@@ -814,6 +822,7 @@ kn_out:
 | reads MULTI; the tab and the active LED colours show the members only. Press and release.
 cl_k_cue:
     FWDCHK
+    STKRST
     clr.b   cl_flash
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
@@ -1268,6 +1277,7 @@ hs_p:
 | track and clears the held mark). After the release the view and the grid follow.
 cl_k_track:
     FWDCHK
+    STKRST
     tst.w   cl_grp                      | a group (and [CUE] up): only a member can be the active track --
     beq.b   ktr_any                     | another track's key does nothing, the view stays (the user,
     tst.l   PTN_HELD                    | ([PTN] / [BANK] + its TRACK: on, consumed -- ktr_req refuses it)
@@ -1426,6 +1436,7 @@ ktr_fwd:
 |  * [FUNC]+[BANK]: name the box's sequence; [FUNC]+[PTN]: nothing.
 cl_k_chord:
     FWDCHK
+    STKRST
     move.l  8(%sp),%d0
     move.l  4(%sp),%d1
     cmpi.l  #0x2f,%d1
@@ -9028,10 +9039,27 @@ nm_cp:
     subq.l  #1,%d0
     bne.b   nm_cp
     rts
-| nm_redraw: the Clyps view shows names -- redrawn at the UI tail when open. Uses d0.
-nm_redraw:
+| cl_stkrst (a key handler's first call; 12(sp) = the event): CLYPS 2 (the author, 2026-11-27) -- a Clyps action
+| press ends stock's undo of its last CLEAR / PASTE (the next [FUNC] + PLAY clears again, not "UNDO PATTERN"), as stock's
+| own edits do: its record 0x460c80f4 and last op 0x460c80f0 cleared, as its undo itself clears them (0x4002ba82). Uses d0.
+cl_stkrst:
+    moveq   #1,%d0
+    cmp.l   12(%sp),%d0
+    bne.b   sr_out
+    clr.l   0x460c80f4
+    clr.l   0x460c80f0
+sr_out:
+    rts
+| nm_edit: stock pasted / cleared / undid (the author, 2026-11-27, on C2-J): the view refreshed at the UI tail when open
+| -- its slot classes too (cl_rfq: a cleared slot reads "---" at once, not a stale "00 TR") -- and Clyps' undo / redo
+| ends ([FUNC]+[NO]: NOTHING TO UNDO; its sets are of before the edit, as after a pattern switch). Uses d0.
+nm_edit:
     moveq   #1,%d0
     move.b  %d0,cl_drq
+    move.b  %d0,cl_rfq
+    clr.b   cl_uok
+    clr.b   cl_unew
+    clr.b   cl_uredo
     rts
 | COPY TRACK (0x4002994e audio / 0x40029742 MIDI, jsr over `clr.l 0x460c80f4`; 4(sp) the clipboard, 8 pattern, 12
 | track): its name -> cl_nclip
@@ -9079,7 +9107,7 @@ nps_go:
     lea     cl_nclip,%a0
     moveq   #NAME_W,%d0
     bsr.w   nm_cp
-    bsr.w   nm_redraw
+    bsr.w   nm_edit
 nps_out:
     NREST
     moveq   #1,%d0
@@ -9120,7 +9148,7 @@ nun_do:
     lea     cl_nund,%a0
     moveq   #NAME_W,%d0
     bsr.w   nm_cp
-    bsr.w   nm_redraw
+    bsr.w   nm_edit
 nun_out:
     NREST
     rts
@@ -9155,7 +9183,7 @@ ncl_z:
     clr.b   (%a0)+
     subq.l  #1,%d0
     bne.b   ncl_z
-    bsr.w   nm_redraw
+    bsr.w   nm_edit
 ncl_out:
     movea.l (%sp)+,%a1                  | stock's clear
     move.l  %a1,cl_ntail
@@ -9194,7 +9222,7 @@ cl_npsp:
     lea     cl_nclip,%a0
     move.l  #16*NAME_W,%d0
     bsr.w   nm_cp
-    bsr.w   nm_redraw
+    bsr.w   nm_edit
 npsp_out:
     NREST
     moveq   #1,%d0
@@ -9213,7 +9241,7 @@ cl_nunp:
     lea     cl_nund,%a0
     move.l  #16*NAME_W,%d0
     bsr.w   nm_cp
-    bsr.w   nm_redraw
+    bsr.w   nm_edit
 nunp_out:
     NREST
     rts
@@ -9236,7 +9264,7 @@ nclp_z:
     clr.b   (%a0)+
     subq.l  #1,%d0
     bne.b   nclp_z
-    bsr.w   nm_redraw
+    bsr.w   nm_edit
 nclp_out:
     NREST
     jmp     0x4003a244
