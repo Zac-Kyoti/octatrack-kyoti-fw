@@ -254,6 +254,28 @@ def jsr(t):
     return b"\x4e\xb9" + t.to_bytes(4, "big")
 
 
+def octabam_oracle():
+    """The unit linked alone at the manifest's REFERENCE address the way octabam checks a DRAM unit
+    (as -mcpu=54455, ld -Ttext, objcopy -O binary): it must be the manifest's REFERENCE, or octabam's
+    build refuses the pin (2026-11-28: the toast commits left it stale)."""
+    import hashlib, re
+    man = ROOT / "octabam-modules/reload-from-project/manifest.py"
+    m = re.search(r'REFERENCE = \(0x([0-9a-f]+), "([0-9a-f]{64})"\)', man.read_text())
+    if not m:
+        sys.exit(f"octabam oracle: no REFERENCE in {man.relative_to(ROOT)}")
+    at = int(m.group(1), 16)
+    o, e, bn = (ROOT / f"out/rl3_oracle.{x}" for x in ("o", "elf", "bin"))
+    src = ROOT / "octabam-modules/reload-from-project/patch_reload3.s"
+    subprocess.run(["m68k-elf-as", "-mcpu=54455", "-o", str(o), str(src)], check=True, cwd=src.parent)
+    subprocess.run(["m68k-elf-ld", f"-Ttext=0x{at:x}", "-o", str(e), str(o)], check=True, capture_output=True)
+    subprocess.run(["m68k-elf-objcopy", "-O", "binary", str(e), str(bn)], check=True)
+    sha = hashlib.sha256(bn.read_bytes()).hexdigest()
+    if sha != m.group(2):
+        sys.exit(f"octabam oracle: patch_reload3.s linked at 0x{at:08x} is {bn.stat().st_size} B sha256 {sha};\n"
+                 f"  {man.relative_to(ROOT)} REFERENCE says {m.group(2)} -- update it")
+    print(f"  octabam oracle 0x{at:08x}: {bn.stat().st_size} B sha256 {sha[:16]}... = manifest REFERENCE")
+
+
 # Sources that have moved out of tools/ into their own octabam module directory
 # (one self-contained folder per module: manifest.py + sources + README.md).
 SRC_DIR = {"patch_reload3": "octabam-modules/reload-from-project"}
@@ -387,6 +409,7 @@ def main():
     seal(__file__, OUT)
     changed = sum(1 for a, b in zip(stock, img) if a != b)
     print(f"\n  {OUT.name}: {changed} bytes changed vs stock")
+    octabam_oracle()
 
     # --- MIDI_PLAYS_FREE_FIX (patch_trigscale) is NOT in this image ----------------------
     # It is its own contribution as an octabam module.  Five KYOTI feature builders

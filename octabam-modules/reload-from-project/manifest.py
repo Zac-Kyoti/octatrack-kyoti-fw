@@ -125,10 +125,11 @@ HOOKS = (
 # ---- the author's oracle -------------------------------------------------------
 # patch_reload3.s, m68k-elf-as -mcpu=5407 or 54455 (identical bytes; RL_DONE is the
 # source's default), linked at 0x400d6500 -- the address the standalone image uses:
-# 51620 bytes: ~8.2 KB of code + the 43 KB staging buffers of the quantized landing (2100 before the
-# 8 Nov 2026 Part-slice, pattern and quantized reloads; 50044 before Clyps' landing rules, 13 Nov 2026). octabam re-links it there on every build
-# and compares.
-REFERENCE = (0x400d6500, "8035e2fa97df78dd607ee26f59c723b049bbbefc486d13ae901e8276205ffae5")
+# 51772 bytes: ~8.4 KB of code + the 43 KB staging buffers of the quantized landing (2100 before the
+# 8 Nov 2026 Part-slice, pattern and quantized reloads; 50044 before Clyps' landing rules, 13 Nov 2026; 51620 before
+# the toasts that name the track, 28 Nov 2026). octabam re-links it there on every build and compares;
+# build_reload_from_project.py checks it too.
+REFERENCE = (0x400d6500, "b1c98c582569a4aedb9dd0ae42288fdd6221c11eb8384bd35491383c3b75862d")
 
 MODULE = Module(
     name="reload-from-project",
