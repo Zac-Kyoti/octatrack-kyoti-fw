@@ -3379,20 +3379,6 @@ def main(argv):
         print("6: [FUNC]+[PTN] outside = the arranger; the opening chord held: [YES] / trigs nothing; inside: they work")
         act = rd(0x800065BE, 1)
         ad6 = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
-        arr_ = []
-        ha_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: arr_.append(1), begin=0x40061010, end=0x40061010)
-        key(FUNC, 1)
-        key(PTN, 1)
-        a1_ = len(arr_)
-        key(PTN, 0)
-        key(FUNC, 0)
-        u.hook_del(ha_)
-        check(a1_ == 1 and state()["open"] == 0, f"[FUNC]+[PTN] outside: stock's arranger opener at the press ({a1_}), "
-              f"Clyps closed")
-        for _ in range(2):                 # whatever it opened: back to the pattern screen
-            if rd(0x460D1AEC, 4) or rd(WIN_SLOT, 4):
-                tap(NO)
-                rt.run(ms=300)
         u.mem_write(ad6, bytes([rd(ad6, 1) ^ 0x80]))      # an edit a reload would undo
         e6 = slab(act)
         q6 = next(n for n in range(16) if n != act and hasdata(slab(n)))
@@ -3403,7 +3389,9 @@ def main(argv):
         rt.run(ms=2000)
         tailmsg()
         check(state()["open"] == 1 and slab(act) == e6 and rd(0x800065BE, 1) == act and rd(syms["cl_qopen"], 1) == 1,
-              f"the opening chord held: [YES] and trig {q6 + 1} do nothing (the pattern as edited, still on {act + 1})")
+              f"the opening chord held: [YES] and trig {q6 + 1} do nothing (the pattern as edited, still on {act + 1}; "
+              f"open {state()['open']}, edited {slab(act) == e6}, on {rd(0x800065BE, 1) + 1}, held mark "
+              f"{rd(syms['cl_qopen'], 1)})")
         key(BANK, 0)
         tailmsg()
         check(rd(syms["cl_qopen"], 1) == 0, "... [BANK] let go (no chord any more): [YES] / trigs work again")
@@ -3420,6 +3408,20 @@ def main(argv):
               "the chord pressed inside + [YES]: the playing pattern from the card, Clyps stays")
         tap(NO)
         closed_ok("[NO]")
+        arr_ = []
+        ha_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: arr_.append(1), begin=0x40061010, end=0x40061010)
+        key(FUNC, 1)
+        key(PTN, 1)
+        a1_ = len(arr_)
+        key(PTN, 0)
+        key(FUNC, 0)
+        u.hook_del(ha_)
+        check(a1_ == 1 and state()["open"] == 0, f"[FUNC]+[PTN] outside: stock's arranger opener at the press ({a1_}), "
+              f"Clyps closed")
+        for _ in range(2):                 # whatever it opened: back to the pattern screen
+            if rd(0x460D1AEC, 4) or rd(WIN_SLOT, 4):
+                tap(NO)
+                rt.run(ms=300)
 
     if "9" in a.only:
         # --- 9 (CL36, the user 2026-11-15): stock SAVE PART makes the saved Part that Part's original

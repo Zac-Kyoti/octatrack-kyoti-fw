@@ -287,7 +287,12 @@
 cl_ptn:
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
-    bne.b   cp_stock
+    beq.b   cp_press
+    tst.l   %d0
+    bne.b   cp_stock                    | (hold)
+    clr.b   cl_qopen                    | C2-O: a release -- the chord that opened Clyps is let go
+    bra.b   cp_stock
+cp_press:
     tst.l   BANK_HELD                   | [BANK] held: [PTN] completes the chord
     beq.b   cp_stock
     tst.b   cl_open
@@ -328,6 +333,7 @@ cb_def:
 | [BANK] release handler 0x4007b3e0. Replaces 8 B: moveq #2,d0 ; cmp.l 0x460e73c6,d0. A release
 | of a deferred press (cl_bankp) finishes it (cl_bkrel); otherwise stock's.
 cl_bankr:
+    clr.b   cl_qopen                    | C2-O: the chord that opened Clyps is let go
     tst.b   cl_bkdef
     beq.b   cl_bankr_stock
     clr.b   cl_bkdef
@@ -408,7 +414,8 @@ ce_tear:
     jsr     BANK_TEARDOWN               | no window: pop the layers it pushed directly
 ce_noundo:
     moveq   #1,%d0                      | C2-O (the author, 2026-11-27): the opening chord is still held -- [YES] and
-    move.b  %d0,cl_qopen                | the trigs do nothing until the chord is let go (the UI tail clears it)
+    move.b  %d0,cl_qopen                | the trigs do nothing until the chord is let go -- either key's release
+                                        | (cl_ptn / cl_bankr; then [PTN] alone + trig is stock's pick, CL43 I5)
     moveq   #2,%d0
     move.l  %d0,BANK_SEL                | [BANK] release -> dismiss (nothing up: no-op)
     moveq   #1,%d0
@@ -8037,15 +8044,6 @@ ut_run:
     clr.b   cl_unew                     | makes the next undo point
     clr.b   cl_uredo
 ut_run2:
-    tst.b   cl_qopen                    | C2-O: the opening chord let go (no longer both held -- [PTN] alone held
-    beq.b   ut_qo                       | then is stock's pattern pick, CL43 I5): [YES] and the trigs work
-    tst.l   PTN_HELD
-    beq.b   ut_qc
-    tst.l   BANK_HELD
-    bne.b   ut_qo
-ut_qc:
-    clr.b   cl_qopen
-ut_qo:
     tst.b   cl_open
     bne.b   ut_op
     clr.b   cl_pclose
