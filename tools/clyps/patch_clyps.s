@@ -3756,6 +3756,7 @@ pl_counted:
 pl_proj:                                | retaken, cl_ldexit)
     moveq   #1,%d0
     move.b  %d0,cl_ldproj
+    clr.w   cl_fdirty                   | C2-Q: a project load -- every sound stock's again
     movea.l #NAMES,%a0                  | a project load: the names go (they live in memory only, for
     move.l  #(4096*NAME_W+16*NAME_W+4096*NAME_W)/4,%d0 | now) -- every sequence's, every saved one's, and the
                                         | names as loaded (NAMESNAP, right after: a bank this load does not
@@ -4550,6 +4551,8 @@ fo_m:
     bsr.w   cl_mapply
 fo_pub:
     lea     12(%sp),%sp
+    move.l  %d4,%d0                     | C2-Q: a sound Clyps published itself (cl_fdmark)
+    jsr     cl_fdmark
 fo_pubd:
     lea     cl_postf,%a0
     moveq   #1,%d0
@@ -6418,6 +6421,19 @@ la_run:
     move.l  cl_T,%d0
     addq.l  #1,%d0
     move.l  %d0,cl_T                    | CL25: running ticks (cl_creset notes the trig conditions' resets)
+    moveq   #0,%d0                      | C2-Q: the playing pattern changed (any way) and Clyps published sounds
+    move.b  PLAY_BANK,%d0               | itself since the project load (cl_fdirty): those tracks get the new
+    lsl.l   #8,%d0                      | pattern's Part at their first trig (cl_spdo -> cl_parmall)
+    move.b  ACT_PAT,%d0
+    cmp.w   cl_spat,%d0
+    beq.b   la_nd
+    move.w  %d0,cl_spat
+    tst.w   cl_fdirty
+    beq.b   la_nd
+    moveq   #1,%d0
+    move.b  %d0,cl_parm
+    move.b  %d0,cl_spn
+la_nd:
     tst.b   cl_nq
     bne.b   la_any
     tst.b   cl_spn
@@ -7042,6 +7058,96 @@ mp_inf:
 
     ROMSEC
     .section .dram,"ax"                 | (only while a publish is pending; the standalone cave is full)
+| C2-Q (the author's Multi FULL report, 2026-11-27): after Clyps publishes a track's sound itself (TRK_APPLY /
+| cl_mapply: FULL loads, ORIG FULL, temp and card FULL reloads, an undo), stock's pattern change no longer refreshes
+| that track's engine parameters -- measured (lock DM, 2026-11-28): at the landing of A03 after a Multi's FULL loads,
+| T1-T4's engine blocks (0x80000100 + 0x40 t, its twin at +0x200, 0x800005xx, 0x800008xx, 0x80000axx) still held the
+| FULL sounds while the Part was A03's; a non-FULL control and a run with no loads hold A03's. Those tracks get the
+| new pattern's Part published by Clyps too, the way a FULL load's sound lands: at the track's first trig (cl_spd
+| 0xffff, cl_ftrig / cl_spwait), its machine restarted only when it differs from the one Clyps last published --
+| never stock's whole-Part apply (C2-L / C2-M: the author's timing regression).
+| cl_fdmark (d6 = t, d0 = the Part index it published from; PLAY_BANK's): the mark, and an audio track's machine.
+| Uses d0-d1/a0.
+cl_fdmark:
+    move.w  cl_fdirty,%d1
+    bset    %d6,%d1
+    move.w  %d1,cl_fdirty
+    cmpi.l  #8,%d6
+    bcc.b   fm_out
+    andi.l  #3,%d0
+    move.l  #PARTSZ,%d1
+    muls.l  %d1,%d0
+    move.l  %d0,-(%sp)
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    move.l  #BANKSTRIDE,%d1
+    muls.l  %d1,%d0
+    add.l   (%sp)+,%d0
+    movea.l #BLOB+PART_OFF,%a0
+    adda.l  %d0,%a0
+    move.b  0x22(%a0,%d6.l),%d0         | its machine
+    lea     cl_emach,%a0
+    move.b  %d0,(%a0,%d6.l)
+fm_out:
+    rts
+| cl_parmall (cl_spdo, a pattern change): every marked track not already waiting for a publish -> the playing
+| pattern's Part at its first trig; an audio track whose machine there is not the one it has: restarted with it.
+| Keeps d2-d7.
+cl_parmall:
+    lea     -8(%sp),%sp
+    movem.l %d2-%d3,(%sp)
+    jsr     cl_live
+    move.l  #TRAILER+7,%d0
+    moveq   #0,%d3
+    move.b  (%a0,%d0.l),%d3
+    andi.l  #3,%d3                      | d3 = the playing pattern's Part
+    moveq   #0,%d2
+pa_l:
+    move.w  cl_fdirty,%d0
+    btst    %d2,%d0
+    beq.b   pa_n
+    move.l  %d2,%d1
+    add.l   %d1,%d1
+    lea     cl_spd,%a0
+    tst.w   (%a0,%d1.l)
+    bne.b   pa_n                        | a publish of its own on the way already
+    moveq   #-1,%d0
+    move.w  %d0,(%a0,%d1.l)             | armed: its first trig (cl_spdo)
+    lea     cl_spp,%a0
+    move.b  %d3,(%a0,%d2.l)
+    lea     cl_spb,%a0
+    move.b  PLAY_BANK,%d0
+    move.b  %d0,(%a0,%d2.l)
+    moveq   #1,%d0
+    move.b  %d0,cl_spn
+    cmpi.l  #8,%d2
+    bcc.b   pa_n
+    move.l  %d3,%d0
+    move.l  #PARTSZ,%d1
+    muls.l  %d1,%d0
+    move.l  %d0,-(%sp)
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    move.l  #BANKSTRIDE,%d1
+    muls.l  %d1,%d0
+    add.l   (%sp)+,%d0
+    movea.l #BLOB+PART_OFF,%a0
+    adda.l  %d0,%a0
+    move.b  0x22(%a0,%d2.l),%d0         | its machine in the new Part
+    lea     cl_emach,%a1
+    cmp.b   (%a1,%d2.l),%d0
+    beq.b   pa_n
+    move.b  cl_spr,%d1
+    bset    %d2,%d1
+    move.b  %d1,cl_spr
+pa_n:
+    addq.l  #1,%d2
+    cmpi.l  #16,%d2
+    bne.w   pa_l
+    movem.l (%sp),%d2-%d3
+    addq.l  #8,%sp
+    rts
+
 | cl_spdo (the sequencer tick, phase D's end; every register saved): a landed slice reaches the engine when the
 | new sequence first TRIGGERS its sample (the user, 2026-11-12: the incoming settings must never be heard on
 | what is being left -- the old sample rings on until the new sequence's first trig). A word count per track,
@@ -7051,6 +7157,11 @@ mp_inf:
 cl_spdo:
     tst.b   cl_spn
     beq.w   sd_out
+    tst.b   cl_parm                     | C2-Q: a pattern change: the marked tracks' publishes armed first
+    beq.b   sd_np
+    clr.b   cl_parm
+    jsr     cl_parmall
+sd_np:
     moveq   #0,%d6
     moveq   #0,%d3                      | d3 = one is still pending
 sd_l:
@@ -7157,7 +7268,9 @@ sp_a:
     move.l  %d0,-(%sp)
     jsr     TRK_APPLY
     lea     12(%sp),%sp
-    rts
+    lea     cl_spp,%a0                  | C2-Q: a sound Clyps published itself (cl_fdmark)
+    move.b  (%a0,%d6.l),%d0
+    jmp     cl_fdmark
 sp_m:
     move.l  %d6,%d0
     subq.l  #8,%d0
@@ -7171,7 +7284,9 @@ sp_m:
     move.l  %d0,-(%sp)
     jsr     cl_mapply
     lea     12(%sp),%sp
-    rts
+    lea     cl_spp,%a0                  | C2-Q: a sound Clyps published itself (cl_fdmark)
+    move.b  (%a0,%d6.l),%d0
+    jmp     cl_fdmark
 
     ROMSEC
     .section .dram,"ax"                 | (the UI task; the standalone cave is full)
@@ -10436,6 +10551,11 @@ cl_lnkon:   .byte 0                     | ... and is landing now: machine change
 cl_oldlnk:  .byte 0                     | ... the link that was sounding
 cl_fsame:   .byte 0                     | cl_fullone: this slice is already the source's (nothing to publish)
 cl_spn:     .byte 0                     | a landed slice waits for its step (cl_spdo)
+cl_parm:    .byte 0                     | C2-Q: a pattern change -- the marked tracks' publishes to arm (cl_parmall)
+cl_emach:   .space 8                    | ... per audio track: the machine Clyps last published
+    .even
+cl_fdirty:  .short 0                    | ... the tracks whose sound Clyps published itself (bit t, MIDI 8..15)
+cl_spat:    .short 0xffff               | ... the playing pattern the tick saw last (bank << 8 | N)
 cl_spr:     .byte 0                     | ... audio tracks whose new machine restarts with it
 cl_spd:     .space 32                   | per track (word): ticks until its slice reaches the engine (0xffff armed at a
                                         | wrap, 0xfffe waiting for a sounding trig: cl_sptrig; 0 none)
