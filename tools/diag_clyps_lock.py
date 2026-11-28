@@ -796,6 +796,11 @@ def main(argv):
                 sz, o_, n_ = chg_[ad]
                 print(f"        {ad:#010x} /{sz}: {o_:#x} -> {n_:#x}", flush=True)
             continue
+        if op == "DM":                        # CLYPS 2 (the Multi FULL bug): the engine-side memory now -- SRAM 0x80000000
+            dm_ = out.with_name(out.stem + f"_dm{i}.bin")    # .. +0x8000 and SDRAM 0x46c70000 .. +0x30000, to diff runs
+            dm_.write_bytes(bytes(u.mem_read(0x80000000, 0x8000)) + bytes(u.mem_read(0x46C70000, 0x30000)))
+            print(f"#{i} DM: {dm_} (tick {st['tick']}, on {chr(65 + rd(0x800065BD, 1))}{rd(ACT, 1) + 1:02d})", flush=True)
+            continue
         if op == "US":                        # CLYPS 2: the playing pattern as it is now (slab, its Part), for UN
             pb_, pa_ = rd(0x800065BD, 1), rd(ACT, 1)
             pi_ = rd(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE + 0x8E57, 1) & 3
