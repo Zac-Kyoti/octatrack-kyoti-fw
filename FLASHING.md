@@ -131,7 +131,7 @@ unit that boots; if it doesn't, use §3b.
 | RELEASE CANDIDATE RC1 (WIP: VRG3 + the `[BANK]` trigless-lock LED change): KYOTI V1.8BC / V1.8C / V1.8, VARISPEED_EMUS, VARISPEED, BATCH_BUGFIXES | `KY18BC RC1` / `KY18C RC1` / `KY18 RC1`, `140CVEMRC1`, `140C_VRRC1`, `140CFIXRC1` |
 | RELEASE CANDIDATE RC3 (WIP: RC2 + the BLKPYRAMD switch-blip fix): KYOTI V1.8BC, BLACKPYRAMIDS_303 | `KY18BC RC3`, `140C_BPRC3` |
 | RELEASE CANDIDATE RC2 (WIP: RC1 + ERASE on MIDI tracks + the BLKPYRAMD chooser fix): KYOTI V1.8BC / V1.8C / V1.8, ERASE_EMPTY_TRIGLESS_LOCKS, BLACKPYRAMIDS_303 | `KY18BC RC2` / `KY18C RC2` / `KY18 RC2`, `140C_ERRC2`, `140C_BPRC2` |
-| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2-K` / `KY18C C2-K` / `CLYPS C2-K` |
+| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2-M` / `KY18C C2-M` / `CLYPS C2-M` |
 | ERASE_EMPTY_TRIGLESS_LOCKS and the BATCH_BUGFIXES builds | `1.40C` (stock string — check by behaviour) |
 | a feature + BATCH_BUGFIXES | `BUG_` + the feature (`BUG_MUTEDT`, `BUG_DJV7`, `BUG_SC3X`, `BUG_RL3`, `BUG_QLREC`, `BUG_TRIGLK`, `BUG_RTM`, `BUG_BP303`, `BUG_VARI`, `BUG_VEM10`) |
 
@@ -172,6 +172,9 @@ quick check for each:
 - **CLYPS 2 `C2-K` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
   Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2k/OCTATRACK_KYOTI_V1.8BC.bin`
   (`KY18BCC2-K`, sha256 `40f571f5…`; A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`: re-check B, C, H3, H4); image B (part K only) = RELOAD_FROM_PROJECT
+- **CLYPS 2 `C2-M` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
+  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2m/OCTATRACK_KYOTI_V1.8BC.bin`
+  (`KY18BCC2-M`, sha256 `19de9918…`; A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`); image B (part K only) = RELOAD_FROM_PROJECT
   `out/RELOAD_FROM_PROJECT/OCTATRACK_RELOAD_FROM_PROJECT.bin` (`140C_RL`, `7c465cdb…`). A saved project with several
   patterns in bank A, named sequences, T1-T4 with different sequences.
   **A. Jump to an original** ([FUNC] + [PTN] + trig). A1 edit A02, go to A01; hold [FUNC] then [PTN]: header
@@ -216,6 +219,10 @@ quick check for each:
   on solid red; the box dim red, steady; the arrows yellow; the arrows on the box or on your pattern: red with a short yellow
   flick, in time with stock's flashing locked trigs (a p-locked trig on screen flashes at the same moment); a cued slot
   yellow / off, its text blinking with it. I4 T2 and back: T1's arrows where you left them.
+  **M. Multi FULL + pattern reloads** (C2-L / C2-M, the author's report). Reload the project, play A01; Multi T1-T4;
+  [CUE] + [FUNC] + trig 11 (FULL); page to bank B, [FUNC] + [PTN] + trig 1 (B01 as loaded): lands right; page back to A,
+  [FUNC] + [PTN] + trig 3: A03 lands with every track's sequence AND sound as loaded, from its first steps; then trig 5
+  the same. Again with [PTN] + [BANK] + trig (the card), and with Direct Jump on.
   **R. Regression (CL47c, briefly).** R1 slot loads SEQ / FULL (trig, arrows + [YES], [FUNC]), cued with Direct Jump off,
   legato on; ORIG / ORIG FULL with the active pattern's trig. R2 a cued load: its slot blinks, picking what plays cancels
   it. R3 [PTN] + trig picks a pattern, Clyps stays; [BANK] + arrows pages; [BANK] + bank + pattern. R4 peek: hold AMP, turn
