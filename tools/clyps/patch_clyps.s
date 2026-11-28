@@ -6887,16 +6887,26 @@ cl_paparm:
     ori.l   #0x8000,%d0
     move.w  %d0,cl_papq
     rts
-cl_papdo:
+| cl_papdue -> d0 = 1: armed, and its pattern plays (the UI tick asks for a tail then, cl_uitick). Uses d0-d1.
+cl_papdue:
     move.w  cl_papq,%d0
-    bpl.b   pd_out                      | (bit 15: armed)
+    bpl.b   pu_no                       | (bit 15: armed)
     andi.l  #0x0f0f,%d0
     moveq   #0,%d1
     move.b  PLAY_BANK,%d1
     lsl.l   #8,%d1
     move.b  ACT_PAT,%d1
     cmp.l   %d1,%d0
-    bne.b   pd_out
+    bne.b   pu_no
+    moveq   #1,%d0
+    rts
+pu_no:
+    moveq   #0,%d0
+    rts
+cl_papdo:
+    jsr     cl_papdue
+    tst.l   %d0
+    beq.b   pd_out
     clr.w   cl_papq
     jsr     cl_live
     move.l  #TRAILER+7,%d0
@@ -8173,6 +8183,11 @@ cl_uitick:
     move.l  cl_magic,%d0
     cmpi.l  #CL_MAGIC,%d0
     bne.b   uk_out
+    jsr     cl_papdue                   | C2-L: a reloaded pattern now plays -- its whole-Part apply at the very next tail
+    tst.l   %d0                         | (the tick only asks, CL39b: cl_dpost)
+    beq.b   uk_npd
+    jsr     cl_dpost
+uk_npd:
     jsr     cl_cblink                   | CL34: a cued load blinks (CL40: its box)
     tst.b   cl_pkw                      | CL36: a peek's deferred return -- CL39b: shown by the sys task (cl_uitail
     beq.b   uk_npk                      | -> cl_pkt: window, layers, redraw), this task only asks -- CL39c: once
