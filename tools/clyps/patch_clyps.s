@@ -87,6 +87,7 @@
     .equ PAGE_PAINT,  0x4004d1a8        | stock's LED slot 7: the 4 page LEDs (the step indicator)
 | the page LEDs: LED k (0..3) = red die 0x48 + 2k, green = + 1
     .equ ARR_ACT,     0x460d1aec        | arranger running
+    .equ ARR_OPEN,    0x40061010        | stock's [FUNC]+[PTN] press (its sub-map record 0x400bf488): the arranger
     .equ POPUP,       0x460e5cd0        | a blocking MLNOTIFY dialog is up
     .equ LAYER_PUSH,  0x40031494
     .equ LAYER_POP,   0x4003146c
@@ -407,6 +408,9 @@ cl_enter:
 ce_tear:
     jsr     BANK_TEARDOWN               | no window: pop the layers it pushed directly
 ce_noundo:
+    moveq   #1,%d0                      | C2-N: opened by a gesture from outside -- its [YES] closes Clyps again
+    move.b  %d0,cl_qopen                | (cl_k_yes; cleared at the UI tail once the chord is let go)
+    clr.b   cl_qtouch
     moveq   #2,%d0
     move.l  %d0,BANK_SEL                | [BANK] release -> dismiss (nothing up: no-op)
     moveq   #1,%d0
@@ -769,9 +773,9 @@ cl_k_yes:
     tst.l   PTN_HELD
     beq.b   ky_noptn
     tst.l   BANK_HELD                   | CLYPS 2 (the author, 2026-11-27: back, after C2-8 removed them): the chord +
-    bne.w   kp_pat                      | [YES] = the playing pattern from the card, [FUNC]+[PTN]+[YES] = it as loaded
+    bne.w   kyq_pat                     | [YES] = the playing pattern from the card, [FUNC]+[PTN]+[YES] = it as loaded
     tst.l   FUNC_HELD                   | (ORIG PTN) -- whichever bank is in view (its trig acts on the bank shown)
-    bne.w   kp_orig
+    bne.w   kyq_orig
 .ifdef DJ_TOGGLE
     jmp     DJ_TOGGLE                   | [PTN]+[YES]: DIRECT JUMP on / off (a tail call: our
 .endif                                  | (keycode, event) are its arguments, in place)
@@ -1228,6 +1232,20 @@ tw_o:
 cl_k_page:
     FWDCHK
     rts
+| kyq_pat / kyq_orig: C2-N (the author, 2026-11-27) -- begun outside Clyps (the opening chord, or [FUNC]+[PTN],
+| cl_qopen), the [YES] loads and Clyps closes again; begun inside, it stays.
+kyq_pat:
+    tst.b   cl_qopen
+    beq.w   kp_pat
+    jsr     kp_pat
+    bra.b   kyq_close
+kyq_orig:
+    tst.b   cl_qopen
+    beq.w   kp_orig
+    jsr     kp_orig
+kyq_close:
+    clr.b   cl_qopen
+    jmp     cl_close
 | kp_pat: the [PTN]+[BANK] chord + [YES] -- the playing pattern from the card, wherever the view is (kt_card)
 kp_pat:
     moveq   #0,%d0
@@ -4816,7 +4834,6 @@ snh_no:
 cl_origpat:
     lea     -40(%sp),%sp
     movem.l %d2-%d7/%a2-%a5,(%sp)
-    clr.w   cl_papq                     | C2-L: a newer pattern request (re-armed by cl_pwrite if its Part does not sound)
     move.l  %d0,%d6                     | d6 = bank
     move.l  %d1,%d7                     | d7 = N
     jsr     cl_cardvoid
@@ -4971,10 +4988,6 @@ op_r2:
     cmp.l   %d2,%d0
     beq.b   op_papply
 op_pmk:
-    move.l  %d6,%d0                     | C2-L: stock's light apply at the landing is not enough after FULL loads --
-    lsl.l   #8,%d0                      | the whole apply once N plays (cl_papdo)
-    or.l    %d7,%d0
-    jsr     cl_paparm
     move.l  %d2,%d3
     moveq   #0,%d4                      | the whole Part
     move.l  %d6,%d0
@@ -6876,50 +6889,6 @@ ts_orig:
     move.b  ACT_PAT,%d1
     jmp     cl_snapslab
 
-| cl_paparm (d0 = bank << 8 | N; UI task) / cl_papdo (the UI tail): CLYPS 2 C2-L (the author's report, 2026-11-27: FULL
-| loads on a Multi, a pattern reload of another bank's pattern, then of bank A's: some tracks kept the FULL loads' sounds
-| until the next reload of the sounding Part). A pattern reload whose Part does not sound at the write (another bank,
-| another Part) is marked only, and the landing gets stock's light Part apply 0x40009e00 (seq_goto_pattern), which never
-| restarts the engine (memory-map "the part-apply family"); measured: no PART_APPLY / TRK_APPLY at that landing. So the
-| whole apply 0x40009094(bank, its Part) -- what a reload of the sounding Part does at once -- runs once N plays.
-| A newer pattern request re-arms or clears it (cl_dropcard, cl_origpat). Use d0-d1/a0-a1.
-cl_paparm:
-    ori.l   #0x8000,%d0
-    move.w  %d0,cl_papq
-    rts
-| cl_papdue -> d0 = 1: armed, and its pattern plays (the UI tick asks for a tail then, cl_uitick). Uses d0-d1.
-cl_papdue:
-    move.w  cl_papq,%d0
-    bpl.b   pu_no                       | (bit 15: armed)
-    andi.l  #0x0f0f,%d0
-    moveq   #0,%d1
-    move.b  PLAY_BANK,%d1
-    lsl.l   #8,%d1
-    move.b  ACT_PAT,%d1
-    cmp.l   %d1,%d0
-    bne.b   pu_no
-    moveq   #1,%d0
-    rts
-pu_no:
-    moveq   #0,%d0
-    rts
-cl_papdo:
-    jsr     cl_papdue
-    tst.l   %d0
-    beq.b   pd_out
-    clr.w   cl_papq
-    jsr     cl_live
-    move.l  #TRAILER+7,%d0
-    move.b  (%a0,%d0.l),%d0             | its Part link
-    andi.l  #3,%d0
-    move.l  %d0,-(%sp)
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    move.l  %d0,-(%sp)
-    jsr     RL_PARTAPP
-    addq.l  #8,%sp
-pd_out:
-    rts
 | cl_live -> a0 = the playing pattern's slab. Uses d0-d1/a0.
 cl_live:
     moveq   #0,%d0
@@ -8038,7 +8007,20 @@ ut_run:
     clr.b   cl_unew                     | makes the next undo point
     clr.b   cl_uredo
 ut_run2:
-    jsr     cl_papdo                    | C2-L: a reloaded pattern's whole-Part apply, once it plays
+    tst.l   FUNC_HELD                   | C2-N: [FUNC] let go where Clyps does not see it (pressed before it opened)
+    bne.b   ut_fh
+    clr.b   cl_fn
+ut_fh:
+    moveq   #1,%d0
+    cmp.b   cl_qopen,%d0
+    bne.b   ut_qo
+    tst.l   PTN_HELD                    | the opening chord let go: a later [YES] stays in Clyps
+    beq.b   ut_qc
+    tst.l   BANK_HELD
+    bne.b   ut_qo
+ut_qc:
+    clr.b   cl_qopen
+ut_qo:
     tst.b   cl_open
     bne.b   ut_op
     clr.b   cl_pclose
@@ -8183,11 +8165,6 @@ cl_uitick:
     move.l  cl_magic,%d0
     cmpi.l  #CL_MAGIC,%d0
     bne.b   uk_out
-    jsr     cl_papdue                   | C2-L: a reloaded pattern now plays -- its whole-Part apply at the very next tail
-    tst.l   %d0                         | (the tick only asks, CL39b: cl_dpost)
-    beq.b   uk_npd
-    jsr     cl_dpost
-uk_npd:
     jsr     cl_cblink                   | CL34: a cued load blinks (CL40: its box)
     tst.b   cl_pkw                      | CL36: a peek's deferred return -- CL39b: shown by the sys task (cl_uitail
     beq.b   uk_npk                      | -> cl_pkt: window, layers, redraw), this task only asks -- CL39c: once
@@ -9094,6 +9071,52 @@ nm_cp:
     subq.l  #1,%d0
     bne.b   nm_cp
     rts
+| cl_fpk: [FUNC]'s sub-map [PTN] record 0x400bf488, press and release (stock: press 0x40061010, the arranger;
+| no release). C2-N (the author, 2026-11-27): outside Clyps, [FUNC]+[PTN] opens Clyps at the press (its header
+| PTN LOAD: ORIGINAL, the originals' grid) so [YES] (ORIG PTN, then Clyps closes) and a trig (that pattern as loaded,
+| Clyps stays) work from outside; released with nothing pressed, Clyps closes and stock's arranger opens -- on the
+| release now, not the press. Refused (the arranger running, a dialog) or Clyps open: stock's press as before.
+cl_fpk:
+    move.l  8(%sp),%d0
+    cmpi.l  #1,%d0
+    beq.b   fk_press
+    tst.l   %d0
+    bne.b   fk_out                      | (hold: nothing, as stock)
+    tst.b   cl_fpdn                     | the release of a press that opened Clyps
+    beq.b   fk_out
+    clr.b   cl_fpdn
+    tst.b   cl_open
+    beq.b   fk_out                      | its [YES] closed Clyps already
+    moveq   #0,%d0
+    move.b  cl_qopen,%d0
+    clr.b   cl_qopen
+    cmpi.l  #2,%d0
+    bne.b   fk_out
+    tst.b   cl_qtouch
+    bne.b   fk_out                      | a trig (or any Clyps key) while held: Clyps stays
+    jsr     cl_close
+    jmp     ARR_OPEN                    | stock's [FUNC]+[PTN] (a tail call: our (code, event) in place)
+fk_out:
+    rts
+fk_press:
+    tst.b   cl_open
+    bne.b   fk_stock
+    jsr     cl_gate
+    tst.l   %d0
+    beq.b   fk_stock
+    clr.l   -(%sp)                      | 0: [PTN] last, nothing of [BANK]'s to undo
+    jsr     cl_enter
+    addq.l  #4,%sp
+    tst.b   cl_open
+    beq.b   fk_stock                    | no window slot: stock's
+    moveq   #2,%d0
+    move.b  %d0,cl_qopen
+    moveq   #1,%d0
+    move.b  %d0,cl_fpdn
+    move.b  %d0,cl_fn                   | [FUNC] held (pressed before Clyps: its release is stock's -- the UI tail
+    jmp     cl_refresh                  | follows FUNC_HELD); the header / grid of [FUNC]+[PTN]
+fk_stock:
+    jmp     ARR_OPEN
 | cl_stkrst (a key handler's first call; 12(sp) = the event): CLYPS 2 (the author, 2026-11-27) -- a Clyps action
 | press ends stock's undo of its last CLEAR / PASTE (the next [FUNC] + PLAY clears again, not "UNDO PATTERN"), as stock's
 | own edits do: its record 0x460c80f4 and last op 0x460c80f0 cleared, as its undo itself clears them (0x4002ba82). Uses d0.
@@ -9103,6 +9126,7 @@ cl_stkrst:
     bne.b   sr_out
     clr.l   0x460c80f4
     clr.l   0x460c80f0
+    move.b  %d0,cl_qtouch               | C2-N: [FUNC]+[PTN] opened from outside -- something pressed: no arranger
 sr_out:
     rts
 | nm_edit: stock pasted / cleared / undid (the author, 2026-11-27, on C2-J): the view refreshed at the UI tail when open
@@ -10346,8 +10370,9 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
-    .even
-cl_papq:    .short 0                    | C2-L: 0x8000 | bank << 8 | N -- that pattern's whole-Part apply once it plays
+cl_qopen:   .byte 0                     | C2-N: Clyps opened by a gesture from outside (1 the chord, 2 [FUNC]+[PTN])
+cl_qtouch:  .byte 0                     | ... a Clyps key pressed since (cl_stkrst)
+cl_fpdn:    .byte 0                     | ... [FUNC]+[PTN]'s press opened it: its release is ours (cl_fpk)
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
 cl_nold:    .space NAME_W               | CLYPS 2: cl_nsame's name before
 cl_ldproj:  .byte 0                     | CLYPS 2: the bank load running is a project load (cl_projload)

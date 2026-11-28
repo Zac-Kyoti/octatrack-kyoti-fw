@@ -178,8 +178,12 @@ DETOURS = [  # (site, symbol, stock bytes, length[, opcode: jmp unless given])
 # TRACK held + [YES] / [NO] (the user, 2026-11-02): the TRACK-held sub-map 0x400d164a's records, press and
 # release fields, stock ARM / DISARM REC TRK -> cl_tsy / cl_tsn (which call stock's while the Recording Setup
 # menu is open). (record, field offsets, stock handler, symbol)
-SUBMAP = [(0x400d15e2, (2, 6), 0x400834d8, "cl_tsy"),     # code 0x31 [YES]
-          (0x400d15fc, (2, 6), 0x40083488, "cl_tsn")]     # code 0x32 [NO]
+# C2-N (the author, 2026-11-27): [FUNC]'s sub-map record for [PTN] (stock: press = the arranger 0x40061010, no
+# release) -> cl_fpk: Clyps' ORIG / PROJ pattern gestures from outside, the arranger on the release.
+# (record, its key code, {field offset: stock handler}, symbol)
+SUBMAP = [(0x400d15e2, 0x31, {2: 0x400834d8, 6: 0x400834d8}, "cl_tsy"),     # TRACK held + [YES]
+          (0x400d15fc, 0x32, {2: 0x40083488, 6: 0x40083488}, "cl_tsn"),     # TRACK held + [NO]
+          (0x400bf488, 0x2e, {2: 0x40061010, 6: 0x00000000}, "cl_fpk")]     # [FUNC] held + [PTN]
 
 
 def assemble():
@@ -244,14 +248,14 @@ def main():
         img[o(site):o(site) + n] = (bytes.fromhex(op[0]) if op else b"\x4e\xf9") + syms[sym].to_bytes(4, "big") \
             + b"\x4e\x71" * ((n - 6) // 2)
         print(f"    0x{site:08x} -> {sym} 0x{syms[sym]:08x}")
-    for rec, fields, stock_h, sym in SUBMAP:
-        if img[o(rec)] != {0x400d15e2: 0x31, 0x400d15fc: 0x32}[rec]:
+    for rec, code, fields, sym in SUBMAP:
+        if img[o(rec)] != code:
             sys.exit(f"sub-map record 0x{rec:08x} is not stock")
-        for f in fields:
+        for f, stock_h in fields.items():
             if int.from_bytes(img[o(rec) + f:o(rec) + f + 4], "big") != stock_h:
                 sys.exit(f"sub-map record 0x{rec:08x}+{f} is not stock 0x{stock_h:08x}")
             img[o(rec) + f:o(rec) + f + 4] = syms[sym].to_bytes(4, "big")
-        print(f"    0x{rec:08x} (TRACK-held sub-map) -> {sym} 0x{syms[sym]:08x}")
+        print(f"    0x{rec:08x} (sub-map record, key 0x{code:02x}) -> {sym} 0x{syms[sym]:08x}")
     # the 0x80006a40..0x80006abf scratch block is not ours (CLAUDE.md)
     hits = [at + i for at, b in ((CAVE, blob), (dram.ARENA_BASE, dblob)) for i in range(0, len(b) - 3, 2)
             if 0x80006a40 <= int.from_bytes(b[i:i + 4], "big") < 0x80006ac0]
