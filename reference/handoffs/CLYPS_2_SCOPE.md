@@ -55,6 +55,18 @@ constants). Full gate set NOT run on C2-G; the 52-job lock run of 2026-11-25 is 
    (section 3 had been silently skipped since C2-8 -- cl_rqg guard, fixed), quant, lock 48/52; the 4 failing lock jobs
    (rzb17, rzb17r, dCb17, tCxb17) fail identically on CL47 (CLB17): pre-existing op-list / injected-failure checks.
    C2 consequence told the author: ORIG PTN needs its own bank in view (no [YES] form). Waiting: H, I, R, K on the unit.
+8. 2026-11-27/28: C2-J [YES] forms back (the playing pattern, any bank view); C2-K stock paste / clear end Clyps' undo,
+   a cleared slot reads --- at once, a Clyps action ends stock's CLEAR / PASTE undo toggle; C2-L / C2-M a whole-Part
+   apply 0x40009094 at a reloaded pattern's landing for the Multi FULL bug -- it REGRESSED TIMING on the unit (DJ on
+   and off), reverted in C2-N (the author: timing fixed); C2-N / C2-O outside gestures tried, then removed: [FUNC]+[PTN]
+   = stock's arranger, the opening chord held blocks [YES] / trigs (cl_qopen, cleared by either key's release in
+   cl_k_chord / cl_ptn / cl_bankr); C2-O's repeat-to-undo removed in C2-P (the author). C2-Q (8a88cf9): the Multi FULL
+   bug = stock's pattern change leaves the engine blocks of tracks Clyps published itself stale (lock DM dumps,
+   0x80000100 + 0x40 t and twins); fix = cl_fdirty tracks republished at their first trig on every pattern change
+   (cl_parmall, the FULL landing's own path) -- lock set 47/52 clean, the 4 CL47 failures, b17a's 1-byte Part reference
+   (gate); ~70 B in sequencer tables 0x46c770f0 / 0x46c771d0 still differ from the control (audible? unknown).
+   `out/c2q/OCTATRACK_KYOTI_V1.8BC.bin` sha256 `b8befcce…` (`KY18BCC2-Q`) -- the author flashing it 2026-11-28.
+   Undo after temp / card reloads: NOTHING TO UNDO when the reload changed nothing (C2-5 rule); the author: no change.
 
 **Status:** built as test images `C2-2` (2026-11-25), not flashed. Worktree `../octatrack-kyoti-fw-clyps2`,
 branch `clyps2`, from origin/main `211055b` (CLYPS CL47c FINAL). The promoted CLYPS on `main` is untouched;
