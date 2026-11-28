@@ -2549,19 +2549,40 @@ def main(argv):
         bits = sum(1 << k for k in m)
         t2, n2, o2 = tabs()
         led2 = tled()
-        check(grp() == bits and t2 == [m[1]] and o2 == [m[0]],
-              f"[CUE]+TRACK: members {m}: the active (last added) T{m[1] + 1} the filled tab, T{m[0] + 1} an outline "
-              f"(filled {t2}, outlined {o2}, cells {n2})")
-        check(rd(0x80000000, 1) == m[1], f"... and the view follows the last added, T{m[1] + 1} ({rd(0x80000000, 1)})")
-        check(all(led2[k] == (lact[k] if k in m else lnone[k]) for k in range(8)),
-              f"... and the active colours, the others plain ({led2})")
-        tap(0x10 + m[1])
-        check(rd(0x80000000, 1) == m[0], f"[CUE]+TRACK {m[1] + 1} out: the view falls back to T{m[0] + 1}")
-        tap(0x10 + m[1])
-        check(grp() == bits and rd(0x80000000, 1) == m[1], "[CUE]+TRACK twice: out, then in again (the view with it)")
-        key(CUE, 0)
-        t3, _, o3 = tabs()
-        check(gmask() == 0x10000 | bits and t3 == [m[1]] and o3 == [m[0]], f"[CUE] released: the group stays (filled {t3}, outlined {o3})")
+        R2 = "cl_gsave" in syms           # C2-R (the author, 2026-11-28): building a Multi leaves the active track
+        if R2:
+            check(grp() == bits and rd(0x80000000, 1) == a0 and sorted(o2) == sorted(m),
+                  f"[CUE]+TRACK: members {m}: the active track stays T{a0 + 1} (C2-R; now T{rd(0x80000000, 1) + 1}), "
+                  f"the members outlined (filled {t2}, outlined {o2}, cells {n2})")
+            check(all(led2[k] == (lact[k] if k in m else lnone[k]) for k in range(8)),
+                  f"... and the members' active colours, the others plain ({led2})")
+            tap(0x10 + m[1])
+            check(grp() == 1 << m[0] and rd(0x80000000, 1) == a0, f"[CUE]+TRACK {m[1] + 1} out: the active track stays")
+            tap(0x10 + m[1])
+            check(grp() == bits and rd(0x80000000, 1) == a0, "[CUE]+TRACK twice: out, then in again (the active track stays)")
+            key(CUE, 0)
+            check(gmask() == 0x10000 | bits and rd(0x80000000, 1) == a0, f"[CUE] released: the group stays, T{a0 + 1} active")
+            q0 = [rec(act, k) for k in range(8)]
+            tap(0x10 + a0)
+            check(rd(0x80000000, 1) == a0 and [rec(act, k) for k in range(8)] == q0, f"TRACK {a0 + 1} (no member): nothing")
+            tap(0x10 + m[1])               # a member's TRACK: the active track from here on (as before)
+            t3, _, o3 = tabs()
+            check(rd(0x80000000, 1) == m[1] and t3 == [m[1]] and o3 == [m[0]],
+                  f"TRACK {m[1] + 1} (a member): the active track (filled {t3}, outlined {o3})")
+        else:
+            check(grp() == bits and t2 == [m[1]] and o2 == [m[0]],
+                  f"[CUE]+TRACK: members {m}: the active (last added) T{m[1] + 1} the filled tab, T{m[0] + 1} an outline "
+                  f"(filled {t2}, outlined {o2}, cells {n2})")
+            check(rd(0x80000000, 1) == m[1], f"... and the view follows the last added, T{m[1] + 1} ({rd(0x80000000, 1)})")
+            check(all(led2[k] == (lact[k] if k in m else lnone[k]) for k in range(8)),
+                  f"... and the active colours, the others plain ({led2})")
+            tap(0x10 + m[1])
+            check(rd(0x80000000, 1) == m[0], f"[CUE]+TRACK {m[1] + 1} out: the view falls back to T{m[0] + 1}")
+            tap(0x10 + m[1])
+            check(grp() == bits and rd(0x80000000, 1) == m[1], "[CUE]+TRACK twice: out, then in again (the view with it)")
+            key(CUE, 0)
+            t3, _, o3 = tabs()
+            check(gmask() == 0x10000 | bits and t3 == [m[1]] and o3 == [m[0]], f"[CUE] released: the group stays (filled {t3}, outlined {o3})")
         shot("U1_group")
         # executions (the user, 2026-11-06): the active member a trig's slot; every other member its own
         # arrows, else its select box, else its original; a load of what already plays does nothing
@@ -2648,12 +2669,15 @@ def main(argv):
         key(CUE, 1)
         tap(MIDIK)
         tap(0x10)
-        check(rd(0x80000012, 4) != 0 and rd(0x80000000, 1) == 0, "... the view on MIDI track 1, on the MIDI side")
+        check(rd(0x80000012, 4) != 0 and (R2 or rd(0x80000000, 1) == 0) and grp() & 0x100,
+              "... MIDI track 1 joins, on the MIDI side" + ("" if R2 else ", the view on it"))
         tap(MIDIK)
         key(CUE, 0)
         check(grp() == bits | 0x100 and rd(0x80000012, 4) == 0 and (bits >> rd(0x80000000, 1)) & 1,
               f"[CUE]+[MIDI]+TRACK 1: MIDI track 1 joins; back on the audio side a member is active "
               f"(T{rd(0x80000000, 1) + 1})")
+        if R2:                             # C2-R: [CUE]+[MIDI]+TRACK 1 made MIDI 1 active (a TRACK key on its own is a
+            tap(0x10 + actv)               # track pick); a member on the audio side again for the rest
         aview = rd(0x80000000, 1)
         mrec = lambda pat: bytes(u.mem_read(BLOB + bank * BANKSTRIDE + pat * PATSTRIDE + 0x48D0, 0x8B0))
         morig = oslab(act)[0x48D0:0x48D0 + 0x8B0]
@@ -2662,24 +2686,54 @@ def main(argv):
         check(rec(act, aview) == rec(q2, aview) and mrec(act) == morig,
               f"trig {q2 + 1}: the active T{aview + 1} takes it; MIDI 1 (no arrows, its original) stays")
         tap(rd(0x800065BE, 1))  # CL29: ORIG = the trig of the pattern you are on ([PAGE] does nothing)
-        key(CUE, 1)
-        tap(0x10 + m[1])
-        check(rd(0x80000012, 4) == 0 and rd(0x80000000, 1) == m[0],
-              f"[CUE]+TRACK {m[1] + 1} out: the newest audio member T{m[0] + 1}, not MIDI 1 (was T{aview + 1})")
-        tap(0x10 + m[0])
-        check(rd(0x80000012, 4) == 0 and rd(0x80000000, 1) == a0 and grp() == 0x100,
-              f"... T{m[0] + 1} out too: no audio member, back to T{a0 + 1} (before the group)")
-        tap(0x10 + m[0])
-        key(CUE, 0)
-        check(rd(0x80000000, 1) == m[0] and grp() == 0x100 | (1 << m[0]), f"... T{m[0] + 1} in again: the view on it")
-        tap(NO)
-        t3, _, o3 = tabs()
-        check(state()["open"] == 1 and grp() == 0 and gmask() == 0 and t3 == [m[0]] and o3 == []
-              and tled()[m[0]] == lact[m[0]] and rd(0x80000000, 1) == m[0],
-              "[NO]: the group is gone, Clyps stays, the view and the tab stay on the active track")
-        tap(NO)
-        closed_ok("[NO] again")
-        check(gmask() == 0, "closed: no group")
+        if R2:                             # C2-R: membership changes leave the active track; [NO] hides the Multi and
+            av_ = rd(0x80000000, 1)        # [CUE] brings it back, across closing Clyps too
+            key(CUE, 1)
+            tap(0x10 + m[1])
+            tap(0x10 + m[0])
+            tap(0x10 + m[0])
+            key(CUE, 0)
+            g_ = 0x100 | (1 << m[0])
+            check(rd(0x80000000, 1) == av_ and grp() == g_, f"[CUE]+TRACK {m[1] + 1} / {m[0] + 1} out, {m[0] + 1} in: the "
+                  f"active track stays T{av_ + 1} (members {grp():#06x})")
+            tap(NO)
+            check(state()["open"] == 1 and grp() == 0 and gmask() == 0 and rd(syms["cl_gsave"], 2) == g_,
+                  f"[NO]: the Multi hidden, Clyps stays, its members remembered ({rd(syms['cl_gsave'], 2):#06x})")
+            tap(CUE)
+            check(grp() == g_ and gmask() == 0x10000 | g_, f"[CUE]: the Multi back with its members ({grp():#06x})")
+            tap(NO)
+            tap(NO)
+            closed_ok("[NO] twice (the Multi hidden, Clyps closed)")
+            key(PTN, 1)
+            key(BANK, 1)
+            key(BANK, 0)
+            key(PTN, 0)
+            check(state()["open"] == 1 and grp() == 0, "Clyps opened again: no Multi showing")
+            tap(CUE)
+            check(grp() == g_, f"... [CUE]: the remembered Multi back ({grp():#06x})")
+            tap(NO)
+            tap(NO)
+            closed_ok("[NO] twice")
+            check(gmask() == 0, "closed: no group")
+        else:
+            key(CUE, 1)
+            tap(0x10 + m[1])
+            check(rd(0x80000012, 4) == 0 and rd(0x80000000, 1) == m[0],
+                  f"[CUE]+TRACK {m[1] + 1} out: the newest audio member T{m[0] + 1}, not MIDI 1 (was T{aview + 1})")
+            tap(0x10 + m[0])
+            check(rd(0x80000012, 4) == 0 and rd(0x80000000, 1) == a0 and grp() == 0x100,
+                  f"... T{m[0] + 1} out too: no audio member, back to T{a0 + 1} (before the group)")
+            tap(0x10 + m[0])
+            key(CUE, 0)
+            check(rd(0x80000000, 1) == m[0] and grp() == 0x100 | (1 << m[0]), f"... T{m[0] + 1} in again: the view on it")
+            tap(NO)
+            t3, _, o3 = tabs()
+            check(state()["open"] == 1 and grp() == 0 and gmask() == 0 and t3 == [m[0]] and o3 == []
+                  and tled()[m[0]] == lact[m[0]] and rd(0x80000000, 1) == m[0],
+                  "[NO]: the group is gone, Clyps stays, the view and the tab stay on the active track")
+            tap(NO)
+            closed_ok("[NO] again")
+            check(gmask() == 0, "closed: no group")
 
     if "K" in a.only:
         # --- K: stock [PTN] / [BANK] inside Clyps (scope §1.0 step 2). Changes the playing pattern:
