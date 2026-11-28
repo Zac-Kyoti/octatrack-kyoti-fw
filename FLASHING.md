@@ -314,6 +314,10 @@ quick check for each:
   carry, but the first note after a load (or into another Part) was a blip / cut short (fixed: item 14);
   OCTABAM43 (syx `92801b0f…`) all pass. The FINAL (mainos `0704647c…`, syx `32c3f8ce…`) is that code, not
   flashed as this image.
+  OCTABAM44 (syx `876a2cc4…`, BLACKPYRAMIDS_303 + VARISPEED, remixes test/bp-varispeed), 2026-11-27: all pass, with
+  the VARI round trips, but item 12 with BLKPYRAMD on T3 in Part 1 and T2 in Part 2: the outgoing last step lost
+  from the second switch on (fixed: item 15); OCTABAM45 (syx `38636b41…`), 2026-11-28: all pass (items 12, 13 and
+  15 back and forth). The BLACKPYRAMIDS_303 FINAL of 2026-11-28 is that runtime, not flashed as this image.
   KYOTI V1.8C plus BLACKPYRAMIDS_303;
   SPRING REV **and PLATE REV** are given up for the voice and SIDE-CHAIN's DSP code. Run V1.8C's own checks
   (Clyps, DIRECT JUMP, MUTE MODE, SIDE-CHAIN, QUANTIZE LIVE REC, REC TRIG MUTE, VARISPEED) as usual, then:
@@ -375,6 +379,10 @@ quick check for each:
      plays. Starting with nothing: the note ends in the last step.
   14. **The first note's GATE:** LOAD PROJECT, PLAY: the first note is full length, not a blip. A switch into a
      Part with another GATE (BLKPYRAMD on the same track in both): the first step already has the new GATE.
+  15. **Back and forth:** item 12's Parts with BLKPYRAMD on T3 in Part 1 and T2 in Part 2 (each other track
+     FLEX, no trigs), then T2 / T3 swapped; the incoming track's first trig on step 1, then on step 5. Cue the two
+     patterns back and forth, at least four switches: at every switch the outgoing step 16 plays, the incoming
+     note comes on its own first trig, no pop.
 
 - **KYOTI V1.7 walk-through** (FINAL 2026-11-02, flashed: all of it passed; `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.7.syx`).
   V1.6's features unchanged; only addresses move (NOTES 2026-11-01).

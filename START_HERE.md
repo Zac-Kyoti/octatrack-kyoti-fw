@@ -158,6 +158,15 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-11-28: BLACKPYRAMIDS_303 RE-PROMOTED FINAL** (the author's word, after OCTABAM45 passed every test): unit
+  `d73bbc34…`, feature image `64333506…` (`140C_BP303`, syx `9dadf588…`; its runtime = OCTABAM45's, not flashed as
+  this image). In it: VARI_TAKE / VARI_BACK through weak symbols (octabam's VARISPEED resolves them) and the
+  stale-pair fix (a cued switch back and forth between two BLKPYRAMD tracks of a core lost the outgoing last step
+  from the second switch; gate `tools/ot303/verify_part_roundtrip.py`). VARISPEED's octabam manifest takes the VEM_BP
+  unit beside BLACKPYRAMIDS_303. **KYOTI V1.8BC's pin (`0a8aad47…`) is stale until the Clyps 2 promotion** (the
+  author's choice: Clyps 2 merges `main` and re-pins V1.8BC once; `--clyps-bp` needs `KYOTI_ALLOW_WIP=1` until then;
+  KY18BC WK2 `a9cd7072…` = this code, not flashed). Next: octabam #1202 (VARISPEED pin) then #1195 (BlackPyramids pin,
+  VARISPEED conflict dropped, remixes/test/bp-varispeed), the kyoti-bp session. NOTES 2026-11-27 (`kyoti-bp`).
 - **2026-11-25: CLYPS (CL47c), BLACKPYRAMIDS_303 and KYOTI V1.8 / V1.8C / V1.8BC PROMOTED FINAL** (the author,
   2026-11-24, after `KY18BCCLBH` passed every test; branch `promote-1125` = origin/main + `release-1119` 9db8bc6, firmware
   f847ace). Pins: KYOTI V1.8BC mainos `0a8aad47…` (= the flashed `KY18BCCLBH`), V1.8C `94fe94c2…`, CLYPS `eb3cc85b…`

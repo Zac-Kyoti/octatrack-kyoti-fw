@@ -201,10 +201,11 @@ Open303's and what is new, every voicing decision and full attribution:
 
 **Hardware:** the voice confirmed; the one-per-core refusals (machine list, TRACK PASTE, SRC page paste,
 Clyps), SRC page copy and paste and a project round trip confirmed in KYOTI V1.8BC; Part and pattern changes
-(no pop, the last step, ties across, the first note's GATE) confirmed in the octabam form; choosing it in the
-machine list (it sounds at once) and switching a track away from it (no stray sample) confirmed in KYOTI V1.8BC
-test images (November 20–24, 2026, the last flashed with all tests passed); loading a project saved with two on
-a core not tried on the unit. This image, with the three bug fixes, not flashed as such.\
+(no pop, the last step, also switching back and forth between Parts with it on two tracks of a core, ties
+across, the first note's GATE) confirmed in the octabam form; choosing it in the machine list (it sounds at once)
+and switching a track away from it (no stray sample) confirmed in KYOTI V1.8BC test images and in the octabam
+form (November 20–28, 2026, the last flashed with all tests passed); loading a project saved with two on a core
+not tried on the unit. This image, with the three bug fixes, not flashed as such.\
 **Final build:** [`tools/build_blackpyramids_303.py`](tools/build_blackpyramids_303.py) →
 `out/BLACKPYRAMIDS_303/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303`
 

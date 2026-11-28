@@ -40983,3 +40983,10 @@ round trips (at least 4 switches each; T3 -> T2 and T2 -> T3; incoming first tri
 track FLEX with no trigs: the stale-pair case), the cued-switch half of item 4 (no pop, the last step plays, also into
 a Part with no BLKPYRAMD) and item 9 (a tie held through a same-Part pattern change, back and forth). KY18BC WK2 and
 BPWK2 not flashed. Not promoted, not pushed.
+
+**2026-11-28: BLACKPYRAMIDS_303 RE-PROMOTED FINAL** (the author's word, after OCTABAM45): unit `d73bbc34…` (was
+2a0b9901), feature image `64333506…` (was 4f2b2ec9; `140C_BP303`, syx `9dadf588…`, not flashed as this image; its
+runtime = OCTABAM45's, byte-checked by octabam's build). KYOTI V1.8BC left at `0a8aad47…` (stale; the author: Clyps 2
+re-pins it once, `--clyps-bp` needs the opt-in until then). Every other FINAL rebuilds to its pin without the opt-in
+(out/pc32/final_regress.log: V1.8, V1.8C, CLYPS, the eleven feature images). Docs: README Hardware line, FLASHING §4
+(OCTABAM44 / 45 results, item 15), START_HERE §6.
