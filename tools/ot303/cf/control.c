@@ -978,6 +978,27 @@ static unsigned yields(unsigned t) {
     }
     return 0;
 }
+/* A pair already naming the engine's new Part is stale (OCTABAM44 on the unit, 2026-11-27: the second cued switch
+ * between two Parts with BLKPYRAMD on two tracks of a core lost the outgoing pattern's last step): the track's last
+ * trig was in an earlier stint of that Part, and stock rewrites a pair only when it changes, so its first trig in
+ * this stint would not move it. The engine Part moves early, so play_rank took it for the incoming track's own trig
+ * a step before the boundary, and the carrier yielded. Such a track forgets its pair, as PLAY and a load leave it:
+ * rank 0 until its first trig here writes the pair. Only a BLKPYRAMD with another on its core (a Part apply writes
+ * every pair at once, one BLKPYRAMD a core; the stale one yielded to the other until now, so nothing of it sounds). */
+static uint16_t eng_seen = 0xffffu;
+uint32_t ot_stale_pairs = 0;
+static void forget_stale(void) {
+    unsigned e = (unsigned)U8(0x80000002u) << 8 | U8(0x80000003u);
+    if (e == eng_seen) return;
+    unsigned was = eng_seen;
+    eng_seen = (uint16_t)e;
+    if (was == 0xffffu) return;
+    for (unsigned t = 0; t < 8; ++t) {
+        if (((unsigned)U8(0x8000182au + t) << 8 | U8(0x80001832u + t)) != e || !signed_track(play_part(t), t)) continue;
+        for (unsigned u = t & 4; u < (t & 4) + 4; ++u)
+            if (u != t && signed_track(play_part(u), u)) { U8(0x8000182au + t) = 0xff; U8(0x80001832u + t) = 0xff; ++ot_stale_pairs; break; }
+    }
+}
 /* The DSP serves a core's tracks in order: when the track that held the voice in the last frame is a higher one, it
  * frees the voice only after this track's record, so this track's first note is held one frame (16 samples). */
 static uint8_t own_cur[2] = {8, 8}, own_prev[2] = {8, 8};
@@ -1001,6 +1022,7 @@ static int render_idle(unsigned start, unsigned end) {
     return 0;
 }
 int ot_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
+    forget_stale();
     const volatile uint8_t *pp = track < 8 ? play_part(track) : 0;
     if (track >= 8 || !signed_track(pp, track)) {
         if (track < 8 && was_ot[track]) {
