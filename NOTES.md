@@ -41018,3 +41018,17 @@ head `feee11ae`: the wrapper's VARISPEED conflict dropped, `remixes/test/bp-vari
 81 pass / 0 fail). Both rebased on octabam `4a106057`; hardware facts moved from docstrings into `Evidence` (OCTABAM45),
 per octabam's AGENTS.md docs rule. AGENTS.md now forbids local reach / refhash runs (CI runs them). Scratch worktrees:
 out/octabam-1202, out/octabam-1195 (in the out/octabam-bp1pc clone).
+
+## 2026-11-28 (`trkseq`) — Clyps manual brought to CLYPS 2 (clyps2 e05509e, C2-R), LOCAL, NOT pushed
+
+- The author: describe Clyps 2 as it stands (still WIP), keep it local until Clyps 2 is ready. Source: a read-only
+  audit of the clyps2 worktree (CLYPS_2_SCOPE §0/§1, out/c2/manual_changes.md (stale from C2-K), FLASHING C2-Q,
+  commits C2-J..C2-R, patch_clyps.s strings / key tables / cl_paint at e05509e).
+- Applied: [FUNC]+[PTN] (+[YES] / own trig = ORIG PTN, + another trig = jump to the original); [PTN]+[BANK]+[YES]
+  = the playing pattern from the card; the opening chord only opens Clyps; headers CURRENT / ORIGINAL / PROJECT;
+  T3 SEQ / T3 TEMP SAVED toasts, TEMP TRK slot label; several TRACKs per [PTN]/[BANK] hold, Multi members on
+  track actions; undo / redo [FUNC]+[NO] (new §5.7); arrows always shown (§6 rewritten, aiming.svg panel 2/3);
+  grid LEDs (arrows red + yellow flick on the box / highlight, box dim red); names follow stock copy / paste /
+  clear; Multi hidden and remembered (C2-R); FULL tracks get the new pattern's sound after a pattern change.
+- Left out as undecided: a plain trig with a non-member active track; starting a new Multi after one is hidden.
+  Renders unchanged (still valid states).
