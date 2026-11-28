@@ -157,7 +157,8 @@ def main(argv):
     C2 = "cl_origpat" in syms
     okey = lambda: rd(0x800065BE, 1) if C2 else YES      # ORIG PTN's last key
     C2Y = "kp_pat" in syms             # C2-J (the author, 2026-11-27): the [YES] forms back -- the PLAYING pattern
-    QO = "cl_lastg" in syms            # C2-O (the author, 2026-11-27): the opening chord held -- [YES] / trigs do nothing
+    QO = "cl_qopen" in syms and "cl_fpk" not in syms   # C2-O (the author, 2026-11-27): the opening chord held -- [YES] /
+                                                        # trigs do nothing (C2-N had cl_qopen with its outside gestures)
 
     def open_first():
         # C2-O: a gesture that began with the opening chord now needs Clyps open first (the chord let go)
@@ -3155,33 +3156,6 @@ def main(argv):
         rt.run(ms=600)
         tailmsg()
         check(slab(act) == s_cl, "... [FUNC]+[NO] again: the card reload redone")
-        if "cl_lastg" in syms:             # C2-O (the author): the same load gesture again = [FUNC]+[NO]
-            def tnr():
-                key(0x10, 1)
-                tap(NO)
-                key(0x10, 0)
-                rt.run(ms=600)
-                tailmsg()
-            def pt1():
-                key(PTN, 1)
-                tap(0x10)
-                key(PTN, 0)
-                for _ in range(60):
-                    rt.run(ms=100)
-                    if not rd(syms["rq_busy"], 1) and not rd(syms["rq_kind"], 1):
-                        break
-                rt.run(ms=600)
-                tailmsg()
-            for nm_, g_ in (("T1 + [NO]", tnr), ("[PTN] + T1", pt1)):
-                u.mem_write(tad_, bytes([rd(tad_, 1) ^ 0x81]))
-                s_b = slab(act)
-                g_()
-                s_l = slab(act)
-                g_()
-                s_u = slab(act)
-                g_()
-                check(s_l != s_b and s_u == s_b and slab(act) == s_l,
-                      f"{nm_}, then {nm_} again: undone (as before the load), and again: redone -- as [FUNC]+[NO]")
         tap(act)                           # T1 back to its original
         tap(NO)
         closed_ok("[NO]")

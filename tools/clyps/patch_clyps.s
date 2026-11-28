@@ -1369,21 +1369,8 @@ ktr_t:
     beq.w   ktr_no                      | ... a Multi's non-member: nothing
     move.l  %d0,%d3                     | ... or, t a member, the whole Multi
 ktr_one:
-    move.l  %d4,%d0                     | C2-O (the author): the same [PTN] / [BANK] + TRACK again = [FUNC]+[NO]
-    addq.l  #1,%d0                      | (kinds 2 / 3: RQ_TRKSEQ / RQ_TRKFULL + 1; G_CARD)
-    swap    %d0
-    clr.w   %d0
-    or.l    %d3,%d0
-    jsr     cl_greps
-    tst.l   %d0
-    bne.w   ktr_no
     jsr     cl_uplay                    | CLYPS 2: for the undo (a later TRACK in the same hold: taken again --
-    move.l  %d4,%d0                     | before IT; the earlier ones are still on their way)
-    addq.l  #1,%d0
-    swap    %d0
-    clr.w   %d0
-    or.l    %d3,%d0
-    move.l  %d0,cl_lastg
+                                        | before IT; the earlier ones are still on their way)
     moveq   #0,%d5
 ktr_l:
     btst    %d5,%d3
@@ -3575,15 +3562,7 @@ ty_bpok:
     beq.b   ty_nu
     tst.b   cl_open
     beq.b   ty_nu
-    move.l  %d3,%d0                     | C2-O (the author): the same TRACK(s) + [NO] again = [FUNC]+[NO]
-    ori.l   #G_TEMP,%d0
-    jsr     cl_greps
-    tst.l   %d0
-    bne.w   ty_done
     jsr     cl_uplay
-    move.l  %d3,%d0
-    ori.l   #G_TEMP,%d0
-    move.l  %d0,cl_lastg
 ty_nu:
     jsr     cl_bbeg
     moveq   #0,%d2
@@ -5096,7 +5075,6 @@ cl_uset:
     rts
 | cl_usave (d0 = bank, d1 = pattern): keeps d2-d7/a2-a6. cl_uplay: the pattern you are on.
 cl_uplay:
-    clr.l   cl_lastg                    | C2-O: another load -- no repeat-to-undo left (cl_greps)
     moveq   #0,%d0
     move.b  PLAY_BANK,%d0
     moveq   #0,%d1
@@ -5213,22 +5191,6 @@ up_bx:
     moveq   #1,%d0
     move.l  %d0,RDRAW
     rts
-| cl_greps (d0 = a load gesture: kind << 16 | its tracks): C2-O (the author, 2026-11-27) -- the same TRACK(s) +
-| [NO], [PTN] + TRACK(s) or [BANK] + TRACK(s) again, while its load is the undo there is, does what [FUNC]+[NO] does
-| (cl_undo: UNDO LOAD, then REDO LOAD, by turns, with their toasts) instead of loading again; the load's own toast is
-| for the load. Another load (cl_uplay), a pattern switch or a stock edit (cl_uok) ends it. -> d0 = 1: done.
-    .equ G_TEMP,      0x10000
-cl_greps:
-    cmp.l   cl_lastg,%d0
-    bne.b   gr_no
-    tst.b   cl_uok
-    beq.b   gr_no
-    jsr     cl_undo
-    moveq   #1,%d0
-    rts
-gr_no:
-    moveq   #0,%d0
-    rts
 | cl_undo ([FUNC]+[NO] in Clyps). Nothing to undo (none since the open, or a pattern switch since: cl_uitail resets
 | it) -> "NOTHING TO UNDO" (the author). A card read in progress: nothing (try again). CLYPS 2 (the author, 2026-11-26):
 | it toggles -- the state it replaces goes into the spare set, which becomes the undo set: the next press redoes
@@ -5254,12 +5216,8 @@ cl_undo:
     movea.l %a0,%a4                     | a4 = the undo's set
     move.l  %a4,cl_upset
     jsr     cl_cardvoid
-    moveq   #0,%d0                      | CLYPS 2 (the author, 2026-11-26): the state now -> the spare set: the next
-    move.b  PLAY_BANK,%d0               | [FUNC]+[NO] puts it back (a redo; then an undo again, and so on) --
-    moveq   #0,%d1                      | cl_usave, not cl_uplay: a repeated load gesture keeps toggling (C2-O)
-    move.b  ACT_PAT,%d1
-    jsr     cl_usave
-    clr.b   cl_unew
+    jsr     cl_uplay                    | CLYPS 2 (the author, 2026-11-26): the state now -> the spare set: the next
+    clr.b   cl_unew                     | [FUNC]+[NO] puts it back (a redo; then an undo again, and so on)
 |   in place, as the card's reload of the pattern you are on
     pea     PATSTRIDE
     pea     U_SLAB(%a4)
@@ -10352,8 +10310,6 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
 cl_qopen:   .byte 0                     | C2-O: the chord that opened Clyps is still held ([YES] / trigs: nothing)
-    .even
-cl_lastg:   .long 0                     | C2-O: the last load gesture (kind << 16 | tracks) -- its repeat undoes
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
 cl_nold:    .space NAME_W               | CLYPS 2: cl_nsame's name before
 cl_ldproj:  .byte 0                     | CLYPS 2: the bank load running is a project load (cl_projload)
