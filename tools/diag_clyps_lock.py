@@ -799,7 +799,8 @@ def main(argv):
             print(f"#{i} VA: on {chr(65 + pb_)}{pa_ + 1:02d}; landings since the last op {lands[nl0_va[0]:]}; cues {cues_}; "
                   f"members {rd(syms['cl_grp'], 2):#06x}", flush=True)
             nl0_va[0] = len(lands)
-            print(f"      #{i} VA: Part {pi_ + 1}: {len(pd_)} bytes differ from as loaded (tracks {pbad_}); applies since the "
+            print(f"      #{i} VA: Part {pi_ + 1}: {len(pd_)} bytes differ from as loaded {[(hex(j), po_[j], pl_[j]) for j in pd_[:6]]} "
+                  f"(tracks {pbad_}); applies since the "
                   f"last VA {ap_}; slice pending cl_spn {rd(syms['cl_spn'], 1) if 'cl_spn' in syms else '-'}", flush=True)
             qcheck(not bad_ and not pbad_, f"#{i} VA: every track of {chr(65 + pb_)}{pa_ + 1:02d} as loaded, sequence "
                    f"(differ: {bad_}) and sound -- its Part's track slices (differ: {pbad_})")
@@ -997,8 +998,10 @@ def main(argv):
                 oad = BLOB + pb_ * BANKSTRIDE + k_ * PATSTRIDE      # the playing bank's pattern K
                 opd = BLOB + pb_ * BANKSTRIDE + 0x8ED80 + (rd(oad + 0x8E57, 1) & 3) * 0x18B2
                 pre_s, pre_p = bytes(u.mem_read(sad, PATSTRIDE)), bytes(u.mem_read(pad, 0x18B2))
-                if "BANKSZ" in syms:          # the slab as loaded (the originals): an op list's earlier loads onto
+                if "BANKSZ" in syms:          # the slab / its Part as loaded (the originals): an op list's earlier loads
                     pre_s = bytes(u.mem_read(syms["cl_bss"] + tb_ * syms["BANKSZ"] + k_ * PATSTRIDE, PATSTRIDE))
+                    pre_p = bytes(u.mem_read(syms["cl_bss"] + tb_ * syms["BANKSZ"] + 0x8ED80
+                                             + (pre_s[0x8E57] & 3) * 0x18B2, 0x18B2))
                 pre_os, pre_op = bytes(u.mem_read(oad, PATSTRIDE)), bytes(u.mem_read(opd, 0x18B2))
                 u.mem_write(sad, bytes([rd(sad, 1) ^ 0x81]))
                 u.mem_write(pad + 0x2A, bytes([rd(pad + 0x2A, 1) ^ 0x55]))
