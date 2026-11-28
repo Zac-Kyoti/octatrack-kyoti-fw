@@ -408,7 +408,7 @@ ce_tear:
     jsr     BANK_TEARDOWN               | no window: pop the layers it pushed directly
 ce_noundo:
     moveq   #1,%d0                      | C2-O (the author, 2026-11-27): the opening chord is still held -- [YES] and
-    move.b  %d0,cl_qopen                | the trigs do nothing until both its keys are let go (the UI tail clears it)
+    move.b  %d0,cl_qopen                | the trigs do nothing until the chord is let go (the UI tail clears it)
     moveq   #2,%d0
     move.l  %d0,BANK_SEL                | [BANK] release -> dismiss (nothing up: no-op)
     moveq   #1,%d0
@@ -8037,12 +8037,13 @@ ut_run:
     clr.b   cl_unew                     | makes the next undo point
     clr.b   cl_uredo
 ut_run2:
-    tst.b   cl_qopen                    | C2-O: the opening chord let go (both its keys): [YES] and the trigs work
-    beq.b   ut_qo
+    tst.b   cl_qopen                    | C2-O: the opening chord let go (no longer both held -- [PTN] alone held
+    beq.b   ut_qo                       | then is stock's pattern pick, CL43 I5): [YES] and the trigs work
     tst.l   PTN_HELD
-    bne.b   ut_qo
+    beq.b   ut_qc
     tst.l   BANK_HELD
     bne.b   ut_qo
+ut_qc:
     clr.b   cl_qopen
 ut_qo:
     tst.b   cl_open
