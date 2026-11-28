@@ -41010,3 +41010,11 @@ KYOTI V1.8 test image `KY18 RLC2` (mainos `fb40d210…`) flashed, all RELOAD tes
 `mainos_kyoti_v1.8.bin` `fb40d210…` (was `02e30123…`). Both builders rebuild as FINAL without the WIP opt-in. No other
 FINAL builder uses the RELOAD source (KYOTI V1.8C / V1.8BC carry Clyps, WIP until CLYPS 2). README unchanged (what the
 feature does for the player is the same). Next: the octabam `reload-from-project` pin PR; Modwerk checked for a RELOAD copy.
+
+**2026-11-28: octabam PRs READY (the author's word, after CI):** sambanks/octabam#1202 (VARISPEED pin `e525f92`,
+head `1ced160b`, CI run 46197591933: 63 pass / 0 fail) and #1195 (BLACKPYRAMIDS_303 pin `e525f92`, stacked on #1202,
+head `feee11ae`: the wrapper's VARISPEED conflict dropped, `remixes/test/bp-varispeed`, its row in
+`tools/remix/selftest.py`'s given-up table, SIDECHAIN_COMPRESSOR's THIRD_PARTY pin corrected; CI run 46198939935:
+81 pass / 0 fail). Both rebased on octabam `4a106057`; hardware facts moved from docstrings into `Evidence` (OCTABAM45),
+per octabam's AGENTS.md docs rule. AGENTS.md now forbids local reach / refhash runs (CI runs them). Scratch worktrees:
+out/octabam-1202, out/octabam-1195 (in the out/octabam-bp1pc clone).
