@@ -137,6 +137,12 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-11-28 (the author's word, after `KY18 RLC2` passed):** RELOAD_FROM_PROJECT (the CLYPS 2 toast
+  changes, split out of the clyps2 branch: the toast names the track -- `T3 SEQ` / `M2 FULL`, line 2 `RELOADED FROM
+  PROJ` -- the track asked last, no plural) and KYOTI V1.8 (it carries RELOAD). What was confirmed on the unit: KYOTI V1.8
+  as `KY18 RLC2` (mainos `fb40d210…`, the final's byte for byte; the name is applied at the wrap), [PTN] / [BANK] + TRACK
+  toasts, MIDI side, several TRACKs in one hold. The standalone RELOAD image (`140C_RL`, `.bin` `7c465cdb…`, mainos
+  `92f7f2d1…`) carries the same RELOAD code and was not flashed as such.
 - **PROMOTED FINAL 2026-11-25 (the author's word, 2026-11-24, after `KY18BCCLBH` passed every test):** CLYPS (CL47c),
   BLACKPYRAMIDS_303 (the machine-list silence and the switch-away blip fixed) and KYOTI V1.8 / V1.8C / V1.8BC. The
   finals' mainos are the tested builds' byte for byte (the OS VERSION is applied at the wrap): KYOTI V1.8BC

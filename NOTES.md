@@ -40997,3 +40997,16 @@ from `211055b`), their README entries removed (catalogue rule: no WIP), BUILD_KY
 `--clyps` / `--clyps-bp` / `--clyps-standalone` now refuse without `KYOTI_ALLOW_WIP=1`. Rebuilt as FINAL and copied
 into the main checkout: KYOTI V1.8 (`02e30123…`), BLACKPYRAMIDS_303 (`64333506…`), VARISPEED (`fe4e7f50…`),
 VARISPEED_EMUS (`f3b08c79…`), all matching their pins. CLYPS 2 re-promotes the three and restores their entries.
+
+## 2026-11-28 (`reload-c2`) — RELOAD_FROM_PROJECT + KYOTI V1.8 PROMOTED FINAL (the CLYPS 2 toast changes, split out)
+
+The author: the RELOAD features inside Clyps will not change, so RELOAD need not wait for the CLYPS 2 promotion. The
+three RELOAD commits of the clyps2 branch (they touch only `octabam-modules/reload-from-project/patch_reload3.s`:
+toasts name the track `T3 SEQ` / `M2 FULL` / `RELOADED FROM PROJ`, the track asked last with no plural toasts, a branch
+range fix) applied onto origin/main f4c4bd9 in a fresh worktree; the source is byte-identical to clyps2's. Hardware:
+KYOTI V1.8 test image `KY18 RLC2` (mainos `fb40d210…`) flashed, all RELOAD tests pass (the author). Pins:
+`build_reload_from_project.py` `df391d4e…` (was `fc25a994…`), feature image `mainos_reload_from_project.bin` `92f7f2d1…`
+(was `38f2f7de…`; its `.bin` `7c465cdb…`, OS VERSION `140C_RL`, not flashed as such: the same RELOAD code),
+`mainos_kyoti_v1.8.bin` `fb40d210…` (was `02e30123…`). Both builders rebuild as FINAL without the WIP opt-in. No other
+FINAL builder uses the RELOAD source (KYOTI V1.8C / V1.8BC carry Clyps, WIP until CLYPS 2). README unchanged (what the
+feature does for the player is the same). Next: the octabam `reload-from-project` pin PR; Modwerk checked for a RELOAD copy.
