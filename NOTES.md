@@ -40935,3 +40935,45 @@ are fixes; Clyps' CL39-CL47c changes are the manual's level).
 
 Docs: README (Hardware lines), BUILD_KYOTI (the RC3 opt-in note gone, RAM pages), FLASHING §4 (promotion note),
 START_HERE §6. Not touched: octabam (#1195 is the BlackPyramids session's), Modwerk, docs/clyps/MANUAL.md.
+
+## 2026-11-27 (`kyoti-bp`, BLACKPYRAMIDS_303) — OCTABAM44 flashed: all pass but a cued Part switch's last step; stale-pair fix (OCTABAM45 / KY18BC WK2 / BPWK2 built, WIP, NOT flashed)
+
+**OCTABAM44 on the author's MKI** (`876a2cc4…`, the handoff's checklist): items 1-7 and 9-11 pass (VARI round trips
+incl. STATIC and an ex-BLKPYRAMD into VARI at 1/1, choosing BLKPYRAMD while playing, no blip switching away, one per
+core, ties, first GATE, project round trip). Item 8 fails: BLKPYRAMD on T3 in pattern 1 / Part 1 and on T2 in pattern 2 /
+Part 2 (16-step patterns), pattern 1 -> 2 loses pattern 1's step 16. Not with the two on different cores, not with the
+same track in both Parts. (The author saw it 1 -> 2 only; in ot_emu every direction fails from the second switch.)
+
+**Not reproduced by single switches** (out/pc32/, scratch): verify_part_carry's layouts and variants (T3 -> T2, T2 -> T3,
+T4 -> T2; incoming first trig step 1 / 5 / every step; copied patterns; the current track T2 or T3) on the standalone and
+on OCTABAM44 itself: the step-16 note taken, and on DSP core 1 (`--dsp-peek 1:X:0x7b89`, pcwatch at hq_start P:$134e)
+its note starts and OWN stays the outgoing track until the boundary.
+
+**Reproduced by round trips** (cue 2, 1, 2, 1): the first switch is right, every later one loses the outgoing step 16
+(the incoming track sometimes takes a stale step-16 note at the boundary). **Cause:** the incoming track's pair
+(0x8000182a / 0x80001832 + t) still names the Part from its previous stint -- it had no trig in the other pattern, and
+stock rewrites a pair only when it changes, so its first trig in the new stint never moves it. The engine Part
+(0x80000002 / 3) moves ~7 ticks early, so play_rank scored the stale pair 2 ("its trig in the engine's Part has come")
+a step before the boundary and the carrier yielded. After PLAY the pair is 0xff (rank 0), hence only from the second
+switch.
+
+**Fix (control.c forget_stale, from ot_render):** on an engine Part change, a BLKPYRAMD whose pair already names the new
+Part and that has another BLKPYRAMD on its core forgets its pair (0xff), as PLAY and a load leave it (ot_assign does the
+same since 2026-11-19); its first trig in the new stint writes it again. Restricted to that case: a Part apply writes
+every pair at once (one BLKPYRAMD a core), and the stale track had been yielding to the other, so nothing of it sounds.
+Counter ot_stale_pairs. .text 132 B smaller (play_part / signed_track no longer inlined; 8c2dd50's control.c rebuilds to
+mainos 11842094…, so the toolchain is unchanged).
+
+**New gate** `tools/ot303/verify_part_roundtrip.py` (4 switches; T3 <-> T2 both ways; first trig step 1 or step 5; judged
+by take order, frames = ot_frames): FAILS on OCTABAM44 (the outgoing's last step 15 or 14 from switch 2), ALL GOOD on
+BPWK2, OCTABAM45 and KY18BC WK2. verify_part_carry, one_per_core, page_paste, tie_xfer, first_gate (+STALE=1) ALL GOOD
+on all three.
+
+**Builds (WIP, NOT flashed):**
+- OCTABAM45: `out/octabam-bp1pc/out/OCTATRACK_OS1.40C_OCTABAM45.syx` `38636b41…`, mainos `42bdee70…` (scratch branch
+  bp-vari-test, BP submodule moved to 16f3a68 uncommitted, VARISPEED's still 8c2dd50); bp_runtime 46,772 B `526decd5…`
+  matches the author's build; ot_assign loads vh_bptake 0x40aa1134 / vh_bpback 0x40aa11b8.
+- KY18BC WK2: `out/KYOTI_WIP/KY18BC_WK2/OCTATRACK_OS1.40C_KY18BC_WK2.syx` `a9cd7072…`, mainos `643b92a0…`.
+- BPWK2 (standalone): `out/KYOTI_WIP/BPWK2/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303.syx` `38ca1ea0…`, mainos `64333506…`.
+  BPWK1 kept in out/KYOTI_WIP/BPWK1/. KY18BC WK1 and OCTABAM44 are superseded as test images.
+Commits (kyoti-bp, not pushed): 5a42203 (fix + gate + module), 16f3a68 (module manifest / README pin).
