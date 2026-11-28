@@ -156,6 +156,7 @@ def main(argv):
     # the chord + [YES] and [FUNC]+[PTN]+[YES] do nothing (C2-8)
     C2 = "cl_origpat" in syms
     okey = lambda: rd(0x800065BE, 1) if C2 else YES      # ORIG PTN's last key
+    C2Y = "kp_pat" in syms             # C2-J (the author, 2026-11-27): the [YES] forms back -- the PLAYING pattern
     # CLYPS 2 C2-9: the arrows always shown (cl_pmoved / cl_tuck / cl_ysup deleted); C2-A: one blink clock (cl_cblink)
     ARW = "cl_cblink" in syms and "cl_pmoved" not in syms
     pmv = lambda: rd(syms["cl_pmoved"], 1) if "cl_pmoved" in syms else 1
@@ -576,7 +577,12 @@ def main(argv):
         key(PTN, 1)
         key(BANK, 1)
         tap(YES)
-        if C2:
+        if C2Y:
+            rt.run(ms=2000)                                    # the card job (worker), then its landing (stopped: at once)
+            check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
+                  "chord (begun outside) + [YES]: the playing pattern from the card (C2-J), Clyps stays open")
+            u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))      # edited again for the rest
+        elif C2:
             rt.run(ms=2000)                                    # (a card job would have landed by now)
             check(state()["open"] == 1 and slab(act) != oslab(act),
                   "chord (begun outside) + [YES]: nothing (CLYPS 2 C2-8), Clyps stays open")
@@ -606,17 +612,27 @@ def main(argv):
             key(BANK, 0)
             key(PTN, 0)
             rt.run(ms=2000)
-            check(state()["open"] == 1 and slab(act) == ed_, "the chord pressed inside + [YES]: nothing, Clyps stays")
+            if C2Y:
+                check(state()["open"] == 1 and seq_eq(slab(act), oslab(act)),
+                      "the chord pressed inside + [YES]: the playing pattern from the card (C2-J), Clyps stays")
+            else:
+                check(state()["open"] == 1 and slab(act) == ed_, "the chord pressed inside + [YES]: nothing, Clyps stays")
             for ks_ in ((FUNC, PTN), (PTN, FUNC)):
+                if C2Y:
+                    u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
+                    ed_ = slab(act)
                 for k_ in ks_:
                     key(k_, 1)
                 tap(YES)
                 for k_ in reversed(ks_):
                     key(k_, 0)
-                check(state()["open"] == 1 and slab(act) == ed_ and (r0_ is None or rd(djm_y, 4) == r0_)
+                ok_ = slab(act) == oslab(act) if C2Y else slab(act) == ed_
+                check(state()["open"] == 1 and ok_ and (r0_ is None or rd(djm_y, 4) == r0_)
                       and state()["showwin"] == 0,
-                      f"{'[FUNC] then [PTN]' if ks_[0] == FUNC else '[PTN] then [FUNC]'} + [YES]: nothing, no DIRECT JUMP "
-                      f"toggle, no SELECT window")
+                      f"{'[FUNC] then [PTN]' if ks_[0] == FUNC else '[PTN] then [FUNC]'} + [YES]: "
+                      + ("ORIG PTN (C2-J)" if C2Y else "nothing") + ", no DIRECT JUMP toggle, no SELECT window")
+            if C2Y:
+                u.mem_write(ad_, bytes([rd(ad_, 1) ^ 0x80]))
             key(PTN, 1)
             key(BANK, 1)
             tap(act)
@@ -3193,6 +3209,38 @@ def main(argv):
         u.hook_del(h_)
         check([nget(q, t) for t in range(16)] == (pre_c if uh_ else [""] * 16),
               f"... the second press ({'stock undid: the names back' if uh_ else 'stock cleared again'})")
+        if "cl_stkrst" in syms:            # C2-K (the author's H3 / H4, 2026-11-27), Clyps open on pattern q
+            key(PTN, 1)
+            key(BANK, 1)
+            key(BANK, 0)
+            key(PTN, 0)
+            tap(0x10)
+            qq = rd(0x800065BE, 1)
+            r_ = next(x for x in range(16) if x != qq and rec(x, 0) != rec(qq, 0))
+            tap(r_)                        # a Clyps load: an undo point
+            tailmsg()
+            uok0 = rd(syms["cl_uok"], 1)
+            fk(PLAY_)                      # CLEAR PATTERN (GRID REC off), Clyps open
+            tailmsg()
+            cls_ = list(bytes(u.mem_read(syms["cl_cls"], 16)))
+            check(uok0 == 1 and rd(syms["cl_uok"], 1) == 0 and cls_[qq] == 0 and rd(0x460C80F0, 4) == 14,
+                  f"a stock CLEAR PATTERN in Clyps: Clyps' undo ends (cl_uok {uok0} -> {rd(syms['cl_uok'], 1)}), the cleared "
+                  f"slot's class refreshed at once ({cls_[qq]}: '---'), stock's undo armed (op {rd(0x460C80F0, 4)})")
+            key(FUNC, 1)
+            tap(NO)
+            key(FUNC, 0)
+            tailmsg()
+            check(rec(qq, 0) == bytes(TRAC_A) or not any(rec(qq, 0)[0:8]),
+                  "... [FUNC]+[NO] then: nothing undone (NOTHING TO UNDO) -- the pattern stays cleared")
+            tap(DOWN)                      # a Clyps action between two CLEARs
+            check(rd(0x460C80F4, 4) == 0 and rd(0x460C80F0, 4) == 0,
+                  "a Clyps arrow press ends stock's CLEAR undo (0x460c80f4 / 0x460c80f0 cleared)")
+            uh_ = []
+            h_ = u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: uh_.append(1), begin=syms["cl_nunp"], end=syms["cl_nunp"])
+            fk(PLAY_)
+            u.hook_del(h_)
+            check(not uh_, "... the next [FUNC] + PLAY: CLEAR PATTERN again, not its undo")
+            tap(NO)
         key(PTN, 1)
         tap(act)
         key(PTN, 0)

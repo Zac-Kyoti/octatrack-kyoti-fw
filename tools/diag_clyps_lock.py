@@ -733,6 +733,7 @@ def main(argv):
         u.hook_add(er.eb.UC_HOOK_MEM_READ, on_pread, begin=pr_base[0], end=pr_base[0] + 0x18B1)
         print(f"Part reads watched: 0x{pr_base[0]:08x} (Part {(rd(slab_ad + 0x8E57, 1) & 3) + 1})", flush=True)
 
+    nl0_va, na0_va = [0], [0]            # (VA: the landings / applies since the last VA)
     for i, opx in enumerate(a.ops.split(",")):
         op, _, when = opx.partition("@")
         if when.startswith("m"):
@@ -746,6 +747,63 @@ def main(argv):
         else:
             rt.run(ms=150 + (i * a.stride) % 400)
         nl = len(lands)
+        if op[0] == "C" and op[1:].isdigit():  # CLYPS 2: [CUE] + trig K -- every Multi member loads slot K
+            k_ = int(op[1:])
+            key(0x2A, 1); key(k_, 1); key(k_, 0); key(0x2A, 0)
+            settle(200)
+            print(f"#{i} {opx}: [CUE] + trig {k_ + 1}; members {rd(syms['cl_grp'], 2):#06x}", flush=True)
+            continue
+        if op[:2] == "CF" and op[2:].isdigit():   # CLYPS 2: [CUE] + [FUNC] + trig K -- every member loads slot K FULL
+            k_ = int(op[2:])
+            key(0x2A, 1); key(0x2D, 1); key(k_, 1); key(k_, 0); key(0x2D, 0); key(0x2A, 0)
+            settle(200)
+            print(f"#{i} {opx}: [CUE] + [FUNC] + trig {k_ + 1} (FULL); members {rd(syms['cl_grp'], 2):#06x}", flush=True)
+            continue
+        if op[:2] == "OP" and op[2:].isdigit():   # CLYPS 2: [FUNC]+[PTN] + trig K -- pattern K of the bank shown as loaded
+            k_ = int(op[2:])
+            key(0x2D, 1); key(0x2E, 1); key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
+            settle(200)
+            print(f"#{i} {opx}: [FUNC]+[PTN] + trig {k_ + 1} (view {chr(65 + rd(syms['cl_bank'], 1))})", flush=True)
+            continue
+        if op == "VA":                        # CLYPS 2 (the author's Multi report, 2026-11-27): every track of the
+            pb_, pa_ = rd(0x800065BD, 1), rd(ACT, 1)    # playing pattern = as loaded (records, the bytes the bank file
+            sl_ = bytes(u.mem_read(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE, PATSTRIDE))    # never holds aside)
+            so_ = bytes(u.mem_read(syms["cl_bss"] + pb_ * syms["BANKSZ"] + pa_ * PATSTRIDE, PATSTRIDE))
+            bad_ = []
+            for t_ in range(16):
+                a0_, n_ = (t_ * TRAC_A, TRAC_A) if t_ < 8 else (0x48D8 - 8 + (t_ - 8) * 0x8B0, 0x8B0)
+                if any(sl_[j] != so_[j] for j in range(a0_, a0_ + n_) if j != t_ * TRAC_A + 0x899 or t_ >= 8):
+                    bad_.append(f"T{t_ + 1}" if t_ < 8 else f"M{t_ - 7}")
+            pi_ = rd(BLOB + pb_ * BANKSTRIDE + pa_ * PATSTRIDE + 0x8E57, 1) & 3     # its Part (the link) as loaded
+            pl_ = bytes(u.mem_read(BLOB + pb_ * BANKSTRIDE + 0x8ED80 + pi_ * 0x18B2, 0x18B2))
+            po_ = bytes(u.mem_read(syms["cl_bss"] + pb_ * syms["BANKSZ"] + 0x8ED80 + pi_ * 0x18B2, 0x18B2))
+            pd_ = [j for j in range(0x18B2) if pl_[j] != po_[j]]
+            # the audio machine / FX slices (diag_clyps_ui's SLA): which tracks' Part bytes differ
+            sla_ = [(0x000, 1, 1, 1, 0), (0x008, 1, 1, 1, 0), (0x012, 2, 2, 1, 0), (0x022, 1, 1, 1, 0), (0x02A, 30, 30, 1, 0),
+                    (0x1DA, 30, 30, 1, 0), (0x11A, 24, 24, 1, 0), (0x2F2, 30, 30, 1, 0), (0x2CA, 5, 5, 1, 0),
+                    (0x602, 12, 12, 1, 0), (0x662, 32, 32, 16, 0x100), (0x1662, 1, 1, 16, 10), (0x1702, 16, 16, 1, 0),
+                    (0x1782, 2, 2, 1, 0)]
+            pbad_ = []
+            for t_ in range(8):
+                offs_ = set()
+                for off, stride, size, count, step in sla_:
+                    o = off + stride * t_
+                    for _ in range(count):
+                        offs_.update(range(o, o + size))
+                        o += step
+                if any(j in offs_ for j in pd_):
+                    pbad_.append(f"T{t_ + 1}")
+            ap_ = [x[:2] for x in applies[na0_va[0]:]][-24:]
+            na0_va[0] = len(applies)
+            cues_ = [hex(rd(syms["cl_cue"] + 2 * t_, 2)) for t_ in range(16)]
+            print(f"#{i} VA: on {chr(65 + pb_)}{pa_ + 1:02d}; landings since the last op {lands[nl0_va[0]:]}; cues {cues_}; "
+                  f"members {rd(syms['cl_grp'], 2):#06x}", flush=True)
+            nl0_va[0] = len(lands)
+            print(f"      #{i} VA: Part {pi_ + 1}: {len(pd_)} bytes differ from as loaded (tracks {pbad_}); applies since the "
+                  f"last VA {ap_}; slice pending cl_spn {rd(syms['cl_spn'], 1) if 'cl_spn' in syms else '-'}", flush=True)
+            qcheck(not bad_ and not pbad_, f"#{i} VA: every track of {chr(65 + pb_)}{pa_ + 1:02d} as loaded, sequence "
+                   f"(differ: {bad_}) and sound -- its Part's track slices (differ: {pbad_})")
+            continue
         if op[0] == "j":                      # a stock cue: PEND_BANK / PEND_PAT (diag_reflock's way)
             u.mem_write(0x800065BF, bytes([bank]))
             u.mem_write(0x800065C0, bytes([int(op[1:])]))
@@ -1043,8 +1101,8 @@ def main(argv):
                     qcheck(g_ == want_ and rd(syms["cl_bank"], 1) == vb_,
                            f"#{i} P: [FUNC]+[PTN] held: the view stays on {chr(65 + vb_)} (playing {chr(65 + pb_)}), its "
                            f"grid = bank {chr(65 + vb_)}'s pattern view as loaded {want_} ({g_})")
-                    k_ = rd(ACT, 1)           # (C2-8: [FUNC]+[PTN]+[YES] does nothing; ORIG PTN = + its trig)
-                    key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
+                    k_ = 0x31 if "kp_pat" in syms else rd(ACT, 1)   # C2-J: [YES] (the playing pattern, any view);
+                    key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)        # C2-8..C2-I: its trig
                 else:
                     key(0x2F, 1); key(0x2E, 1)
                     g_, want_ = grid(), pgrid(vb_)
@@ -1058,7 +1116,7 @@ def main(argv):
                     key(0x2D, 1); key(0x2E, 1); key(k_, 1); key(k_, 0); key(0x2E, 0); key(0x2D, 0)
                 else:
                     key(0x2E, 1); key(0x2F, 1); key(0x31, 1); key(0x31, 0); key(0x2F, 0); key(0x2E, 0)
-            if C2 and CL41 and vb_ != pb_:   # CLYPS 2 (C2-8: no [YES] form): [FUNC]+[PTN] + trig acts on the bank SHOWN --
+            if C2 and CL41 and vb_ != pb_ and "kp_pat" not in syms:   # CLYPS 2 C2-8..C2-I (no [YES] form): [FUNC]+[PTN] + trig acts on the bank SHOWN --
                 k_ = rd(ACT, 1)               # another bank in view: the jump to ITS pattern as loaded, not ORIG PTN in place
                 jad_ = BLOB + vb_ * BANKSTRIDE + k_ * PATSTRIDE
                 settle(600)
