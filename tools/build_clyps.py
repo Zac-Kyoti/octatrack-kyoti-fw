@@ -178,12 +178,9 @@ DETOURS = [  # (site, symbol, stock bytes, length[, opcode: jmp unless given])
 # TRACK held + [YES] / [NO] (the user, 2026-11-02): the TRACK-held sub-map 0x400d164a's records, press and
 # release fields, stock ARM / DISARM REC TRK -> cl_tsy / cl_tsn (which call stock's while the Recording Setup
 # menu is open). (record, field offsets, stock handler, symbol)
-# C2-N (the author, 2026-11-27): [FUNC]'s sub-map record for [PTN] (stock: press = the arranger 0x40061010, no
-# release) -> cl_fpk: Clyps' ORIG / PROJ pattern gestures from outside, the arranger on the release.
 # (record, its key code, {field offset: stock handler}, symbol)
 SUBMAP = [(0x400d15e2, 0x31, {2: 0x400834d8, 6: 0x400834d8}, "cl_tsy"),     # TRACK held + [YES]
-          (0x400d15fc, 0x32, {2: 0x40083488, 6: 0x40083488}, "cl_tsn"),     # TRACK held + [NO]
-          (0x400bf488, 0x2e, {2: 0x40061010, 6: 0x00000000}, "cl_fpk")]     # [FUNC] held + [PTN]
+          (0x400d15fc, 0x32, {2: 0x40083488, 6: 0x40083488}, "cl_tsn")]     # TRACK held + [NO]
 
 
 def assemble():

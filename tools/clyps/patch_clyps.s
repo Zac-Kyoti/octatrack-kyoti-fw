@@ -87,7 +87,6 @@
     .equ PAGE_PAINT,  0x4004d1a8        | stock's LED slot 7: the 4 page LEDs (the step indicator)
 | the page LEDs: LED k (0..3) = red die 0x48 + 2k, green = + 1
     .equ ARR_ACT,     0x460d1aec        | arranger running
-    .equ ARR_OPEN,    0x40061010        | stock's [FUNC]+[PTN] press (its sub-map record 0x400bf488): the arranger
     .equ POPUP,       0x460e5cd0        | a blocking MLNOTIFY dialog is up
     .equ LAYER_PUSH,  0x40031494
     .equ LAYER_POP,   0x4003146c
@@ -408,9 +407,8 @@ cl_enter:
 ce_tear:
     jsr     BANK_TEARDOWN               | no window: pop the layers it pushed directly
 ce_noundo:
-    moveq   #1,%d0                      | C2-N: opened by a gesture from outside -- its [YES] closes Clyps again
-    move.b  %d0,cl_qopen                | (cl_k_yes; cleared at the UI tail once the chord is let go)
-    clr.b   cl_qtouch
+    moveq   #1,%d0                      | C2-O (the author, 2026-11-27): the opening chord is still held -- [YES] and
+    move.b  %d0,cl_qopen                | the trigs do nothing until both its keys are let go (the UI tail clears it)
     moveq   #2,%d0
     move.l  %d0,BANK_SEL                | [BANK] release -> dismiss (nothing up: no-op)
     moveq   #1,%d0
@@ -655,6 +653,8 @@ kl_out:
 cl_k_trig:
     FWDCHK
     STKRST
+    tst.b   cl_qopen                    | C2-O: the opening chord still held: nothing (the author)
+    bne.w   kt_out
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.w   kt_out
@@ -766,6 +766,8 @@ kt_out:
 cl_k_yes:
     FWDCHK
     STKRST
+    tst.b   cl_qopen                    | C2-O: the opening chord still held: nothing (the author)
+    bne.w   ky_out
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   ky_out                      | [FUNC]+[YES]: the same, FULL (cl_load / ky_orig read cl_fn)
@@ -773,9 +775,9 @@ cl_k_yes:
     tst.l   PTN_HELD
     beq.b   ky_noptn
     tst.l   BANK_HELD                   | CLYPS 2 (the author, 2026-11-27: back, after C2-8 removed them): the chord +
-    bne.w   kyq_pat                     | [YES] = the playing pattern from the card, [FUNC]+[PTN]+[YES] = it as loaded
+    bne.w   kp_pat                      | [YES] = the playing pattern from the card, [FUNC]+[PTN]+[YES] = it as loaded
     tst.l   FUNC_HELD                   | (ORIG PTN) -- whichever bank is in view (its trig acts on the bank shown)
-    bne.w   kyq_orig
+    bne.w   kp_orig
 .ifdef DJ_TOGGLE
     jmp     DJ_TOGGLE                   | [PTN]+[YES]: DIRECT JUMP on / off (a tail call: our
 .endif                                  | (keycode, event) are its arguments, in place)
@@ -1232,20 +1234,6 @@ tw_o:
 cl_k_page:
     FWDCHK
     rts
-| kyq_pat / kyq_orig: C2-N (the author, 2026-11-27) -- begun outside Clyps (the opening chord, or [FUNC]+[PTN],
-| cl_qopen), the [YES] loads and Clyps closes again; begun inside, it stays.
-kyq_pat:
-    tst.b   cl_qopen
-    beq.w   kp_pat
-    jsr     kp_pat
-    bra.b   kyq_close
-kyq_orig:
-    tst.b   cl_qopen
-    beq.w   kp_orig
-    jsr     kp_orig
-kyq_close:
-    clr.b   cl_qopen
-    jmp     cl_close
 | kp_pat: the [PTN]+[BANK] chord + [YES] -- the playing pattern from the card, wherever the view is (kt_card)
 kp_pat:
     moveq   #0,%d0
@@ -1373,8 +1361,21 @@ ktr_t:
     beq.w   ktr_no                      | ... a Multi's non-member: nothing
     move.l  %d0,%d3                     | ... or, t a member, the whole Multi
 ktr_one:
+    move.l  %d4,%d0                     | C2-O (the author): the same [PTN] / [BANK] + TRACK again = [FUNC]+[NO]
+    addq.l  #1,%d0                      | (kinds 2 / 3: RQ_TRKSEQ / RQ_TRKFULL + 1; G_CARD)
+    swap    %d0
+    clr.w   %d0
+    or.l    %d3,%d0
+    jsr     cl_greps
+    tst.l   %d0
+    bne.w   ktr_no
     jsr     cl_uplay                    | CLYPS 2: for the undo (a later TRACK in the same hold: taken again --
-                                        | before IT; the earlier ones are still on their way)
+    move.l  %d4,%d0                     | before IT; the earlier ones are still on their way)
+    addq.l  #1,%d0
+    swap    %d0
+    clr.w   %d0
+    or.l    %d3,%d0
+    move.l  %d0,cl_lastg
     moveq   #0,%d5
 ktr_l:
     btst    %d5,%d3
@@ -1460,11 +1461,6 @@ cl_k_chord:
     cmpi.l  #0x2f,%d1
     beq.w   kc_bank
 |   [PTN]
-    tst.l   %d0
-    bne.b   kc_pnr
-    tst.b   cl_fpdn                     | C2-N: the release of the [FUNC]+[PTN] that opened Clyps from outside
-    bne.w   fk_rel
-kc_pnr:
     cmpi.l  #1,%d0
     bne.b   kc_pfwd
     tst.b   cl_fn
@@ -3567,7 +3563,15 @@ ty_bpok:
     beq.b   ty_nu
     tst.b   cl_open
     beq.b   ty_nu
+    move.l  %d3,%d0                     | C2-O (the author): the same TRACK(s) + [NO] again = [FUNC]+[NO]
+    ori.l   #G_TEMP,%d0
+    jsr     cl_greps
+    tst.l   %d0
+    bne.w   ty_done
     jsr     cl_uplay
+    move.l  %d3,%d0
+    ori.l   #G_TEMP,%d0
+    move.l  %d0,cl_lastg
 ty_nu:
     jsr     cl_bbeg
     moveq   #0,%d2
@@ -5080,6 +5084,7 @@ cl_uset:
     rts
 | cl_usave (d0 = bank, d1 = pattern): keeps d2-d7/a2-a6. cl_uplay: the pattern you are on.
 cl_uplay:
+    clr.l   cl_lastg                    | C2-O: another load -- no repeat-to-undo left (cl_greps)
     moveq   #0,%d0
     move.b  PLAY_BANK,%d0
     moveq   #0,%d1
@@ -5196,6 +5201,22 @@ up_bx:
     moveq   #1,%d0
     move.l  %d0,RDRAW
     rts
+| cl_greps (d0 = a load gesture: kind << 16 | its tracks): C2-O (the author, 2026-11-27) -- the same TRACK(s) +
+| [NO], [PTN] + TRACK(s) or [BANK] + TRACK(s) again, while its load is the undo there is, does what [FUNC]+[NO] does
+| (cl_undo: UNDO LOAD, then REDO LOAD, by turns, with their toasts) instead of loading again; the load's own toast is
+| for the load. Another load (cl_uplay), a pattern switch or a stock edit (cl_uok) ends it. -> d0 = 1: done.
+    .equ G_TEMP,      0x10000
+cl_greps:
+    cmp.l   cl_lastg,%d0
+    bne.b   gr_no
+    tst.b   cl_uok
+    beq.b   gr_no
+    jsr     cl_undo
+    moveq   #1,%d0
+    rts
+gr_no:
+    moveq   #0,%d0
+    rts
 | cl_undo ([FUNC]+[NO] in Clyps). Nothing to undo (none since the open, or a pattern switch since: cl_uitail resets
 | it) -> "NOTHING TO UNDO" (the author). A card read in progress: nothing (try again). CLYPS 2 (the author, 2026-11-26):
 | it toggles -- the state it replaces goes into the spare set, which becomes the undo set: the next press redoes
@@ -5221,8 +5242,12 @@ cl_undo:
     movea.l %a0,%a4                     | a4 = the undo's set
     move.l  %a4,cl_upset
     jsr     cl_cardvoid
-    jsr     cl_uplay                    | CLYPS 2 (the author, 2026-11-26): the state now -> the spare set: the next
-    clr.b   cl_unew                     | [FUNC]+[NO] puts it back (a redo; then an undo again, and so on)
+    moveq   #0,%d0                      | CLYPS 2 (the author, 2026-11-26): the state now -> the spare set: the next
+    move.b  PLAY_BANK,%d0               | [FUNC]+[NO] puts it back (a redo; then an undo again, and so on) --
+    moveq   #0,%d1                      | cl_usave, not cl_uplay: a repeated load gesture keeps toggling (C2-O)
+    move.b  ACT_PAT,%d1
+    jsr     cl_usave
+    clr.b   cl_unew
 |   in place, as the card's reload of the pattern you are on
     pea     PATSTRIDE
     pea     U_SLAB(%a4)
@@ -8012,18 +8037,12 @@ ut_run:
     clr.b   cl_unew                     | makes the next undo point
     clr.b   cl_uredo
 ut_run2:
-    tst.l   FUNC_HELD                   | C2-N: [FUNC] let go where Clyps does not see it (pressed before it opened)
-    bne.b   ut_fh
-    clr.b   cl_fn
-ut_fh:
-    moveq   #1,%d0
-    cmp.b   cl_qopen,%d0
+    tst.b   cl_qopen                    | C2-O: the opening chord let go (both its keys): [YES] and the trigs work
+    beq.b   ut_qo
+    tst.l   PTN_HELD
     bne.b   ut_qo
-    tst.l   PTN_HELD                    | the opening chord let go: a later [YES] stays in Clyps
-    beq.b   ut_qc
     tst.l   BANK_HELD
     bne.b   ut_qo
-ut_qc:
     clr.b   cl_qopen
 ut_qo:
     tst.b   cl_open
@@ -9076,55 +9095,6 @@ nm_cp:
     subq.l  #1,%d0
     bne.b   nm_cp
     rts
-| cl_fpk: [FUNC]'s sub-map [PTN] record 0x400bf488, press and release (stock: press 0x40061010, the arranger;
-| no release). C2-N (the author, 2026-11-27): outside Clyps, [FUNC]+[PTN] opens Clyps at the press (its header
-| PTN LOAD: ORIGINAL, the originals' grid) so [YES] (ORIG PTN, then Clyps closes) and a trig (that pattern as loaded,
-| Clyps stays) work from outside; released with nothing pressed, Clyps closes and stock's arranger opens -- on the
-| release now, not the press. Refused (the arranger running, a dialog) or Clyps open: stock's press as before.
-cl_fpk:
-    move.l  8(%sp),%d0
-    cmpi.l  #1,%d0
-    beq.b   fk_press
-    tst.l   %d0
-    bne.b   fk_out                      | (hold: nothing, as stock)
-| fk_rel: [PTN]'s release after such a press -- here only once Clyps closed; while it is open the release goes to
-| the top layer's [PTN] record, ours (cl_k_chord branches here).
-fk_rel:
-    tst.b   cl_fpdn
-    beq.b   fk_out
-    clr.b   cl_fpdn
-    tst.b   cl_open
-    beq.b   fk_out                      | its [YES] closed Clyps already
-    moveq   #0,%d0
-    move.b  cl_qopen,%d0
-    clr.b   cl_qopen
-    cmpi.l  #2,%d0
-    bne.b   fk_out
-    tst.b   cl_qtouch
-    bne.b   fk_out                      | a trig (or any Clyps key) while held: Clyps stays
-    jsr     cl_close
-    jmp     ARR_OPEN                    | stock's [FUNC]+[PTN] (a tail call: our (code, event) in place)
-fk_out:
-    rts
-fk_press:
-    tst.b   cl_open
-    bne.b   fk_stock
-    jsr     cl_gate
-    tst.l   %d0
-    beq.b   fk_stock
-    clr.l   -(%sp)                      | 0: [PTN] last, nothing of [BANK]'s to undo
-    jsr     cl_enter
-    addq.l  #4,%sp
-    tst.b   cl_open
-    beq.b   fk_stock                    | no window slot: stock's
-    moveq   #2,%d0
-    move.b  %d0,cl_qopen
-    moveq   #1,%d0
-    move.b  %d0,cl_fpdn
-    move.b  %d0,cl_fn                   | [FUNC] held (pressed before Clyps: its release is stock's -- the UI tail
-    jmp     cl_refresh                  | follows FUNC_HELD); the header / grid of [FUNC]+[PTN]
-fk_stock:
-    jmp     ARR_OPEN
 | cl_stkrst (a key handler's first call; 12(sp) = the event): CLYPS 2 (the author, 2026-11-27) -- a Clyps action
 | press ends stock's undo of its last CLEAR / PASTE (the next [FUNC] + PLAY clears again, not "UNDO PATTERN"), as stock's
 | own edits do: its record 0x460c80f4 and last op 0x460c80f0 cleared, as its undo itself clears them (0x4002ba82). Uses d0.
@@ -9134,7 +9104,6 @@ cl_stkrst:
     bne.b   sr_out
     clr.l   0x460c80f4
     clr.l   0x460c80f0
-    move.b  %d0,cl_qtouch               | C2-N: [FUNC]+[PTN] opened from outside -- something pressed: no arranger
 sr_out:
     rts
 | nm_edit: stock pasted / cleared / undid (the author, 2026-11-27, on C2-J): the view refreshed at the UI tail when open
@@ -10378,9 +10347,9 @@ cl_pclose:  .byte 0                     | a project load: close Clyps at the UI 
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
-cl_qopen:   .byte 0                     | C2-N: Clyps opened by a gesture from outside (1 the chord, 2 [FUNC]+[PTN])
-cl_qtouch:  .byte 0                     | ... a Clyps key pressed since (cl_stkrst)
-cl_fpdn:    .byte 0                     | ... [FUNC]+[PTN]'s press opened it: its release is ours (cl_fpk)
+cl_qopen:   .byte 0                     | C2-O: the chord that opened Clyps is still held ([YES] / trigs: nothing)
+    .even
+cl_lastg:   .long 0                     | C2-O: the last load gesture (kind << 16 | tracks) -- its repeat undoes
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
 cl_nold:    .space NAME_W               | CLYPS 2: cl_nsame's name before
 cl_ldproj:  .byte 0                     | CLYPS 2: the bank load running is a project load (cl_projload)
