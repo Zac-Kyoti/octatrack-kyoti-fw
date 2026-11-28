@@ -415,7 +415,8 @@ ce_tear:
 ce_noundo:
     moveq   #1,%d0                      | C2-O (the author, 2026-11-27): the opening chord is still held -- [YES] and
     move.b  %d0,cl_qopen                | the trigs do nothing until the chord is let go -- either key's release
-                                        | (cl_ptn / cl_bankr; then [PTN] alone + trig is stock's pick, CL43 I5)
+                                        | (cl_k_chord while Clyps is open, cl_ptn / cl_bankr after; then [PTN] alone
+                                        | + trig is stock's pick, CL43 I5)
     moveq   #2,%d0
     move.l  %d0,BANK_SEL                | [BANK] release -> dismiss (nothing up: no-op)
     moveq   #1,%d0
@@ -1463,6 +1464,10 @@ ktr_fwd:
 cl_k_chord:
     FWDCHK
     STKRST
+    tst.l   8(%sp)                      | C2-O: a [PTN] / [BANK] release (with Clyps open the release comes to this top
+    bne.b   kc_nqo                      | layer, not to the handler that took the opening press): the chord is let go
+    clr.b   cl_qopen
+kc_nqo:
     move.l  8(%sp),%d0
     move.l  4(%sp),%d1
     cmpi.l  #0x2f,%d1
