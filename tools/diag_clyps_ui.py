@@ -2552,6 +2552,8 @@ def main(argv):
         R2 = "cl_gsave" in syms and "cl_gview" not in syms   # C2-R only: building a Multi left the active track
         T2 = "cl_cuact" in syms           # C2-T (the author, 2026-11-28): [CUE] toggles the Multi, [NO] does nothing in it,
                                           # [FUNC] + arrows = every member's arrows to one slot (was [CUE] + arrows)
+        W2 = T2 and "ps3_g" not in syms   # C2-W (the author, 2026-11-28): [CUE] + arrows again, the Multi only; [NO]
+                                          # closes Clyps with the Multi showing (hidden, remembered)
         if R2:
             check(grp() == bits and rd(0x80000000, 1) == a0 and sorted(o2) == sorted(m),
                   f"[CUE]+TRACK: members {m}: the active track stays T{a0 + 1} (C2-R; now T{rd(0x80000000, 1) + 1}), "
@@ -2641,14 +2643,14 @@ def main(argv):
         key(CUE, 1)                        # every member its original: [CUE] + the trig of your pattern (CL29:
         tap(rd(0x800065BE, 1))             # [PAGE] restored every member; it does nothing now)
         key(CUE, 0)
-        ak_ = FUNC if T2 else CUE          # held: the arrows move every member's to the same slot
+        ak_ = FUNC if T2 and not W2 else CUE   # held: the arrows move every member's to the same slot
         key(ak_, 1)
         tap(DOWN)
         cq = state()["cur"]
         key(ak_, 0)
         pre = list(bytes(u.mem_read(syms["cl_pre"], 32)))
         check(all(pre[2 * k] & 0x80 and pre[2 * k + 1] == cq for k in m),
-              f"{'[FUNC]' if T2 else '[CUE]'} held + DOWN: every member's arrows on slot {cq + 1} ({[pre[2 * k:2 * k + 2] for k in m]}; "
+              f"{'[FUNC]' if T2 and not W2 else '[CUE]'} held + DOWN: every member's arrows on slot {cq + 1} ({[pre[2 * k:2 * k + 2] for k in m]}; "
               f"the user, 2026-11-06)")
         key(CUE, 1)                        # CL34 (the user, 2026-11-13): [CUE] held, an arrow, [YES] -- the group loads
         tap(DOWN)
@@ -2729,7 +2731,43 @@ def main(argv):
             tap(0x10 + m[0])
             key(CUE, 0)
             check(rd(0x80000000, 1) == m[0] and grp() == 0x100 | (1 << m[0]), f"... T{m[0] + 1} in again: the view on it")
-            if T2:                         # C2-T: [NO] does nothing in the Multi; a [CUE] tap hides / brings it back
+            if W2:                         # C2-W: a [CUE] tap hides / brings it back; [NO] closes Clyps, the Multi hidden
+                g_ = grp()
+                key(FUNC, 1)
+                tap(NO)
+                key(FUNC, 0)
+                check(state()["open"] == 1 and grp() == g_, "[FUNC]+[NO] with the Multi showing: Clyps' undo, the Multi stays")
+                tap(CUE)
+                check(state()["open"] == 1 and grp() == 0 and rd(syms["cl_gsave"], 2) == g_,
+                      f"a [CUE] tap: the Multi hidden, its members remembered ({rd(syms['cl_gsave'], 2):#06x})")
+                pre0 = list(bytes(u.mem_read(syms["cl_pre"], 32)))
+                av = rd(0x80000000, 1)
+                key(FUNC, 1)                   # [FUNC] + arrows: no Multi function any more (C2-T's gone)
+                tap(DOWN)
+                key(FUNC, 0)
+                pre = list(bytes(u.mem_read(syms["cl_pre"], 32)))
+                check(all(pre[2 * k:2 * k + 2] == pre0[2 * k:2 * k + 2] for k in range(16) if g_ >> k & 1 and k != av),
+                      "the Multi hidden, [FUNC] + DOWN: the other members' arrows untouched")
+                tap(CUE)
+                check(grp() == g_ and gmask() == 0x10000 | g_, f"[CUE] again: the Multi back ({grp():#06x})")
+                key(CUE, 1)
+                tap(NO)
+                key(CUE, 0)
+                check(state()["open"] == 1, "[CUE] held + [NO]: nothing, Clyps stays")
+                check(grp() == g_, f"... and the Multi stays ({grp():#06x})")
+                tap(NO)
+                closed_ok("[NO] with the Multi showing: Clyps closes")
+                check(gmask() == 0 and rd(syms["cl_gsave"], 2) == g_, "closed: no group, its members remembered")
+                key(PTN, 1)
+                key(BANK, 1)
+                key(BANK, 0)
+                key(PTN, 0)
+                check(state()["open"] == 1 and grp() == 0, f"Clyps opened again: no Multi up ({grp():#06x})")
+                tap(CUE)
+                check(grp() == g_, f"... [CUE]: the remembered Multi ({grp():#06x})")
+                tap(NO)
+                closed_ok("[NO]")
+            elif T2:                       # C2-T: [NO] does nothing in the Multi; a [CUE] tap hides / brings it back
                 g_ = grp()
                 tap(NO)
                 check(state()["open"] == 1 and grp() == g_, f"[NO] with the Multi showing: nothing ({grp():#06x})")
