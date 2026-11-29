@@ -99,7 +99,7 @@ Clyps uses a small set of conventions. Once you know them, most gestures explain
 | **trigs = slots** | A trig loads that slot of the shown bank. The active pattern's trig puts the original back. |
 | **arrows aim, [YES] fires** | The arrow keys move a pair of arrows over the slots; they're always on screen. [YES] loads what they point at. |
 | **[FUNC] = full** | Adds the sound to whatever you do: [FUNC] + trig, [FUNC] + [YES], [FUNC] + the active pattern's trig. |
-| **[CUE] = Multi** | [CUE] + TRACK builds a Multi group; [CUE] + trig or arrows applies one slot to every member. Slots can be chosen independently per group member, or all members can take the same slot number. |
+| **[CUE] = Multi** | [CUE] + TRACK builds a Multi group; [CUE] + trig or arrows applies one slot to every member. Slots can be chosen independently per group member, or all members can take the same slot number. A [CUE] tap hides the Multi or brings it back. |
 | **[PTN] + [BANK] = the project's pattern** | Opens Clyps. With a trig: that pattern of the shown bank, back from the card. With [YES]: the pattern you're on, back from the card, wherever you're looking. |
 | **[FUNC] + [PTN] = the original pattern** | With [YES] (or the active pattern's trig): the pattern you're on as originally loaded (ORIG PTN), wherever you're looking. With another trig: jump to that pattern of the shown bank as originally loaded. |
 | **[PTN] + trig = pick a pattern** | A stock pattern change to that pattern of the shown bank. Clyps stays open. |
@@ -107,7 +107,7 @@ Clyps uses a small set of conventions. Once you know them, most gestures explain
 | **TRACK + [YES] / [NO] = temp save / temp reload** | Temp save the held track(s), or put the temp save back. Works inside and outside Clyps. |
 | **[FUNC] + [NO] = undo / redo** | Takes back the last load; press again to redo it. |
 | **[PTN] + [YES] = legato on/off** | Turns Direct Jump Kyoti on or off: legato or cued clip launching. |
-| **[NO] = back out** | Hides a Multi, or closes Clyps. |
+| **[NO] = back out** | Closes Clyps. |
 | **page keys = peek** | Hold PLAYBACK, AMP, LFO, FX1 or FX2 to see and tweak that page. |
 | **everything else is stock** | Transport, [FUNC] + TRACK mutes, scenes and crossfader, [MIDI], [FUNC] + [MIDI] (Parts menu), [TEMPO]. |
 
@@ -122,7 +122,8 @@ knobs only work during a peek.
 **Open:** press [PTN] and [BANK] together, in either order. Clyps opens over whatever was on screen, showing the bank of the pattern that's playing. Releasing the keys
 changes nothing. Clyps won't open while the arranger is running or a dialog is waiting for an answer.
 
-**Close:** [NO]. With a Multi, the first [NO] hides the Multi (the next [CUE] brings it back) and the next one closes Clyps. Loading a
+**Close:** [NO], even with a Multi showing: the Multi is hidden and remembered, and Clyps opens without it ([CUE]
+brings it back). Loading a
 project also closes it. Pattern and bank changes don't, and the view stays on the bank you're looking at: it moves only when you page
 ([BANK] + arrows) or pick a pattern in another bank with [BANK] + bank + pattern (§8). A pattern landing never
 moves it.
@@ -144,7 +145,8 @@ highlighted, changed (x), its sequence loaded from A05. (4) Slot 3, named BASS1,
   - `T6 LOAD: TRK SEQ   BNK A`: an audio track (`M6` on the MIDI side).
   - Hold [FUNC] and the label becomes `TRK FULL`.
   - When the arrows are on the active pattern's slot it reads `ORIG TRK SEQ` / `ORIG TRK FULL`.
-  - With a Multi: `MULTI LOAD: TRK SEQS`, `TRKS FULL`, `ORIG SEQS`, `ORIGS FULL`.
+    - With a Multi: `MULTI LOAD: TRK SEQS`, `TRKS FULL`, `ORIG SEQS`, `ORIGS FULL`; with no members yet,
+    `MULTI LOAD: ADD TRKS`.
     - While [PTN] + [BANK] is held: `PTN LOAD: PROJECT`. While [FUNC] + [PTN] is held: `PTN LOAD: ORIGINAL`. While
     [PTN] alone is held: `PTN LOAD: CURRENT`.
   - While [BANK] is held, the bank gets a box.
@@ -262,8 +264,6 @@ load: the slot flashes.
 - **Shared Parts.** A FULL load writes into the Part of the pattern you're on, so other patterns linked to that
   Part hear the new sound too, just as with any Part edit. Clyps keeps track of what each track sounded like
   before, so FULL loads from patterns sharing that Part, and ORIG FULL, still get the right sound.
-- **Pattern changes.** After FULL loads, changing pattern gives those tracks the new pattern's sound at their
-  first trig, as for any other track.
 
 ### 5.3 Originals
 
@@ -377,9 +377,8 @@ So you can flip back and forth without re-aiming:
 A Multi group lets one gesture load several tracks, each with its own clip or all with the same slot.
 
 - **Build it:** hold [CUE] and press TRACK keys to add or remove tracks, audio or MIDI (switch sides with [MIDI]
-  to add MIDI tracks). The header reads `MULTI`. Members' TRACK LEDs light and their tabs are outlined; the active track's
-  tab is filled. Building a Multi doesn't change the active track; if it isn't a member, nothing acts on it while
-  the Multi shows.
+  to add MIDI tracks). The header reads `MULTI`. Until the first member is added it reads `MULTI LOAD: ADD TRKS`. The active track follows the
+  last member you add. Members' TRACK LEDs light, the active member's tab is filled and the others are outlined.
 
   ![The Clyps view with a Multi of T1 to T4 and [FUNC] held: T1's tab filled, T2 to T4 outlined, the header reads MULTI LOAD: TRKS FULL](clyps-group.png)
 
@@ -399,8 +398,10 @@ A Multi group lets one gesture load several tracks, each with its own clip or al
 - **Timing:** each member lands by the usual rules (§5.1). When one press brings in new material on some members
     and puts back on others, they all land together, like a load. Each member keeps its own cue; the view blinks
   the active member's.
-- **Hide it:** [NO] hides the Multi and Clyps stays open; closing Clyps hides it too. Clyps remembers its members:
-  the next [CUE] press brings it back. A project load or power-off forgets it.
+- **Hide it:** tap [CUE] (a quick press, no other key) to hide the Multi; press [CUE] again to bring it back.
+  Holding [CUE], or using it with another key, never hides it. [NO] closes Clyps even with the Multi showing: it
+  is hidden and remembered, and Clyps opens without it. While [CUE] is held, [NO] does nothing. A project load or
+  power-off forgets the Multi.
 - **Note:** [CUE] held with no members loads nothing.
 
 ## 8. Banks, patterns and Direct Jump Kyoti
@@ -491,7 +492,8 @@ replaces the slot's summary in the view.
 | Gesture | In Clyps |
 |---|---|
 | [PTN] + [BANK] | open Clyps |
-| [NO] | hide the Multi ([CUE] brings it back) / close Clyps |
+| [NO] | close Clyps (a showing Multi is hidden and remembered) |
+| [CUE] tap | hide the Multi / bring it back |
 | trig | load that slot (SEQ); the active pattern's trig = ORIG |
 | [FUNC] + trig | load FULL; the active pattern's trig = ORIG FULL |
 | arrows | aim (UP/DOWN through 1–16, LEFT/RIGHT between columns; always on screen) |

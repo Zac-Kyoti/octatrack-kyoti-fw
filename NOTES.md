@@ -41032,3 +41032,8 @@ out/octabam-1202, out/octabam-1195 (in the out/octabam-bp1pc clone).
   clear; Multi hidden and remembered (C2-R); FULL tracks get the new pattern's sound after a pattern change.
 - Left out as undecided: a plain trig with a non-member active track; starting a new Multi after one is hidden.
   Renders unchanged (still valid states).
+- 2026-11-28 (later): manual brought to C2-X (clyps2 25fd89b), still LOCAL: the active track follows the last
+  Multi member added (C2-R reverted, C2-T); a [CUE] TAP hides / brings back the Multi (C2-T/C2-U); [NO] closes
+  Clyps even with a Multi showing, which is hidden and remembered, [CUE] held + [NO] nothing (C2-W); [CUE] +
+  arrows = every member's aim again (C2-W); MULTI LOAD: ADD TRKS with no member (C2-X); §5.2's "pattern changes
+  after FULL loads" bullet dropped (C2-V limits that republish to Clyps' own pattern reloads).
