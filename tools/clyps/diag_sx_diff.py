@@ -21,7 +21,7 @@ def regdiff(x, y):
             for i in d:
                 if runs and i <= runs[-1][1] + 2: runs[-1][1] = i
                 else: runs.append([i, i])
-            out.append((a, [(hex(a + s), x[o + s:o + e + 1].hex(), y[o + s:o + e + 1].hex()) for s, e in runs]))
+            out.append((a, [((hex(a + s) if isinstance(a, int) else f"{a}+{s}"), x[o + s:o + e + 1].hex(), y[o + s:o + e + 1].hex()) for s, e in runs]))
         o += n
     return out
 

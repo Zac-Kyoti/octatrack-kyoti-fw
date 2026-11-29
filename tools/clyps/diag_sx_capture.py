@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DIAGNOSTIC C2-Z (CLYPS 2, 2026-11-29): record the unit's T1 engine-state snapshots from MIDI OUT.
 
-The C2-Z image sends one SysEx per pattern change: F0 7D 43 5A, then 5 x 652 bytes as nibble pairs, F7. Five
+The C2-Z image sends one SysEx per pattern change: F0 7D 43 5A, then 5 x CZ_SZ bytes as nibble pairs, F7. Five
 snapshots: the tick before the change, the change's tick, +1, +4, +24 ticks. Each: a 16-byte header (cl_T, SCLK,
 PLAY_BANK, ACT_PAT, PEND_BANK, PEND_PAT, cl_fdirty, cl_spd[0]) then the regions of cz_tab (patch_clyps.s).
 
@@ -15,10 +15,11 @@ import argparse, struct, sys, time
 import mido
 
 HDR = (0x7d, 0x43, 0x5a)
-CZ_SZ = 652
+CZ_SZ = 800
 TAB = [(0x80000100, 64), (0x80000300, 64), (0x80000810, 72), (0x80000a50, 64), (0x80000c50, 16), (0x80000c94, 16),
        (0x80000db4, 32), (0x80000eb4, 48), (0x800010d4, 20), (0x80001100, 32), (0x80001388, 16), (0x80001508, 16),
-       (0x80001558, 16), (0x80001828, 40), (0x80001900, 8), (0x80003c00, 112)]
+       (0x80001558, 16), (0x80001828, 40), (0x80001900, 8), (0x80003c00, 112),
+       ('cz_cnt', 32), ('cl_spd', 32), ('cl_spp', 16), ('cl_spb', 16), ('cl_cue', 32), ('cl_noskip..cl_spat', 20)]
 NAMES = ["tick before", "change tick", "+1 tick", "+4 ticks", "+24 ticks"]
 
 
