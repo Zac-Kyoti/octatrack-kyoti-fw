@@ -68,6 +68,31 @@ constants). Full gate set NOT run on C2-G; the 52-job lock run of 2026-11-25 is 
    `out/c2q/OCTATRACK_KYOTI_V1.8BC.bin` sha256 `b8befcce…` (`KY18BCC2-Q`) -- the author flashing it 2026-11-28.
    Undo after temp / card reloads: NOTHING TO UNDO when the reload changed nothing (C2-5 rule); the author: no change.
 
+9. **2026-11-28/29 -- the switch glitch after a live FULL load (OPEN, the last item before final).** Hardware (the author):
+   after a Clyps FULL load (slot 11 -> T1, Flex everywhere, LFO AUTO CHANGE off) any Direct Jump / pick A01 -> A05 lets
+   the new Part's settings be heard on the ringing T1 sample just before the switch; a SEQ load does not; SAVE PROJECT +
+   reload of the same data is clean; a stock TRACK PASTE of the same slice on KYOTI V1.8 is clean. The occasional
+   A05 -> A01 pop is Direct Jump's hard cut (also on V1.8 and V1.8C with the saved copy): PARKED as a DJ item after
+   final. Tried and still glitching: C2-V (C2-Q's republish only after Clyps' own pattern reloads, cl_prwt -- kept),
+   C2-Y1 (stock's per-track re-resolve bit 0x80001902 set at the publish), C2-Y2 (stock's whole-Part apply from the UI
+   tail after the landing, as TRACK PASTE's end 0x4002b59a). ot_emu on the author's own project (RIG on
+   otdemo_card.img = the OT DEMO export; cl_exec(10) with cl_fn=1 and the active track poked to T1) shows the live FULL
+   load and the card-like control BIT-IDENTICAL across the switch; the only state a live FULL leaves (0x80000000..0x2000,
+   0x80003c00, 0x46c76000, the Part) is running accumulators (0x80000a8e low byte, 0x80001104.., 0x80003c01..). At a stock
+   switch only the light apply 0x40009e00 runs; the UI task's 0x14/0x15 messages trigger no apply. Stock's TRACK PASTE
+   never uses TRK_APPLY (it ends with 0x40009094); TRK_APPLY is stock's stopped-machine-change path, the playing one sets
+   bit t of 0x80001902 (voice start 0x4000c060: FX types + the same-Part re-read 0x4000c42c; the full resolve with scenes
+   0x4000c0b4 needs the voice's stored bank/Part 0x8000182a+t / 0x80001832+t to differ). The DRAM arena (0x40a955e0..
+   0x414c45e0, carved from the flex pool: tools/dram/dram.py patches all 23 pool-base sites + the 4 counts) overlaps
+   nothing. NEXT: diagnostic C2-Z (`.set DIAG_SX,1` at build; `out/c2z/`, sha256 `c56a4d82…`, `KY18BCC2-Z`): five
+   snapshots of T1's engine state around every pattern change sent as SysEx over MIDI OUT; capture with
+   tools/clyps/diag_sx_capture.py, compare live FULL vs the saved copy with diag_sx_diff.py (out/c2z/README_C2Z.md).
+   Emulator-validated (three sets per run, no hang). Multi UI since C2-T: [CUE] tap toggles the Multi (C2-U tap-only),
+   [CUE] held + arrows = members' arrows to one slot (C2-W, pre-C2-T rule), [NO] alone closes Clyps with the Multi hidden
+   and remembered (C2-W), header `MULTI LOAD: ADD TRKS` with no member (C2-X). C2-V lock set 52/52 (known failures
+   only), UI gates U/3/M PASS on C2-T and C2-W. Two short branches widened for C2-Z (kl_out, lo_out): a plain build is
+   now `67a5643e…`, functionally C2-X.
+
 **Status:** built as test images `C2-2` (2026-11-25), not flashed. Worktree `../octatrack-kyoti-fw-clyps2`,
 branch `clyps2`, from origin/main `211055b` (CLYPS CL47c FINAL). The promoted CLYPS on `main` is untouched;
 this branch replaces it only if the author promotes it.
