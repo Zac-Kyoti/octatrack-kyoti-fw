@@ -4587,6 +4587,11 @@ fo_t:
     cmpi.l  #8,%d6
     bcc.b   fo_m
     jsr     TRK_APPLY
+.ifdef DIAG_RES
+    move.b  0x80001902,%d0              | DIAGNOSTIC C2-Y1: stock's re-resolve bit too (its machine / sample change
+    bset    %d6,%d0                     | handler 0x40043c6c, playing): the voice re-reads its setup at its next trig
+    move.b  %d0,0x80001902
+.endif
     bra.b   fo_pub
 fo_m:
     bsr.w   cl_mapply
@@ -6415,6 +6420,9 @@ pq_mn:
     bne.b   pq_m
     jsr     PICKUP_SET                  | a new machine: stock's PICKUP setup (it reads the UI bank), once
 pp_ref:
+.ifdef DIAG_FA
+    jsr     cl_diagfa                   | DIAGNOSTIC C2-Y2
+.endif
     moveq   #1,%d0
     move.l  %d0,RDRAW
     pea     -1
@@ -7137,6 +7145,23 @@ cl_fdmark:
     move.b  %d0,(%a0,%d6.l)
 fm_out:
     rts
+.ifdef DIAG_FA
+| cl_diagfa: DIAGNOSTIC C2-Y2 -- finish a FULL landing as stock's TRACK PASTE does (0x4002b590..0x4002b59a).
+cl_diagfa:
+    jsr     cl_live                     | DIAGNOSTIC C2-Y2: finish as stock's TRACK PASTE does (0x4002b590..0x4002b59a):
+    move.l  #TRAILER+7,%d0              | the whole-Part apply 0x40009094(UI bank, the playing pattern's Part)
+    moveq   #0,%d1
+    move.b  (%a0,%d0.l),%d1
+    andi.l  #3,%d1
+    move.l  %d1,-(%sp)
+    moveq   #0,%d0
+    move.b  UI_BANK,%d0
+    move.l  %d0,-(%sp)
+    jsr     0x40009094
+    addq.l  #8,%sp
+    rts
+.endif
+
 | cl_parmall (cl_spdo, a pattern change): every marked track not already waiting for a publish -> the playing
 | pattern's Part at its first trig; an audio track whose machine there is not the one it has: restarted with it.
 | Keeps d2-d7.
@@ -7315,6 +7340,11 @@ sp_a:
     move.l  %d0,-(%sp)
     jsr     TRK_APPLY
     lea     12(%sp),%sp
+.ifdef DIAG_RES
+    move.b  0x80001902,%d0              | DIAGNOSTIC C2-Y1: stock's re-resolve bit too (its machine / sample change
+    bset    %d6,%d0                     | handler 0x40043c6c, playing): the voice re-reads its setup at its next trig
+    move.b  %d0,0x80001902
+.endif
     lea     cl_spp,%a0                  | C2-Q: a sound Clyps published itself (cl_fdmark)
     move.b  (%a0,%d6.l),%d0
     jmp     cl_fdmark
