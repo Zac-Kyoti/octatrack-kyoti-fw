@@ -4600,8 +4600,7 @@ fo_m:
     bsr.w   cl_mapply
 fo_pub:
     lea     12(%sp),%sp
-    move.l  %d4,%d0                     | C2-Q: a sound Clyps published itself (cl_fdmark)
-    jsr     cl_fdmark
+    jsr     cl_fdmark                   | C2-Q: a sound Clyps published itself
 fo_pubd:
     lea     cl_postf,%a0
     moveq   #1,%d0
@@ -7133,29 +7132,11 @@ mp_inf:
 | new pattern's Part published by Clyps too, the way a FULL load's sound lands: at the track's first trig (cl_spd
 | 0xffff, cl_ftrig / cl_spwait), its machine restarted only when it differs from the one Clyps last published --
 | never stock's whole-Part apply (C2-L / C2-M: the author's timing regression).
-| cl_fdmark (d6 = t, d0 = the Part index it published from; PLAY_BANK's): the mark, and an audio track's machine.
-| Uses d0-d1/a0.
+| cl_fdmark (d6 = t): the mark. Uses d1.
 cl_fdmark:
     move.w  cl_fdirty,%d1
     bset    %d6,%d1
     move.w  %d1,cl_fdirty
-    cmpi.l  #8,%d6
-    bcc.b   fm_out
-    andi.l  #3,%d0
-    move.l  #PARTSZ,%d1
-    muls.l  %d1,%d0
-    move.l  %d0,-(%sp)
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    move.l  #BANKSTRIDE,%d1
-    muls.l  %d1,%d0
-    add.l   (%sp)+,%d0
-    movea.l #BLOB+PART_OFF,%a0
-    adda.l  %d0,%a0
-    move.b  0x22(%a0,%d6.l),%d0         | its machine
-    lea     cl_emach,%a0
-    move.b  %d0,(%a0,%d6.l)
-fm_out:
     rts
 .ifdef DIAG_FA
 | cl_diagfa: DIAGNOSTIC C2-Y2 -- finish a FULL landing as stock's TRACK PASTE does (0x4002b590..0x4002b59a).
@@ -7176,9 +7157,14 @@ cl_diagfa:
 
 
 
-| cl_parmall (cl_spdo, a pattern change): every marked track not already waiting for a publish -> the playing
-| pattern's Part at its first trig; an audio track whose machine there is not the one it has: restarted with it.
-| Keeps d2-d7.
+| cl_parmall (cl_spdo, a pattern change Clyps' own pattern reload cued, cl_prwt): every marked track gets the new
+| pattern's Part. C2-AA (the author's switch glitch, 2026-11-29; the unit's C2-Z3 counters: this publish, a TRK_APPLY
+| at the track's first trig on the sequencer's tick, ~900 samples ahead of the audio, put the new Part on the ringing
+| sample): an audio track's voice forgets its bank / Part instead -- 0x8000182a / 0x80001832 + t (voice start
+| 0x4000bf3a: the full re-read from the Part, 0x4000c0b4) and 0x8000183a / 0x80001842 + t (0x4000c9fe: its setup,
+| 0x4000ca30) -- so stock's own voice code reloads it at its next trig, as at any switch to another Part, on stock's
+| timing (a reload can rewrite the very Part that plays: stock would never re-read it). A MIDI track: published at its
+| first trig as before (cl_mapply). Keeps d2-d7.
 cl_parmall:
     lea     -8(%sp),%sp
     movem.l %d2-%d3,(%sp)
@@ -7191,7 +7177,23 @@ cl_parmall:
 pa_l:
     move.w  cl_fdirty,%d0
     btst    %d2,%d0
-    beq.w   pa_n
+    beq.b   pa_n
+    cmpi.l  #8,%d2
+    bcc.b   pa_m
+    moveq   #-1,%d0                     | audio: the voice's bank / Part forgotten (stock re-reads at its trig)
+    lea     0x8000182a,%a0
+    move.b  %d0,(%a0,%d2.l)
+    lea     0x80001832,%a0
+    move.b  %d0,(%a0,%d2.l)
+    lea     0x8000183a,%a0
+    move.b  %d0,(%a0,%d2.l)
+    lea     0x80001842,%a0
+    move.b  %d0,(%a0,%d2.l)
+.ifdef DIAG_SX
+    addq.l  #1,cz_cnt+24                | C2-Z3: count (audio forgets)
+.endif
+    bra.b   pa_n
+pa_m:
     move.l  %d2,%d1
     add.l   %d1,%d1
     lea     cl_spd,%a0
@@ -7200,7 +7202,7 @@ pa_l:
     moveq   #-1,%d0
     move.w  %d0,(%a0,%d1.l)             | armed: its first trig (cl_spdo)
 .ifdef DIAG_SX
-    addq.l  #1,cz_cnt+4                | C2-Z3: count
+    addq.l  #1,cz_cnt+4                 | C2-Z3: count
 .endif
     lea     cl_spp,%a0
     move.b  %d3,(%a0,%d2.l)
@@ -7209,30 +7211,10 @@ pa_l:
     move.b  %d0,(%a0,%d2.l)
     moveq   #1,%d0
     move.b  %d0,cl_spn
-    cmpi.l  #8,%d2
-    bcc.b   pa_n
-    move.l  %d3,%d0
-    move.l  #PARTSZ,%d1
-    muls.l  %d1,%d0
-    move.l  %d0,-(%sp)
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    move.l  #BANKSTRIDE,%d1
-    muls.l  %d1,%d0
-    add.l   (%sp)+,%d0
-    movea.l #BLOB+PART_OFF,%a0
-    adda.l  %d0,%a0
-    move.b  0x22(%a0,%d2.l),%d0         | its machine in the new Part
-    lea     cl_emach,%a1
-    cmp.b   (%a1,%d2.l),%d0
-    beq.b   pa_n
-    move.b  cl_spr,%d1
-    bset    %d2,%d1
-    move.b  %d1,cl_spr
 pa_n:
     addq.l  #1,%d2
     cmpi.l  #16,%d2
-    bne.w   pa_l
+    bne.b   pa_l
     movem.l (%sp),%d2-%d3
     addq.l  #8,%sp
     rts
@@ -7368,9 +7350,7 @@ sp_a:
     bset    %d6,%d0                     | handler 0x40043c6c, playing): the voice re-reads its setup at its next trig
     move.b  %d0,0x80001902
 .endif
-    lea     cl_spp,%a0                  | C2-Q: a sound Clyps published itself (cl_fdmark)
-    move.b  (%a0,%d6.l),%d0
-    jmp     cl_fdmark
+    jmp     cl_fdmark                   | C2-Q: a sound Clyps published itself
 sp_m:
     move.l  %d6,%d0
     subq.l  #8,%d0
@@ -7384,9 +7364,7 @@ sp_m:
     move.l  %d0,-(%sp)
     jsr     cl_mapply
     lea     12(%sp),%sp
-    lea     cl_spp,%a0                  | C2-Q: a sound Clyps published itself (cl_fdmark)
-    move.b  (%a0,%d6.l),%d0
-    jmp     cl_fdmark
+    jmp     cl_fdmark                   | C2-Q: a sound Clyps published itself
 
     ROMSEC
     .section .dram,"ax"                 | (the UI task; the standalone cave is full)
@@ -10679,7 +10657,6 @@ cl_oldlnk:  .byte 0                     | ... the link that was sounding
 cl_fsame:   .byte 0                     | cl_fullone: this slice is already the source's (nothing to publish)
 cl_spn:     .byte 0                     | a landed slice waits for its step (cl_spdo)
 cl_parm:    .byte 0                     | C2-Q: a pattern change -- the marked tracks' publishes to arm (cl_parmall)
-cl_emach:   .space 8                    | ... per audio track: the machine Clyps last published
     .even
 cl_fdirty:  .short 0                    | ... the tracks whose sound Clyps published itself (bit t, MIDI 8..15)
 cl_prwt:    .short 0xffff               | C2-V: the pattern Clyps' own pattern reload cued (bank << 8 | N; 0xffff none)
