@@ -813,7 +813,7 @@ ky_out:
     rts
 
 | [NO]: close Clyps (the only key that does). [FUNC]+[NO]: nothing (temp reload lives outside).
-| With a group (scope §1.9): dismiss the group instead (C2-R: hidden, its members remembered); Clyps stays.
+| With a group (scope §1.9): dismiss the group instead; Clyps stays.
 cl_k_no:
     STKRST
     move.l  8(%sp),%d0
@@ -822,40 +822,60 @@ cl_k_no:
     clr.b   cl_flash
     tst.b   cl_fn
     bne.w   cl_undo                     | CLYPS 2: [FUNC]+[NO] = undo the last load
-    tst.w   cl_grp
+    tst.w   cl_grp                      | C2-T (the author): the Multi showing -- [NO] does nothing ([CUE] hides it)
     beq.w   cl_close
-    clr.w   cl_grp
-    jsr     cl_flstop
-    jsr     cl_gupd
-    bra.w   cl_draw
+    rts
 kn_out:
     rts
 
 | [CUE] 0x2a in Clyps (scope §1.9): not stock's cue. While it is held the group can change ([CUE] +
 | TRACK, cl_k_cuet: our sub-map cl_csub, chained after stock's 0x400bf2a0, wins) and the header
 | reads MULTI; the tab and the active LED colours show the members only. Press and release.
+| C2-T (the author, 2026-11-28): [CUE] toggles the Multi -- pressed with it showing and let go with nothing done
+| while held (no TRACK, trig or [YES]: cl_cuact), it hides; pressed with it hidden, the remembered one is back
+| (cl_gsave); none remembered: built as before. Its members stay remembered until a project load.
 cl_k_cue:
     FWDCHK
     STKRST
     clr.b   cl_flash
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
-    bne.b   kq_ns
-    tst.w   cl_grp                      | C2-R (the author, 2026-11-28): no Multi showing, one remembered -- it is
-    bne.b   kq_ns                       | back, every member it had ([NO] only hid it)
-    move.w  cl_gsave,%d0
+    bne.b   kq_rel
+    clr.b   cl_cuact                    | (cl_stkrst marks every other press while it is held)
+    moveq   #0,%d0
+    move.w  cl_grp,%d0
+    sne     %d1
+    move.b  %d1,cl_cuon                 | it was showing at the press
+    tst.w   %d0
+    bne.b   kq_hold
+    move.w  cl_gsave,%d0                | hidden: the remembered one back
     move.w  %d0,cl_grp
+kq_hold:
     moveq   #1,%d0
-kq_ns:
-    cmpi.l  #1,%d0
-    seq     %d0
     move.b  %d0,cl_cuh
     jsr     cl_gupd
     bra.w   cl_draw
+kq_rel:
+    tst.l   %d0
+    bne.b   kq_out                      | (hold)
+    clr.b   cl_cuh
+    tst.b   cl_cuon
+    beq.b   kq_up
+    tst.b   cl_cuact
+    bne.b   kq_up
+    clr.w   cl_grp                      | a tap with the Multi showing: hidden (remembered)
+    jsr     cl_flstop
+kq_up:
+    jsr     cl_gupd
+    bra.w   cl_draw
+kq_out:
+    rts
 
 | [CUE] held + TRACK n: track n (MIDI n + 8 on the MIDI side) in / out of the group. Press only.
-| C2-R (the author, 2026-11-28): the active track stays where it was (was: an added track became it, 2026-11-04);
-| a non-member active track is acted on by nothing while the Multi shows. The members are remembered (cl_gsave).
+| The view follows the group (the user, 2026-11-04): an added track is selected; after a removal,
+| the newest remaining member on the side you are on, else the track you were on before the group
+| began (same side only), else no change. Never switches sides: the screen and the device's side
+| must agree. cl_gord = the members in add order (cl_gn entries, newest last).
 cl_k_cuet:
     jsr     cl_under                    | a menu over Clyps: stock's [CUE] + TRACK (its sub-map 0x400bf2a0)
     tst.l   %d0
@@ -864,7 +884,7 @@ cl_k_cuet:
 kcu_ours:
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
-    bne.b   kcu_out
+    bne.w   kcu_out
     clr.b   cl_flash
     jsr     cl_flstop
     move.l  4(%sp),%d0
@@ -873,13 +893,35 @@ kcu_ours:
     beq.b   kcu_t
     addq.l  #8,%d0
 kcu_t:
+    move.l  %d2,-(%sp)
+    move.l  %d0,%d2                     | d2 = t
+    jsr     cl_gdrop                    | t out of the add order (in again below when added)
     moveq   #0,%d1
     move.w  cl_grp,%d1
-    bchg    %d0,%d1
+    bne.b   kcu_tg
+    clr.b   cl_gn                       | the group begins: a fresh order, and where you were
+    jsr     cl_trk
+    move.b  %d0,cl_gpre
+kcu_tg:
+    bchg    %d2,%d1
     move.w  %d1,cl_grp
-    move.w  %d1,cl_gsave                | C2-R: remembered (a [NO] hides it, [CUE] brings it back)
+    btst    %d2,%d1
+    beq.b   kcu_v                       | removed
+    moveq   #0,%d0
+    move.b  cl_gn,%d0
+    lea     cl_gord,%a0
+    move.b  %d2,(%a0,%d0.l)
+    addq.l  #1,%d0
+    move.b  %d0,cl_gn
+kcu_v:
+    move.w  cl_grp,%d0                  | C2-T: remembered (cl_k_cue brings it back)
+    move.w  %d0,cl_gsave
+    moveq   #1,%d0
+    move.b  %d0,cl_cuact                | ... and no toggle at [CUE]'s release
+    jsr     cl_gview
+    move.l  (%sp)+,%d2
     jsr     cl_gupd
-    bra.w   cl_refresh
+    bra.w   cl_refresh                  | the view may have moved
 kcu_out:
 cl_k_nop:
     rts
@@ -1045,6 +1087,69 @@ kqpk_encs:
 kqe_set:
     move.l  %a0,cl_layer+8
     jmp     0x4003125c
+
+| cl_gdrop: track d2 out of cl_gord. Keeps d2. Uses d0, d1, a0, a1.
+cl_gdrop:
+    lea     cl_gord,%a0
+    movea.l %a0,%a1                     | write pointer
+    moveq   #0,%d0                      | read index
+gd_l:
+    cmp.b   cl_gn,%d0
+    bcc.b   gd_end
+    move.b  (%a0,%d0.l),%d1
+    cmp.b   %d1,%d2
+    beq.b   gd_skip
+    move.b  %d1,(%a1)+
+gd_skip:
+    addq.l  #1,%d0
+    bra.b   gd_l
+gd_end:
+    move.l  %a1,%d0
+    sub.l   %a0,%d0
+    move.b  %d0,cl_gn
+    rts
+
+| cl_gview: select the group's view track -- the newest member (cl_gord, from the end) on the side
+| you are on, else cl_gpre if it is on this side, else nothing. Selects only on a change, through
+| stock's TRK_SELECT. Keeps d2-d7. Uses d0, d1, a0, a1.
+cl_gview:
+    move.l  %d3,-(%sp)
+    moveq   #0,%d1
+    tst.l   MIDI_MODE
+    beq.b   gv_s
+    moveq   #8,%d1                      | d1 = this side's bit 3
+gv_s:
+    moveq   #0,%d0
+    move.b  cl_gn,%d0
+    lea     cl_gord,%a0
+gv_l:
+    subq.l  #1,%d0
+    bmi.b   gv_pre
+    moveq   #0,%d3
+    move.b  (%a0,%d0.l),%d3
+    eor.l   %d1,%d3
+    btst    #3,%d3
+    bne.b   gv_l                        | the other side's member: skip it
+    eor.l   %d1,%d3                     | d3 = the track
+    bra.b   gv_try
+gv_pre:
+    moveq   #0,%d3
+    move.b  cl_gpre,%d3
+    move.l  %d3,%d0
+    eor.l   %d1,%d0
+    btst    #3,%d0
+    bne.b   gv_out                      | it was on the other side: stay
+gv_try:
+    jsr     cl_trk
+    cmp.l   %d3,%d0
+    beq.b   gv_out
+    andi.l  #7,%d3
+    move.l  %d3,-(%sp)
+    jsr     TRK_SELECT
+    addq.l  #4,%sp
+gv_out:
+    move.l  (%sp)+,%d3
+    rts
 
 | cl_gmask = 0 without a group, else 0x10000 | the members (bit t, MIDI 8..15): the painters' test
 | (cl_act4 / cl_act5). A group = [CUE] held or members picked, while Clyps is open. Then the track
@@ -3681,8 +3786,8 @@ pl_counted:
 pl_proj:                                | retaken, cl_ldexit)
     moveq   #1,%d0
     move.b  %d0,cl_ldproj
-    clr.w   cl_gsave                    | C2-R: a project load forgets the remembered Multi
     clr.w   cl_fdirty                   | C2-Q: a project load -- every sound stock's again
+    clr.w   cl_gsave                    | C2-T: and the remembered Multi
     movea.l #NAMES,%a0                  | a project load: the names go (they live in memory only, for
     move.l  #(4096*NAME_W+16*NAME_W+4096*NAME_W)/4,%d0 | now) -- every sequence's, every saved one's, and the
                                         | names as loaded (NAMESNAP, right after: a bank this load does not
@@ -5930,15 +6035,19 @@ tq_orig:
 
 | cl_pshow: an arrow moved the arrows -- into the track's record (a Multi with [CUE] held: every member's). Uses d0.
 cl_pshow:
-    tst.b   cl_cuh                      | [CUE] held with a group: every member's arrows to this slot (the
-    beq.b   ps3_one                     | user, 2026-11-06: one slot for all, as before -- best of both)
-    tst.w   cl_grp
+    tst.l   FUNC_HELD                   | C2-T (the author, 2026-11-28): [FUNC] + arrows (was [CUE] + arrows) -- every
+    beq.b   ps3_one                     | member's arrows to this slot: the Multi's, or with it hidden the remembered
+    move.w  cl_grp,%d0                  | members' (and the active track's)
+    bne.b   ps3_g
+    move.w  cl_gsave,%d0
     beq.b   ps3_one
+ps3_g:
     move.l  %d2,-(%sp)
+    move.l  %d3,-(%sp)
+    move.l  %d0,%d3
     moveq   #0,%d2
 ps3_l:
-    move.w  cl_grp,%d0
-    btst    %d2,%d0
+    btst    %d2,%d3
     beq.b   ps3_n
     move.l  %d2,%d0
     jsr     cl_psave
@@ -5946,8 +6055,8 @@ ps3_n:
     addq.l  #1,%d2
     cmpi.l  #16,%d2
     bne.b   ps3_l
+    move.l  (%sp)+,%d3
     move.l  (%sp)+,%d2
-    rts
 ps3_one:
     jsr     cl_trk                      | [CUE] up: the active track's record only (each member its own)
     jmp     cl_psave
@@ -8077,6 +8186,17 @@ ut_box:
     jsr     LED_PAINT
     addq.l  #4,%sp
 ut_pat:
+    tst.w   cl_grp                      | a group, [CUE] up: the active track must be a member -- a side
+    beq.b   ut_pm                       | switch onto another one goes to the newest member on that side
+    tst.b   cl_cuh                      | (cl_gview; the user, 2026-11-06)
+    bne.b   ut_pm
+    jsr     cl_trk
+    move.w  cl_grp,%d1
+    btst    %d0,%d1
+    bne.b   ut_pm
+    move.l  %d2,-(%sp)
+    jsr     cl_gview
+    move.l  (%sp)+,%d2
 ut_pm:
     jsr     cl_trk                      | the active track changed under Clyps -- the [MIDI] key
     cmp.b   cl_lastt,%d0                | (audio <-> MIDI side) is not ours: the view and grid follow
@@ -9096,6 +9216,7 @@ cl_stkrst:
     bne.b   sr_out
     clr.l   0x460c80f4
     clr.l   0x460c80f0
+    move.b  %d0,cl_cuact                | C2-T: a press while [CUE] is held: no Multi toggle at its release
 sr_out:
     rts
 | nm_edit: stock pasted / cleared / undid (the author, 2026-11-27, on C2-J): the view refreshed at the UI tail when open
@@ -10338,7 +10459,9 @@ cl_fcode:   .short 0                    | the load confirmation's slot: bank << 
 cl_pclose:  .byte 0                     | a project load: close Clyps at the UI tail
             .byte 0
 cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15 (scope §1.9)
-cl_gsave:   .short 0                    | C2-R: the members remembered across [NO] / closing Clyps (a project load: 0)
+cl_gsave:   .short 0                    | C2-T: the members remembered across hiding / closing Clyps (a project load: 0)
+cl_cuon:    .byte 0                     | ... the Multi showed at [CUE]'s press
+cl_cuact:   .byte 0                     | ... something was pressed while [CUE] was held
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
 cl_qopen:   .byte 0                     | C2-O: the chord that opened Clyps is still held ([YES] / trigs: nothing)
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
@@ -10354,6 +10477,9 @@ cl_uchg:    .byte 0                     | ... and its load changed something (cl
             .align 2
 cl_upset:   .long 0
 cl_cuh:     .byte 0                     | [CUE] held (our own press / release record)
+cl_gn:      .byte 0                     | cl_gord's entries
+cl_gpre:    .byte 0                     | the track (0..15) you were on when the group began
+cl_gord:    .space 16                   | the group's members in add order, newest last (cl_k_cuet)
 cl_open:    .byte 0
 cl_sbank:   .byte 0                     | the select box's bank (cl_cur its slot, 16 = ORIG)
 cl_bank:    .byte 0
