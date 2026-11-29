@@ -616,7 +616,7 @@ cl_k_lr:
     STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
-    bne.b   kl_out
+    bne.w   kl_out
     jsr     cl_hstate                   | CL43 (B2): as cl_k_ud
     btst    #1,%d0
     bne.b   kl_out
@@ -2731,7 +2731,7 @@ lo_go:
     moveq   #1,%d0                      | a batch: its UI side once, at cl_bend
     lsl.l   %d3,%d0
     or.l    %d0,cl_batm
-    bra.b   lo_out
+    bra.w   lo_out
 lo_post:
     move.l  %d3,-(%sp)
     jsr     cl_post_ui
@@ -6471,6 +6471,9 @@ la_run:
     move.l  cl_T,%d0
     addq.l  #1,%d0
     move.l  %d0,cl_T                    | CL25: running ticks (cl_creset notes the trig conditions' resets)
+.ifdef DIAG_SX
+    jsr     cz_tick                     | DIAGNOSTIC C2-Z: T1's engine state around a pattern change, out as SysEx
+.endif
     moveq   #0,%d0                      | C2-Q: the playing pattern changed to the one Clyps' own pattern reload
     move.b  PLAY_BANK,%d0               | cued (cl_prwt, C2-V) and Clyps published sounds itself since the
     lsl.l   #8,%d0                      | project load (cl_fdirty): those tracks get the new pattern's Part at
@@ -7161,6 +7164,8 @@ cl_diagfa:
     addq.l  #8,%sp
     rts
 .endif
+
+
 
 | cl_parmall (cl_spdo, a pattern change): every marked track not already waiting for a publish -> the playing
 | pattern's Part at its first trig; an audio track whose machine there is not the one it has: restarted with it.
@@ -8117,6 +8122,9 @@ cl_uitail:
     jsr     BP_UITAIL                   | KYOTI V1.8BC: BLACKPYRAMIDS_303's net first (the site is ours: SUPERSEDE)
 .endif
     clr.b   cl_dpend                    | CL39c: the UI tick may post again
+.ifdef DIAG_SX
+    jsr     cz_send                     | DIAGNOSTIC C2-Z: a captured set goes out over MIDI OUT
+.endif
     jsr     cl_hrel                     | CL47 (the user, 2026-11-24): a chord let go ends its toast and header
     jsr     cl_pkt                      | CL39b: what the UI tick asked for, drawn here in the sys task: a peek's
     tst.b   cl_drq                      | deferred return, the blink / flash phases (cl_dreq)
@@ -10743,6 +10751,131 @@ cl_obuf:    .space 8+PATSTRIDE-0x8e5c    | CLYPS 2: cl_origpat keeps the slab's 
 | the buffers: past the loaded image, uninitialised (dram.build's bss); read only behind a valid
 | mark. The snapshot is every bank as loaded (16 slabs + its Parts each: the Parts are there for
 | FULL restores), so every track's original is always there.
+.ifdef DIAG_SX
+| ================================================================ DIAGNOSTIC C2-Z (2026-11-29): the FULL-then-switch
+| glitch is on the unit only. Five snapshots of T1's engine state (cz_tab) around every pattern change: the tick before
+| (rolling), the change's tick (after DJ_LAND / stock's hand-off in it), +1, +4 and +24 ticks; then the UI tail sends
+| them as one SysEx (F0 7D 'C' 'Z', every byte as two nibbles, F7) through stock's MIDI OUT writer 0x40010bc8(count,
+| ptr). tools/clyps/diag_sx_capture.py records and tools/clyps/diag_sx_diff.py compares two captures.
+    .equ CZ_SZ,       652               | 16-byte header + cz_tab's 636
+    .equ MIDI_TX,     0x40010bc8        | (count, ptr): bytes into the MIDI OUT ring (the MIDI apply's writer)
+    .equ CZ_SNAP,     UNDO_B + U_SZ      | the five snapshots, in the bss (CL_BSS_SIZE grows by them)
+cz_tick:
+    lea     -24(%sp),%sp
+    movem.l %d0-%d2/%a0-%a2,(%sp)
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    lsl.l   #8,%d0
+    move.b  ACT_PAT,%d0
+    move.b  cz_state,%d1
+    bne.b   cz_t1
+    cmp.w   cl_spat,%d0                 | (cl_spat still holds the previous tick's pattern here)
+    beq.b   cz_roll
+    lea     CZ_SNAP+CZ_SZ,%a0           | the change's tick
+    bsr.b   cz_cap
+    moveq   #1,%d0
+    move.b  %d0,cz_state
+    clr.b   cz_tk
+    bra.b   cz_out
+cz_roll:
+    lea     CZ_SNAP,%a0                 | the tick before (rolling)
+    bsr.b   cz_cap
+    bra.b   cz_out
+cz_t1:
+    cmpi.b  #1,%d1
+    bne.b   cz_out                      | 2: waiting for the UI tail to send
+    move.b  cz_tk,%d1
+    addq.l  #1,%d1
+    move.b  %d1,cz_tk
+    lea     CZ_SNAP+2*CZ_SZ,%a0
+    cmpi.b  #1,%d1
+    beq.b   cz_do
+    lea     CZ_SNAP+3*CZ_SZ,%a0
+    cmpi.b  #4,%d1
+    beq.b   cz_do
+    lea     CZ_SNAP+4*CZ_SZ,%a0
+    cmpi.b  #24,%d1
+    bne.b   cz_out
+    moveq   #2,%d0
+    move.b  %d0,cz_state
+cz_do:
+    bsr.b   cz_cap
+cz_out:
+    movem.l (%sp),%d0-%d2/%a0-%a2
+    lea     24(%sp),%sp
+    rts
+| cz_cap (a0 = the snapshot): the header, then cz_tab's regions. Uses d0-d1/a0-a2.
+cz_cap:
+    move.l  cl_T,(%a0)+
+    move.l  SCLK,(%a0)+
+    move.b  PLAY_BANK,(%a0)+
+    move.b  ACT_PAT,(%a0)+
+    move.b  PEND_BANK,(%a0)+
+    move.b  PEND_PAT,(%a0)+
+    move.w  cl_fdirty,(%a0)+
+    move.w  cl_spd,(%a0)+
+    lea     cz_tab,%a2
+cz_cl:
+    move.l  (%a2)+,%d0
+    beq.b   cz_cx
+    movea.l %d0,%a1
+    move.l  (%a2)+,%d1
+    lsr.l   #2,%d1
+cz_cc:
+    move.l  (%a1)+,(%a0)+
+    subq.l  #1,%d1
+    bne.b   cz_cc
+    bra.b   cz_cl
+cz_cx:
+    rts
+| cz_send (the UI tail): a ready set out as SysEx, then the rolling capture resumes.
+cz_send:
+    move.b  cz_state,%d0
+    cmpi.b  #2,%d0
+    bne.b   cz_sx
+    lea     -12(%sp),%sp
+    movem.l %d2/%a2-%a3,(%sp)
+    pea     cz_hdr
+    pea     4
+    jsr     MIDI_TX
+    addq.l  #8,%sp
+    lea     CZ_SNAP,%a2
+    lea     cz_two,%a3
+    move.l  #5*CZ_SZ,%d2
+cz_sl:
+    moveq   #0,%d0
+    move.b  (%a2)+,%d0
+    move.l  %d0,%d1
+    lsr.l   #4,%d1
+    andi.l  #15,%d0
+    move.b  %d1,(%a3)
+    move.b  %d0,1(%a3)
+    move.l  %a3,-(%sp)
+    pea     2
+    jsr     MIDI_TX
+    addq.l  #8,%sp
+    subq.l  #1,%d2
+    bne.b   cz_sl
+    pea     cz_end
+    pea     1
+    jsr     MIDI_TX
+    addq.l  #8,%sp
+    clr.b   cz_state
+    movem.l (%sp),%d2/%a2-%a3
+    lea     12(%sp),%sp
+cz_sx:
+    rts
+cz_hdr:     .byte 0xf0, 0x7d, 0x43, 0x5a
+cz_end:     .byte 0xf7
+cz_two:     .byte 0, 0
+cz_state:   .byte 0                     | 0 rolling, 1 capturing after a change, 2 a set ready to send
+cz_tk:      .byte 0
+            .align 2
+cz_tab:     .long 0x80000100, 64, 0x80000300, 64, 0x80000810, 72, 0x80000a50, 64, 0x80000c50, 16, 0x80000c94, 16
+            .long 0x80000db4, 32, 0x80000eb4, 48, 0x800010d4, 20, 0x80001100, 32, 0x80001388, 16, 0x80001508, 16
+            .long 0x80001558, 16, 0x80001828, 40, 0x80001900, 8, 0x80003c00, 112, 0
+.endif
+
 cl_bss:
     .equ SNAPB,       cl_bss                    | 16 x BANKSZ: the banks as loaded (the originals)
     .equ SAVED_BASE,  cl_bss + 16*BANKSZ        | 16 x TRAC_A: the saved sequences
@@ -10759,5 +10892,9 @@ cl_bss:
     .equ SHADOW,      CVSAVE + 256*CV_W         | 64 x PARTSZ: the Parts' slices as they were before Clyps (CL29)
     .equ UNDO_A,      SHADOW + 64*PARTSZ        | CLYPS 2: the undo's two sets (cl_usave: U_SZ each)
     .equ UNDO_B,      UNDO_A + U_SZ
+.ifdef DIAG_SX
+    .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + 2*U_SZ + 5*CZ_SZ
+.else
     .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + 2*U_SZ
+.endif
     .global CL_BSS_SIZE, cl_bss
