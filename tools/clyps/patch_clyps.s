@@ -3794,6 +3794,8 @@ pl_proj:                                | retaken, cl_ldexit)
     moveq   #1,%d0
     move.b  %d0,cl_ldproj
     clr.w   cl_fdirty                   | C2-Q: a project load -- every sound stock's again
+    moveq   #-1,%d0
+    move.w  %d0,cl_prwt                 | C2-V
     clr.w   cl_gsave                    | C2-T: and the remembered Multi
     movea.l #NAMES,%a0                  | a project load: the names go (they live in memory only, for
     move.l  #(4096*NAME_W+16*NAME_W+4096*NAME_W)/4,%d0 | now) -- every sequence's, every saved one's, and the
@@ -5824,6 +5826,7 @@ cl_ptnswitch:
     move.b  ACT_PAT,%d0
     cmp.l   %d2,%d0
     beq.b   pw_out
+    move.w  %d2,cl_prwt                 | C2-V: this pattern's Part was rewritten under the engine (cl_fdirty)
 pw_cue:
     jsr     0x4009a404                  | the chain off
     moveq   #15,%d0
@@ -6463,18 +6466,23 @@ la_run:
     move.l  cl_T,%d0
     addq.l  #1,%d0
     move.l  %d0,cl_T                    | CL25: running ticks (cl_creset notes the trig conditions' resets)
-    moveq   #0,%d0                      | C2-Q: the playing pattern changed (any way) and Clyps published sounds
-    move.b  PLAY_BANK,%d0               | itself since the project load (cl_fdirty): those tracks get the new
-    lsl.l   #8,%d0                      | pattern's Part at their first trig (cl_spdo -> cl_parmall)
-    move.b  ACT_PAT,%d0
+    moveq   #0,%d0                      | C2-Q: the playing pattern changed to the one Clyps' own pattern reload
+    move.b  PLAY_BANK,%d0               | cued (cl_prwt, C2-V) and Clyps published sounds itself since the
+    lsl.l   #8,%d0                      | project load (cl_fdirty): those tracks get the new pattern's Part at
+    move.b  ACT_PAT,%d0                 | their first trig (cl_spdo -> cl_parmall)
     cmp.w   cl_spat,%d0
     beq.b   la_nd
     move.w  %d0,cl_spat
-    tst.w   cl_fdirty
-    beq.b   la_nd
+    cmp.w   cl_prwt,%d0                 | C2-V: a stock pick, a DIRECT JUMP jump, a chain: stock's own switch is
+    bne.b   la_nprw                     | right for them (a FULL load wrote the Part; the republish, a TRK_APPLY at
+    tst.w   cl_fdirty                   | the sequencer's tick, ran ~900 samples ahead of the audio's switch, under
+    beq.b   la_nprw                     | the outgoing sample -- the author's switch bug, 2026-11-28)
     moveq   #1,%d0
     move.b  %d0,cl_parm
     move.b  %d0,cl_spn
+la_nprw:
+    moveq   #-1,%d0
+    move.w  %d0,cl_prwt                 | any pattern change ends the wait
 la_nd:
     tst.b   cl_nq
     bne.b   la_any
@@ -10611,6 +10619,7 @@ cl_parm:    .byte 0                     | C2-Q: a pattern change -- the marked t
 cl_emach:   .space 8                    | ... per audio track: the machine Clyps last published
     .even
 cl_fdirty:  .short 0                    | ... the tracks whose sound Clyps published itself (bit t, MIDI 8..15)
+cl_prwt:    .short 0xffff               | C2-V: the pattern Clyps' own pattern reload cued (bank << 8 | N; 0xffff none)
 cl_spat:    .short 0xffff               | ... the playing pattern the tick saw last (bank << 8 | N)
 cl_spr:     .byte 0                     | ... audio tracks whose new machine restarts with it
 cl_spd:     .space 32                   | per track (word): ticks until its slice reaches the engine (0xffff armed at a
