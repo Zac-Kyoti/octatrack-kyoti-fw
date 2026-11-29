@@ -813,7 +813,8 @@ ky_out:
     rts
 
 | [NO]: close Clyps (the only key that does). [FUNC]+[NO]: nothing (temp reload lives outside).
-| With a group (scope §1.9): dismiss the group instead; Clyps stays.
+| C2-W (the author, 2026-11-28): with the Multi showing too -- it hides (its members remembered, cl_gsave) as Clyps
+| closes, and Clyps opens without it ([CUE] brings it back). [CUE] held: nothing.
 cl_k_no:
     STKRST
     move.l  8(%sp),%d0
@@ -822,7 +823,7 @@ cl_k_no:
     clr.b   cl_flash
     tst.b   cl_fn
     bne.w   cl_undo                     | CLYPS 2: [FUNC]+[NO] = undo the last load
-    tst.w   cl_grp                      | C2-T (the author): the Multi showing -- [NO] does nothing ([CUE] hides it)
+    tst.b   cl_cuh
     beq.w   cl_close
     rts
 kn_out:
@@ -6045,19 +6046,15 @@ tq_orig:
 
 | cl_pshow: an arrow moved the arrows -- into the track's record (a Multi with [CUE] held: every member's). Uses d0.
 cl_pshow:
-    tst.l   FUNC_HELD                   | C2-T (the author, 2026-11-28): [FUNC] + arrows (was [CUE] + arrows) -- every
-    beq.b   ps3_one                     | member's arrows to this slot: the Multi's, or with it hidden the remembered
-    move.w  cl_grp,%d0                  | members' (and the active track's)
-    bne.b   ps3_g
-    move.w  cl_gsave,%d0
+    tst.b   cl_cuh                      | [CUE] held with a group: every member's arrows to this slot (the
+    beq.b   ps3_one                     | user, 2026-11-06: one slot for all, as before -- best of both; C2-W: [CUE]
+    tst.w   cl_grp                      | again, the author 2026-11-28 -- C2-T's [FUNC] + arrows gone)
     beq.b   ps3_one
-ps3_g:
     move.l  %d2,-(%sp)
-    move.l  %d3,-(%sp)
-    move.l  %d0,%d3
     moveq   #0,%d2
 ps3_l:
-    btst    %d2,%d3
+    move.w  cl_grp,%d0
+    btst    %d2,%d0
     beq.b   ps3_n
     move.l  %d2,%d0
     jsr     cl_psave
@@ -6065,8 +6062,8 @@ ps3_n:
     addq.l  #1,%d2
     cmpi.l  #16,%d2
     bne.b   ps3_l
-    move.l  (%sp)+,%d3
     move.l  (%sp)+,%d2
+    rts
 ps3_one:
     jsr     cl_trk                      | [CUE] up: the active track's record only (each member its own)
     jmp     cl_psave
