@@ -831,9 +831,12 @@ kn_out:
 | [CUE] 0x2a in Clyps (scope §1.9): not stock's cue. While it is held the group can change ([CUE] +
 | TRACK, cl_k_cuet: our sub-map cl_csub, chained after stock's 0x400bf2a0, wins) and the header
 | reads MULTI; the tab and the active LED colours show the members only. Press and release.
-| C2-T (the author, 2026-11-28): [CUE] toggles the Multi -- pressed with it showing and let go with nothing done
-| while held (no TRACK, trig or [YES]: cl_cuact), it hides; pressed with it hidden, the remembered one is back
-| (cl_gsave); none remembered: built as before. Its members stay remembered until a project load.
+| C2-T (the author, 2026-11-28): [CUE] toggles the Multi -- a TAP with it showing hides it: let go within CUE_TAP UI
+| ticks (cl_cuht, counted by cl_uitick; [CUE]'s record has no hold events: its delay must stay the base keymap's 0)
+| with nothing pressed while it was held (no TRACK, trig, arrow or [YES]: cl_cuact). A hold, or a hold with another
+| key, never toggles. Pressed with it hidden, the remembered one is back (cl_gsave); none remembered: built as
+| before. Its members stay remembered until a project load.
+    .equ CUE_TAP,     20                | UI ticks (1/60 s): a press shorter than a third of a second is a tap
 cl_k_cue:
     FWDCHK
     STKRST
@@ -842,6 +845,7 @@ cl_k_cue:
     cmpi.l  #1,%d0
     bne.b   kq_rel
     clr.b   cl_cuact                    | (cl_stkrst marks every other press while it is held)
+    clr.b   cl_cuht
     moveq   #0,%d0
     move.w  cl_grp,%d0
     sne     %d1
@@ -863,6 +867,9 @@ kq_rel:
     beq.b   kq_up
     tst.b   cl_cuact
     bne.b   kq_up
+    moveq   #CUE_TAP,%d0
+    cmp.b   cl_cuht,%d0
+    bls.b   kq_up                       | held (cl_cuht >= CUE_TAP): no toggle
     clr.w   cl_grp                      | a tap with the Multi showing: hidden (remembered)
     jsr     cl_flstop
 kq_up:
@@ -8301,6 +8308,15 @@ cl_uitick:
     move.l  cl_magic,%d0
     cmpi.l  #CL_MAGIC,%d0
     bne.b   uk_out
+    tst.b   cl_cuh                      | C2-T: how long [CUE] is held (its tap toggles the Multi, cl_k_cue)
+    beq.b   uk_ncu
+    moveq   #0,%d0
+    move.b  cl_cuht,%d0
+    cmpi.l  #250,%d0
+    bcc.b   uk_ncu
+    addq.l  #1,%d0
+    move.b  %d0,cl_cuht
+uk_ncu:
     jsr     cl_cblink                   | CL34: a cued load blinks (CL40: its box)
     tst.b   cl_pkw                      | CL36: a peek's deferred return -- CL39b: shown by the sys task (cl_uitail
     beq.b   uk_npk                      | -> cl_pkt: window, layers, redraw), this task only asks -- CL39c: once
@@ -10462,6 +10478,7 @@ cl_grp:     .short 0                    | the group's members: bit t, MIDI 8..15
 cl_gsave:   .short 0                    | C2-T: the members remembered across hiding / closing Clyps (a project load: 0)
 cl_cuon:    .byte 0                     | ... the Multi showed at [CUE]'s press
 cl_cuact:   .byte 0                     | ... something was pressed while [CUE] was held
+cl_cuht:    .byte 0                     | ... UI ticks it has been held (cl_uitick)
 cl_rfq:     .byte 0                     | CLYPS 2: a card landing asks the UI tail for a refresh
 cl_qopen:   .byte 0                     | C2-O: the chord that opened Clyps is still held ([YES] / trigs: nothing)
 cl_rph:     .byte 0                     | CLYPS 2: the blink clock's yellow flick (the arrows' red / yellow: 3 ticks)
