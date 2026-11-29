@@ -4570,9 +4570,6 @@ fo_norest:
     add.l   %d1,%d1
     moveq   #-1,%d0
     move.w  %d0,(%a0,%d1.l)             | armed: the landing sets the count (cl_ffland; a wrap's: cl_spdo)
-.ifdef DIAG_SX
-    addq.l  #1,cz_cnt+0                | C2-Z3: count
-.endif
     moveq   #1,%d0
     move.b  %d0,cl_spn
     bra.b   fo_pubd
@@ -4590,11 +4587,6 @@ fo_t:
     cmpi.l  #8,%d6
     bcc.b   fo_m
     jsr     TRK_APPLY
-.ifdef DIAG_RES
-    move.b  0x80001902,%d0              | DIAGNOSTIC C2-Y1: stock's re-resolve bit too (its machine / sample change
-    bset    %d6,%d0                     | handler 0x40043c6c, playing): the voice re-reads its setup at its next trig
-    move.b  %d0,0x80001902
-.endif
     bra.b   fo_pub
 fo_m:
     bsr.w   cl_mapply
@@ -5835,9 +5827,6 @@ cl_ptnswitch:
     cmp.l   %d2,%d0
     beq.b   pw_out
     move.w  %d2,cl_prwt                 | C2-V: this pattern's Part was rewritten under the engine (cl_fdirty)
-.ifdef DIAG_SX
-    addq.l  #1,cz_cnt+20                | C2-Z3: count
-.endif
 pw_cue:
     jsr     0x4009a404                  | the chain off
     moveq   #15,%d0
@@ -6425,9 +6414,6 @@ pq_mn:
     bne.b   pq_m
     jsr     PICKUP_SET                  | a new machine: stock's PICKUP setup (it reads the UI bank), once
 pp_ref:
-.ifdef DIAG_FA
-    jsr     cl_diagfa                   | DIAGNOSTIC C2-Y2
-.endif
     moveq   #1,%d0
     move.l  %d0,RDRAW
     pea     -1
@@ -6476,9 +6462,6 @@ la_run:
     move.l  cl_T,%d0
     addq.l  #1,%d0
     move.l  %d0,cl_T                    | CL25: running ticks (cl_creset notes the trig conditions' resets)
-.ifdef DIAG_SX
-    jsr     cz_tick                     | DIAGNOSTIC C2-Z: T1's engine state around a pattern change, out as SysEx
-.endif
     moveq   #0,%d0                      | C2-Q: the playing pattern changed to the one Clyps' own pattern reload
     move.b  PLAY_BANK,%d0               | cued (cl_prwt, C2-V) and Clyps published sounds itself since the
     lsl.l   #8,%d0                      | project load (cl_fdirty): those tracks get the new pattern's Part at
@@ -6492,9 +6475,6 @@ la_run:
     beq.b   la_nprw                     | the outgoing sample -- the author's switch bug, 2026-11-28)
     moveq   #1,%d0
     move.b  %d0,cl_parm
-.ifdef DIAG_SX
-    addq.l  #1,cz_cnt+16                | C2-Z3: count
-.endif
     move.b  %d0,cl_spn
 la_nprw:
     moveq   #-1,%d0
@@ -7138,22 +7118,6 @@ cl_fdmark:
     bset    %d6,%d1
     move.w  %d1,cl_fdirty
     rts
-.ifdef DIAG_FA
-| cl_diagfa: DIAGNOSTIC C2-Y2 -- finish a FULL landing as stock's TRACK PASTE does (0x4002b590..0x4002b59a).
-cl_diagfa:
-    jsr     cl_live                     | DIAGNOSTIC C2-Y2: finish as stock's TRACK PASTE does (0x4002b590..0x4002b59a):
-    move.l  #TRAILER+7,%d0              | the whole-Part apply 0x40009094(UI bank, the playing pattern's Part)
-    moveq   #0,%d1
-    move.b  (%a0,%d0.l),%d1
-    andi.l  #3,%d1
-    move.l  %d1,-(%sp)
-    moveq   #0,%d0
-    move.b  UI_BANK,%d0
-    move.l  %d0,-(%sp)
-    jsr     0x40009094
-    addq.l  #8,%sp
-    rts
-.endif
 
 
 
@@ -7189,9 +7153,6 @@ pa_l:
     move.b  %d0,(%a0,%d2.l)
     lea     0x80001842,%a0
     move.b  %d0,(%a0,%d2.l)
-.ifdef DIAG_SX
-    addq.l  #1,cz_cnt+24                | C2-Z3: count (audio forgets)
-.endif
     bra.b   pa_n
 pa_m:
     move.l  %d2,%d1
@@ -7201,9 +7162,6 @@ pa_m:
     bne.b   pa_n                        | a publish of its own on the way already
     moveq   #-1,%d0
     move.w  %d0,(%a0,%d1.l)             | armed: its first trig (cl_spdo)
-.ifdef DIAG_SX
-    addq.l  #1,cz_cnt+4                 | C2-Z3: count
-.endif
     lea     cl_spp,%a0
     move.b  %d3,(%a0,%d2.l)
     lea     cl_spb,%a0
@@ -7308,9 +7266,6 @@ cl_sppub:
     cmp.l   %d1,%d0
     beq.b   sp_go
 sp_drop:
-.ifdef DIAG_SX
-    addq.l  #1,cz_cnt+12                | C2-Z3: count
-.endif
     cmpi.l  #8,%d6
     bcc.b   sp_dx
     move.b  cl_spr,%d0
@@ -7342,14 +7297,6 @@ sp_a:
     move.l  %d0,-(%sp)
     jsr     TRK_APPLY
     lea     12(%sp),%sp
-.ifdef DIAG_SX
-    addq.l  #1,cz_cnt+8                | C2-Z3: count
-.endif
-.ifdef DIAG_RES
-    move.b  0x80001902,%d0              | DIAGNOSTIC C2-Y1: stock's re-resolve bit too (its machine / sample change
-    bset    %d6,%d0                     | handler 0x40043c6c, playing): the voice re-reads its setup at its next trig
-    move.b  %d0,0x80001902
-.endif
     jmp     cl_fdmark                   | C2-Q: a sound Clyps published itself
 sp_m:
     move.l  %d6,%d0
@@ -8118,9 +8065,6 @@ cl_uitail:
     jsr     BP_UITAIL                   | KYOTI V1.8BC: BLACKPYRAMIDS_303's net first (the site is ours: SUPERSEDE)
 .endif
     clr.b   cl_dpend                    | CL39c: the UI tick may post again
-.ifdef DIAG_SX
-    jsr     cz_send                     | DIAGNOSTIC C2-Z: a captured set goes out over MIDI OUT
-.endif
     jsr     cl_hrel                     | CL47 (the user, 2026-11-24): a chord let go ends its toast and header
     jsr     cl_pkt                      | CL39b: what the UI tick asked for, drawn here in the sys task: a peek's
     tst.b   cl_drq                      | deferred return, the blink / flash phases (cl_dreq)
@@ -10746,166 +10690,6 @@ cl_obuf:    .space 8+PATSTRIDE-0x8e5c    | CLYPS 2: cl_origpat keeps the slab's 
 | the buffers: past the loaded image, uninitialised (dram.build's bss); read only behind a valid
 | mark. The snapshot is every bank as loaded (16 slabs + its Parts each: the Parts are there for
 | FULL restores), so every track's original is always there.
-.ifdef DIAG_SX
-| ================================================================ DIAGNOSTIC C2-Z (2026-11-29): the FULL-then-switch
-| glitch is on the unit only. Five snapshots of T1's engine state (cz_tab) around every pattern change: the tick before
-| (rolling), the change's tick (after DJ_LAND / stock's hand-off in it), +1, +4 and +24 ticks; then the UI tail sends
-| them as one SysEx (F0 7D 'C' 'Z', every byte as two nibbles, F7) through stock's MIDI OUT writer 0x40010bc8(count,
-| ptr). tools/clyps/diag_sx_capture.py records and tools/clyps/diag_sx_diff.py compares two captures.
-    .equ CZ_SZ,       800               | 16-byte header + cz_tab's 784 (C2-Z3: + Clyps' publish state)
-    .equ MIDI_TX,     0x40010bc8        | (count, ptr): bytes into the MIDI OUT ring (the MIDI apply's writer)
-    .equ CZ_SNAP,     UNDO_B + U_SZ      | the five snapshots, in the bss (CL_BSS_SIZE grows by them)
-    .equ CZ_TX,       CZ_SNAP + 5*CZ_SZ  | ... and their SysEx, encoded (CZ_TXN, rounded up)
-cz_tick:
-    lea     -24(%sp),%sp
-    movem.l %d0-%d2/%a0-%a2,(%sp)
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    lsl.l   #8,%d0
-    move.b  ACT_PAT,%d0
-    move.b  cz_state,%d1
-    bne.b   cz_t1
-    cmp.w   cl_spat,%d0                 | (cl_spat still holds the previous tick's pattern here)
-    beq.b   cz_roll
-    moveq   #0,%d1
-    move.w  cl_spat,%d1
-    cmpi.l  #0xffff,%d1
-    beq.b   cz_roll                     | C2-Z2: unset (the first PLAY since boot) -- no change
-    lea     CZ_SNAP+CZ_SZ,%a0           | the change's tick
-    bsr.b   cz_cap
-    moveq   #1,%d0
-    move.b  %d0,cz_state
-    clr.b   cz_tk
-    bra.b   cz_out
-cz_roll:
-    lea     CZ_SNAP,%a0                 | the tick before (rolling)
-    bsr.b   cz_cap
-    bra.b   cz_out
-cz_t1:
-    cmpi.b  #1,%d1
-    bne.b   cz_out                      | 2: waiting for the UI tail to send
-    move.b  cz_tk,%d1
-    addq.l  #1,%d1
-    move.b  %d1,cz_tk
-    lea     CZ_SNAP+2*CZ_SZ,%a0
-    cmpi.b  #1,%d1
-    beq.b   cz_do
-    lea     CZ_SNAP+3*CZ_SZ,%a0
-    cmpi.b  #4,%d1
-    beq.b   cz_do
-    lea     CZ_SNAP+4*CZ_SZ,%a0
-    cmpi.b  #24,%d1
-    bne.b   cz_out
-    moveq   #2,%d0
-    move.b  %d0,cz_state
-cz_do:
-    bsr.b   cz_cap
-cz_out:
-    movem.l (%sp),%d0-%d2/%a0-%a2
-    lea     24(%sp),%sp
-    rts
-| cz_cap (a0 = the snapshot): the header, then cz_tab's regions. Uses d0-d1/a0-a2.
-cz_cap:
-    move.l  cl_T,(%a0)+
-    move.l  SCLK,(%a0)+
-    move.b  PLAY_BANK,(%a0)+
-    move.b  ACT_PAT,(%a0)+
-    move.b  PEND_BANK,(%a0)+
-    move.b  PEND_PAT,(%a0)+
-    move.w  cl_fdirty,(%a0)+
-    move.w  cl_spd,(%a0)+
-    lea     cz_tab,%a2
-cz_cl:
-    move.l  (%a2)+,%d0
-    beq.b   cz_cx
-    movea.l %d0,%a1
-    move.l  (%a2)+,%d1
-    lsr.l   #2,%d1
-cz_cc:
-    move.l  (%a1)+,(%a0)+
-    subq.l  #1,%d1
-    bne.b   cz_cc
-    bra.b   cz_cl
-cz_cx:
-    rts
-| cz_send (the UI tail): C2-Z2 -- stock's MIDI OUT writer 0x40010bc8 runs with every interrupt masked and, when its
-| 4 KB ring is full, waits for room with them masked: C2-Z's one 6.5 KB call hung the unit (the author, 2026-11-29). Now
-| a ready set is encoded once into CZ_TX, then sent CZ_CH bytes per UI tail -- only while the ring (count 0x400b967c)
-| has room for them, so the writer never waits.
-    .equ CZ_CH,       32
-    .equ CZ_TXN,      4 + 2*5*CZ_SZ + 1     | F0 7D 43 5A, the nibbles, F7
-    .equ RING_N,      0x400b967c        | bytes waiting in stock's MIDI OUT ring (4096; the writer waits above 4094)
-cz_send:
-    move.b  cz_state,%d0
-    cmpi.b  #2,%d0
-    beq.b   cz_enc
-    cmpi.b  #3,%d0
-    beq.b   cz_chunk
-    rts
-cz_enc:
-    move.l  %d2,-(%sp)
-    lea     CZ_SNAP,%a0
-    lea     CZ_TX,%a1
-    move.b  #0xf0,(%a1)+
-    move.b  #0x7d,(%a1)+
-    move.b  #0x43,(%a1)+
-    move.b  #0x5a,(%a1)+
-    move.l  #5*CZ_SZ,%d1
-ce_l:
-    moveq   #0,%d0
-    move.b  (%a0)+,%d0
-    move.l  %d0,%d2
-    lsr.l   #4,%d2
-    move.b  %d2,(%a1)+
-    andi.l  #15,%d0
-    move.b  %d0,(%a1)+
-    subq.l  #1,%d1
-    bne.b   ce_l
-    move.b  #0xf7,(%a1)
-    clr.l   cz_pos
-    moveq   #3,%d0
-    move.b  %d0,cz_state
-    move.l  (%sp)+,%d2
-    rts
-cz_chunk:
-    move.l  RING_N,%d0
-    cmpi.l  #4094-CZ_CH-64,%d0
-    bgt.b   cz_sx                       | no room now: the next UI tail tries again (never wait)
-    move.l  cz_pos,%d1
-    move.l  #CZ_TXN,%d0
-    sub.l   %d1,%d0                     | d0 = bytes left
-    cmpi.l  #CZ_CH,%d0
-    ble.b   cz_c1
-    moveq   #CZ_CH,%d0
-cz_c1:
-    lea     CZ_TX,%a0
-    adda.l  %d1,%a0
-    add.l   %d0,%d1
-    move.l  %d1,cz_pos
-    move.l  %a0,-(%sp)
-    move.l  %d0,-(%sp)
-    jsr     MIDI_TX
-    addq.l  #8,%sp
-    move.l  cz_pos,%d1
-    cmpi.l  #CZ_TXN,%d1
-    blt.b   cz_sx
-    clr.b   cz_state                    | sent: the rolling capture resumes
-cz_sx:
-    rts
-cz_hdr:     .byte 0xf0, 0x7d, 0x43, 0x5a
-cz_end:     .byte 0xf7
-cz_state:   .byte 0                     | 0 rolling, 1 capturing after a change, 2 a set ready to send
-cz_tk:      .byte 0
-            .align 2
-cz_pos:     .long 0
-            .align 2
-cz_tab:     .long 0x80000100, 64, 0x80000300, 64, 0x80000810, 72, 0x80000a50, 64, 0x80000c50, 16, 0x80000c94, 16
-            .long 0x80000db4, 32, 0x80000eb4, 48, 0x800010d4, 20, 0x80001100, 32, 0x80001388, 16, 0x80001508, 16
-            .long 0x80001558, 16, 0x80001828, 40, 0x80001900, 8, 0x80003c00, 112
-            .long cz_cnt, 32, cl_spd, 32, cl_spp, 16, cl_spb, 16, cl_cue, 32, cl_noskip, 20, 0
-            .align 2
-cz_cnt:     .space 32                   | C2-Z3: FULL arms, C2-Q arms, publishes, drops, C2-Q triggers, cl_prwt sets
-.endif
 
 cl_bss:
     .equ SNAPB,       cl_bss                    | 16 x BANKSZ: the banks as loaded (the originals)
@@ -10923,9 +10707,5 @@ cl_bss:
     .equ SHADOW,      CVSAVE + 256*CV_W         | 64 x PARTSZ: the Parts' slices as they were before Clyps (CL29)
     .equ UNDO_A,      SHADOW + 64*PARTSZ        | CLYPS 2: the undo's two sets (cl_usave: U_SZ each)
     .equ UNDO_B,      UNDO_A + U_SZ
-.ifdef DIAG_SX
-    .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + 2*U_SZ + 5*CZ_SZ + 8008
-.else
     .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + 2*U_SZ
-.endif
     .global CL_BSS_SIZE, cl_bss
