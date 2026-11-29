@@ -8732,6 +8732,16 @@ cd_rskip:                               | [FUNC]: the FULL form, the next string
     tst.b   (%a2)+
     bne.b   cd_rskip
 cd_rl:
+    tst.b   cl_hov                      | C2-X (the author, 2026-11-28): the Multi up, no member yet -- "MULTI LOAD:
+    bne.b   cd_rl2                      | ADD TRKS" until the first one is added
+    move.l  cl_gmask,%d0
+    cmpi.l  #0x10000,%d0
+    bne.b   cd_rl2
+    moveq   #14,%d0
+    and.l   %d7,%d0
+    bne.b   cd_rl2
+    lea     cl_s_addt,%a2
+cd_rl2:
     movea.l %a2,%a0
     jsr     cl_textw
     move.l  %d0,%d5                     | d5 = the label's width
@@ -10640,6 +10650,7 @@ cl_colx:    .short 5, 2, 52, 5          | column 1: number field (slots 1-8: one
 | the right arrow by 1 px (2026-11-06).
 cl_fmt_hdrt:.asciz "%c%d "
 cl_s_multi: .asciz "MULTI LOAD:"          | a group (40 px: "ORIGS FULL"'s box ends at x 86)
+cl_s_addt:  .asciz "ADD TRKS"             | C2-X: the Multi up, no member yet
 cl_s_ptnld: .asciz "PTN LOAD:"            | the [PTN]+[BANK] chord held (32 px: "ORIG PTN+PRT"'s box ends at x 86)
 cl_fmt_hdrb:.asciz "BNK %c"
 cl_s_gseq:  .asciz "TRK SEQS"
