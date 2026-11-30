@@ -3688,6 +3688,49 @@ def main(argv):
         tt = fno()
         check(c2[0] != 0xFFFF and c2[1] != 0xFFFF and tt == ["CUES CANCELLED"] and cues()[:2] == [0xFFFF, 0xFFFF],
               f"a Multi of T1 + T2 cued, [FUNC]+[NO]: {tt} (want CUES CANCELLED)")
+        # the author on KY18BCC2AC (2026-11-30, N10): with a Multi, the cancel left T2.. landing their cues later
+        recs = lambda: (rec(act, 0), rec(act, 1))
+        r2 = recs()
+        u.mem_write(sl + 0x8E56, bytes([1]))
+        rt.run(ms=8000)
+        tailmsg()
+        check(recs() == r2 and cues()[:2] == [0xFFFF, 0xFFFF],
+              f"... 8 s later: neither member landed (T1 {rec(act, 0) == r2[0]}, T2 {rec(act, 1) == r2[1]}, cues {cues()[:2]})")
+        tap(a_)                            # both members on slot a
+        okB = wait_for(lambda: cues()[:2] == [0xFFFF, 0xFFFF])
+        ra = (rec(a_, 0), rec(a_, 1))
+        check(okB and recs() == ra, f"the Multi: slot {a_ + 1} lands on T1 and T2 ({recs()[0] == ra[0]}, {recs()[1] == ra[1]})")
+        u.mem_write(sl + 0x8E56, b"\xff")
+        tap(b_)
+        c3 = cues()[:2]
+        n0_ = len(toasts)
+        tap(a_)                            # the slot they play: the cue cancelled
+        tt = [t_ for t_ in toasts[n0_:] if "CANCEL" in t_]
+        c4 = cues()[:2]
+        u.mem_write(sl + 0x8E56, bytes([1]))
+        rt.run(ms=8000)
+        tailmsg()
+        check(0xFFFF not in c3 and c4 == [0xFFFF, 0xFFFF] and tt == ["CUES CANCELLED"] and recs() == ra,
+              f"both on slot {a_ + 1}, slot {b_ + 1} cued ({c3}), trig {a_ + 1}: {tt} (want CUES CANCELLED), cues {c4}, "
+              f"8 s later T1 {recs()[0] == ra[0]} T2 {recs()[1] == ra[1]} still slot {a_ + 1}")
+        # ... and the unit's case: T2's own arrows on the cued slot (it had been the active track): the press of what
+        # T1 plays re-cued T2 from its arrows (KY18BCC2AC: no toast, T2 landed) -- C2-AD: a cancel of both
+        pre1 = rd(syms["cl_pre"] + 2, 2)
+        u.mem_write(syms["cl_pre"] + 2, (0x8000 | rd(syms["cl_bank"], 1) << 8 | b_).to_bytes(2, "big"))
+        u.mem_write(sl + 0x8E56, b"\xff")
+        tap(b_)
+        c3 = cues()[:2]
+        n0_ = len(toasts)
+        tap(a_)
+        tt = [t_ for t_ in toasts[n0_:] if "CANCEL" in t_]
+        c4 = cues()[:2]
+        u.mem_write(sl + 0x8E56, bytes([1]))
+        rt.run(ms=8000)
+        tailmsg()
+        check(0xFFFF not in c3 and c4 == [0xFFFF, 0xFFFF] and tt == ["CUES CANCELLED"] and recs() == ra,
+              f"T2's arrows on slot {b_ + 1}, slot {b_ + 1} cued on both ({c3}), trig {a_ + 1}: {tt} (want CUES CANCELLED), "
+              f"cues {c4}, 8 s later T1 {recs()[0] == ra[0]} T2 {recs()[1] == ra[1]} still slot {a_ + 1}")
+        u.mem_write(syms["cl_pre"] + 2, pre1.to_bytes(2, "big"))
         tap(CUE)
         tailmsg()
         # (4) a card load of q, cued: cancelled -> q back as it was (an edit the card does not hold)

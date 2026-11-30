@@ -851,16 +851,28 @@ cl_fnno:
 | Toast "CUE CANCELLED" (one: a track, a pattern) / "CUES CANCELLED". The undo is untouched: a cued load becomes
 | the undo only when it lands (cl_ucommit), so the one whose cues went is no undo. Keeps d2-d7/a2-a6.
 cl_cancel:
-    moveq   #0,%d0
+    move.l  #0xffff,%d0                 | every track, and the pattern side
+    moveq   #1,%d1
+    bra.b   cx_go
+| cl_cxtrk (d0 = the tracks) -> d0 = the count: only those tracks' waiting cues, no pattern side (C2-AD, cl_exec:
+| a press of what the active track plays cancels a Multi's cues whole). Toast as cl_cancel. Keeps d2-d7/a2-a6.
+cl_cxtrk:
+    moveq   #0,%d1
+cx_go:
 .ifdef DJ_MODE
     tst.l   DJ_MODE
-    bne.w   cx_out
+    beq.b   cx_dj
+    moveq   #0,%d0
+    rts
+cx_dj:
 .endif
-    lea     -16(%sp),%sp
-    movem.l %d2-%d5,(%sp)
+    lea     -20(%sp),%sp
+    movem.l %d2-%d6,(%sp)
+    move.l  %d1,%d6                     | d6 = the pattern side too
+    move.l  %d0,%d3
     moveq   #0,%d2                      | d2 = the count
     jsr     cl_cxmask
-    move.l  %d0,%d3                     | d3 = the tracks to cancel (bit t)
+    and.l   %d0,%d3                     | d3 = the tracks to cancel (bit t)
     moveq   #0,%d4
     move.w  cl_tog,%d4                  | a together landing: whole or not at all, counted once
     beq.b   cx_nt
@@ -888,6 +900,8 @@ cx_c:
     bra.b   cx_c
 cx_cd:
     or.l    %d4,%d3                     | d3 = every track to cancel, d4 = the together landing's
+    tst.l   %d6
+    beq.b   cx_np
     jsr     cl_cxpat                    | the pattern side
     add.l   %d0,%d2
 cx_np:
@@ -937,9 +951,8 @@ cx_nun:
     jsr     cl_refresh
 cx_done:
     move.l  %d2,%d0
-    movem.l (%sp),%d2-%d5
-    lea     16(%sp),%sp
-cx_out:
+    movem.l (%sp),%d2-%d6
+    lea     20(%sp),%sp
     rts
 
 | [CUE] 0x2a in Clyps (scope §1.9): not stock's cue. While it is held the group can change ([CUE] +
@@ -3232,6 +3245,34 @@ ex2_n:
     addq.l  #1,%d2
     cmpi.l  #16,%d2
     bne.w   ex2_l
+|   C2-AD (the author on C2-AC, 2026-11-30): the active track's pick is what it plays and cues wait on the targets --
+|   a cancel of them all, nothing loads (a Multi member's own arrows / box would cue its slot again and land it)
+    btst    %d6,%d5
+    beq.b   ex2_go
+    tst.b   cl_noskip
+    bne.b   ex2_go
+    jsr     cl_cxmask
+    and.l   %d5,%d0
+    beq.b   ex2_go
+    lea     cl_xc,%a0
+    move.l  (%a0,%d6.l*4),%d2
+    bmi.b   ex2_go
+    move.l  %d6,%d3
+    move.l  %d2,%d4                     | (d4: FULL, bit 16)
+    andi.l  #0xffff,%d2
+    jsr     cl_samein
+    tst.l   %d0
+    bne.b   ex2_go
+    btst    #16,%d4
+    beq.b   ex2_cx
+    jsr     cl_slsame
+    tst.l   %d0
+    bne.b   ex2_go
+ex2_cx:
+    move.l  %d5,%d0
+    jsr     cl_cxtrk
+    bra.w   ex2_none
+ex2_go:
 .ifdef BP_CLASH
     moveq   #-1,%d1                     | KYOTI V1.8BC: a second BLKPYRAMD on a core -- the whole execution is
     jsr     cl_bpgate                   | refused (cl_bpgate; each target its code in cl_xc)
@@ -3292,6 +3333,8 @@ ex2_nt:
     rts
 .ifdef BP_CLASH
 ex2_bp:                                 | refused: nothing loads -- every target's code goes, the batch ends empty
+.endif
+ex2_none:
     lea     cl_xc,%a0
     moveq   #15,%d0
     moveq   #-1,%d1
@@ -3302,7 +3345,6 @@ eb_l:
     clr.b   cl_xany
     jsr     cl_bend
     bra.w   ex2_out
-.endif
 
 .ifdef BP_CLASH
 | ---------------------------------------------------------------- KYOTI V1.8BC: one BLKPYRAMD per DSP core
