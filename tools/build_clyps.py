@@ -19,8 +19,8 @@ user promotes it.
   yellow = cued. Stopped: loads at once; running: cued (master wrap / CHAIN AFTER, phase-continuous).
 
 Detours (each asserts its stock bytes):
-  0x4005a044  [PTN] key handler      move.l 8(sp),d0 ; moveq #1,d1          -> cl_ptn
   0x4007af80  [BANK] press handler   tst.l 0x460e73bc                        -> cl_bankp
+  0x4007b25c  [BANK]-overlay [NO]    tst.l 0x460e73bc                        -> cl_bankno ([BANK]+[NO]: open / close)
   0x4007b3e0  [BANK] release handler moveq #2,d0 ; cmp.l 0x460e73c6,d0 (8 B) -> cl_bankr
   0x400a1f72  sequencer tick, phase D  move.b 0x80006687,d0               -> cl_land (cued landings)
   0x40062d1c  UI task loop tail        tst.l 0x46c7c72c                   -> cl_uitail (follow-up)
@@ -101,8 +101,8 @@ DJ_SYMS = {"DJ_LAND": "dj_land", "DJ_TOGGLE": "dj_toggle", "DJ_STATE": "dj_state
 BP_SYMS = {"BP_CLASH": "bp_refuse_load", "BP_UITAIL": "bp_uitail"}
 FREE_END = 0x400d7c3c
 DETOURS = [  # (site, symbol, stock bytes, length[, opcode: jmp unless given])
-    (0x4005a044, "cl_ptn", "202f00087201", 6),
     (0x4007af80, "cl_bankp", "4ab9460e73bc", 6),
+    (0x4007b25c, "cl_bankno", "4ab9460e73bc", 6),  # C2-AB: the [BANK] overlay's [NO] press = Clyps' chord
     (0x4007b3e0, "cl_bankr", "7002b0b9460e73c6", 8),
     (0x400a1f72, "cl_land", "103980006687", 6),   # seq tick phase D: move.b 0x80006687,d0
     (0x40062d1c, "cl_uitail", "4ab946c7c72c", 6),  # UI task loop tail: tst.l 0x46c7c72c

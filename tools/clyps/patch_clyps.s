@@ -111,7 +111,8 @@
     .endif                              | with RELOAD_FROM_PROJECT's detour there, point it at a stub
     .equ FUNC_PRESS,  0x4004e954        | stock [FUNC] press (sets 0x46c7c730)
     .equ FUNC_REL,    0x400568e4        | stock [FUNC] release
-    .equ PTN_RESUME,  0x4005a04a        | after `move.l 8(sp),d0 ; moveq #1,d1`
+    .equ PTN_KEY,     0x4005a044        | stock [PTN] key handler (press, release, hold)
+    .equ BANKNO_RESUME,0x4007b262       | the [BANK] overlay's [NO] press after `tst.l 0x460e73bc`
     .equ BANKP_RESUME,0x4007af86        | after `tst.l 0x460e73bc`
     .equ BANKR_RESUME,0x4007b3e8        | after `moveq #2,d0 ; cmp.l 0x460e73c6,d0`
     .equ RUNNING,     0x800065b8        | long: 1 while the transport runs
@@ -274,61 +275,41 @@
     .macro STKRST                       | a Clyps action press ends stock's CLEAR / PASTE undo (cl_stkrst)
     jsr     cl_stkrst
     .endm
-    .global cl_ptn, cl_bankp, cl_bankr, cl_land, cl_uitail, cl_wrap, cl_projload, cl_rstall, cl_creset, cl_psv
+    .global cl_bankno, cl_bankp, cl_bankr, cl_land, cl_uitail, cl_wrap, cl_projload, cl_rstall, cl_creset, cl_psv
     .global cl_yes, cl_no
     .global cl_hwrite, cl_hstorep, cl_hstoreb, cl_hrestp, cl_hrestb, cl_hdel, cl_hexp
     .section .dram,"ax"
 
 | ================================================================ detours
-| [PTN] key handler 0x4005a044 (press, release, hold). Replaces 6 B:
-|   move.l 8(sp),%d0 ; moveq #1,%d1
-| A press with [BANK] held enters Clyps; everything else is stock's (inside Clyps only the chord's
-| own [PTN] reaches here: PTN_CONSUMED makes its release a teardown).
-cl_ptn:
-    move.l  8(%sp),%d0
-    cmpi.l  #1,%d0
-    beq.b   cp_press
-    tst.l   %d0
-    bne.b   cp_stock                    | (hold)
-    clr.b   cl_qopen                    | C2-O: a release -- the chord that opened Clyps is let go
-    bra.b   cp_stock
-cp_press:
-    tst.l   BANK_HELD                   | [BANK] held: [PTN] completes the chord
-    beq.b   cp_stock
-    tst.b   cl_open
-    bne.b   cp_stock
-    jsr     cl_gate
-    tst.l   %d0
-    beq.b   cp_stock
-    pea     1                           | 1 = [BANK] came first: undo its press
-    jsr     cl_enter
-    addq.l  #4,%sp
-    rts                                 | stock's press never runs
-cp_stock:
-    move.l  8(%sp),%d0
-    moveq   #1,%d1
-    jmp     PTN_RESUME
-
 | [BANK] press handler 0x4007af80. Replaces 6 B: tst.l 0x460e73bc
-| With [PTN] held: enter Clyps. Otherwise stock's press WITHOUT its window: SELECT BANK opens on the
-| release of a plain tap (the user, 2026-10-29; RELOAD_FROM_PROJECT's inversion, patch_reload3.s
-| rl3_bank_show / rl3_bank_rel), so a chord begun with [BANK] flashes no window.
+| Stock's press WITHOUT its window: SELECT BANK opens on the release of a plain tap (the user, 2026-10-29;
+| RELOAD_FROM_PROJECT's inversion, patch_reload3.s rl3_bank_show / rl3_bank_rel), so a chord begun with [BANK]
+| flashes no window. Its overlay is pushed at once: its [NO] record is Clyps' chord (cl_bankno).
 cl_bankp:
-    tst.l   PTN_HELD
-    beq.b   cb_def
-    tst.b   cl_open
-    bne.b   cb_def
-    jsr     cl_gate
-    tst.l   %d0
-    beq.b   cb_def
-    clr.l   -(%sp)                      | 0 = [PTN] came first: nothing to undo
-    jsr     cl_enter
-    addq.l  #4,%sp
-    rts                                 | no SELECT BANK, no [BANK] layers
-cb_def:
     moveq   #1,%d0
     move.b  %d0,cl_bkdef
     bra.w   cl_bkdefer
+
+| [BANK]-overlay [NO] press 0x4007b25c (stock: a latched SELECT BANK closes). Replaces 6 B: tst.l 0x460e73bc
+| C2-AB (the author, 2026-11-30): [BANK] held + [NO] opens Clyps, and closes it -- [BANK] first: the overlay
+| cl_bkdefer pushes at [BANK]'s press carries this record, outside Clyps and in it (kc_bgo). A menu over Clyps
+| (cl_under), or [BANK] not held (a latched SELECT BANK): stock's.
+cl_bankno:
+    tst.l   BANK_HELD
+    beq.b   bn_stock
+    tst.b   cl_open
+    bne.b   bn_open
+    jsr     cl_gate
+    tst.l   %d0
+    beq.b   bn_stock
+    jmp     cl_enter
+bn_open:
+    jsr     cl_under
+    tst.l   %d0
+    beq.w   cl_bxclose
+bn_stock:
+    tst.l   BANK_LATCH
+    jmp     BANKNO_RESUME
 
 | [BANK] release handler 0x4007b3e0. Replaces 8 B: moveq #2,d0 ; cmp.l 0x460e73c6,d0. A release
 | of a deferred press (cl_bankp) finishes it (cl_bkrel); otherwise stock's.
@@ -399,10 +380,9 @@ cl_gate:
 cg_no:
     rts
 
-| cl_enter(bankfirst). Clyps opens on the bank of the pattern you are on (its slot highlighted).
+| cl_enter ([BANK]+[NO], cl_bankno). Clyps opens on the bank of the pattern you are on (its slot highlighted).
+| The [BANK] press is undone first (its overlay, or a SELECT BANK window).
 cl_enter:
-    tst.l   4(%sp)
-    beq.b   ce_noundo
     move.l  WIN_SLOT,%d0
     beq.b   ce_tear
     move.l  WIN_ONCLOSE,%d0
@@ -414,13 +394,11 @@ ce_tear:
     jsr     BANK_TEARDOWN               | no window: pop the layers it pushed directly
 ce_noundo:
     moveq   #1,%d0                      | C2-O (the author, 2026-11-27): the opening chord is still held -- [YES] and
-    move.b  %d0,cl_qopen                | the trigs do nothing until the chord is let go -- either key's release
-                                        | (cl_k_chord while Clyps is open, cl_ptn / cl_bankr after; then [PTN] alone
-                                        | + trig is stock's pick, CL43 I5)
+    move.b  %d0,cl_qopen                | the trigs do nothing until the chord is let go -- [BANK]'s release
+                                        | (cl_k_chord while Clyps is open, cl_bankr after; C2-AB: the chord is
+                                        | [BANK]+[NO])
     moveq   #2,%d0
     move.l  %d0,BANK_SEL                | [BANK] release -> dismiss (nothing up: no-op)
-    moveq   #1,%d0
-    move.l  %d0,PTN_CONSUMED            | [PTN] release -> teardown only
     clr.b   cl_bkarm                    | BANK_SEL 2 is ours now, not a pick
     clr.b   cl_bkdef                    | the chord's [BANK]: its release is stock's (BANK_SEL 2)
     clr.b   cl_ptfwd
@@ -463,6 +441,7 @@ ce_nsu:
     clr.b   cl_flash
     clr.w   cl_grp                      | no group (scope §1.9)
     clr.b   cl_uok                      | CLYPS 2: nothing to undo at the open
+    clr.w   cl_umask
     clr.b   cl_unew
     clr.b   cl_uredo
     clr.b   cl_undop
@@ -479,8 +458,8 @@ ce_nsu:
 ce_fail:
     rts
 
-| the one teardown: [NO] AND the window's close_cb (eviction). Nothing else closes Clyps (the
-| user, 2026-10-27). Idempotent; stock never clears a slot's close_cb, so it may be called again.
+| the one teardown: [BANK]+[NO] (cl_bxclose; C2-AB, was [NO]) AND the window's close_cb (eviction). Nothing else
+| closes Clyps (the user, 2026-10-27). Idempotent; stock never clears a slot's close_cb, so it may be called again.
 cl_close:
     tst.b   cl_open
     beq.w   cc_out
@@ -558,15 +537,13 @@ cl_pfollow:
 
 | UP 0x33 / DOWN 0x20: the box through 1..16 -> ORIG -> 1, wrapping, auto-repeat (hold events).
 | A move made in another bank than the box's brings the box into the shown bank (same slot).
-| [BANK] held: UP = previous bank, DOWN = next bank.
+| [BANK] held: UP = previous bank, DOWN = next bank -- also with [PTN] held (C2-AB, the author 2026-11-30: CL43's
+| "the [PTN]+[BANK] chord held, arrows do nothing" gone with that chord's entry).
 cl_k_ud:
     FWDCHK
     STKRST
     tst.l   8(%sp)
     beq.b   ku_out
-    jsr     cl_hstate                   | CL43 (the user, B2): the [PTN]+[BANK] chord held -- arrows do nothing
-    btst    #1,%d0
-    bne.b   ku_out
     clr.b   cl_flash
     tst.l   BANK_HELD
     beq.b   ku_sel
@@ -610,16 +587,13 @@ ku_out:
 
 | LEFT 0x34 / RIGHT 0x21: the box to the same row of the other column (1 <-> 9 ... 8 <-> 16; no wrap: LEFT
 | in the left column / RIGHT in the right one do nothing, CL34);
-| nothing on ORIG. [BANK] held: LEFT = previous bank, RIGHT = next bank.
+| nothing on ORIG. [BANK] held (with [PTN] too, C2-AB): LEFT = previous bank, RIGHT = next bank.
 cl_k_lr:
     FWDCHK
     STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.w   kl_out
-    jsr     cl_hstate                   | CL43 (B2): as cl_k_ud
-    btst    #1,%d0
-    bne.b   kl_out
     clr.b   cl_flash
     tst.l   BANK_HELD
     beq.b   kl_sel
@@ -812,21 +786,187 @@ ky_os:
 ky_out:
     rts
 
-| [NO]: close Clyps (the only key that does). [FUNC]+[NO]: nothing (temp reload lives outside).
-| C2-W (the author, 2026-11-28): with the Multi showing too -- it hides (its members remembered, cl_gsave) as Clyps
-| closes, and Clyps opens without it ([CUE] brings it back). [CUE] held: nothing.
+| [NO] (C2-AB, the author 2026-11-30): [BANK] held -> Clyps closes (cl_bxclose; the Multi hides, its members
+| remembered, and Clyps opens without it). [FUNC]+[NO]: undo / redo the last load. [CUE] held: nothing. Alone: every
+| cue that has not landed goes (cl_cancel); DIRECT JUMP on: nothing.
 cl_k_no:
     STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   kn_out
     clr.b   cl_flash
+    tst.l   BANK_HELD                   | ([BANK] first with [PTN] held too: no overlay, so the press comes here)
+    bne.w   cl_bxclose
     tst.b   cl_fn
     bne.w   cl_undo                     | CLYPS 2: [FUNC]+[NO] = undo the last load
     tst.b   cl_cuh
-    beq.w   cl_close
-    rts
+    beq.w   cl_cancel
 kn_out:
+    rts
+
+| cl_bxclose: [BANK]+[NO] in Clyps -- Clyps closes; the overlay a [BANK] pressed in Clyps pushed goes, and [BANK]'s
+| release (outside now) opens no SELECT BANK (BANK_SEL 2: stock's no-op dismiss) -- as at the open.
+cl_bxclose:
+    tst.b   cl_bkfwd
+    beq.b   bx_nt
+    clr.b   cl_bkfwd
+    jsr     BANK_TEARDOWN
+bx_nt:
+    clr.b   cl_bkdef
+    moveq   #2,%d0
+    move.l  %d0,BANK_SEL
+    jmp     cl_close
+
+| cl_cancel ([NO] alone in Clyps; C2-AB, the author 2026-11-30): every cue that has not landed goes -- the tracks'
+| (single, Multi, temp / card / ORIG, a pattern landing in place, an undo's or redo's landing), a card read still to
+| land, a pattern switch Clyps or stock cued (stock's own cancel: the playing pattern cued, the chain off). What has
+| landed stays (a slice on its way, the UI side owed, the Part apply owed: cl_lnkp with no landing pending). A card
+| or ORIG load of another pattern has written that pattern already: it stays so (only the switch goes). Toast "CUE
+| CANCELLED" (one thing: a track, a pattern) / "CUES CANCELLED"; nothing cued: nothing. An undo / redo whose landing
+| went: the undo state as before that press; a load whose every cue went: the undo before it back. DIRECT JUMP on:
+| nothing (no cue waits long enough). Uses d0-d1/a0-a1.
+cl_cancel:
+.ifdef DJ_MODE
+    tst.l   DJ_MODE
+    bne.w   cx_out
+.endif
+    lea     -12(%sp),%sp
+    movem.l %d2-%d4,(%sp)
+    moveq   #0,%d3                      | d3 = the tracks cued (bit t)
+    lea     cl_cue,%a0
+    moveq   #0,%d0
+cx_m:
+    move.w  (%a0)+,%d1
+    cmpi.w  #-1,%d1
+    beq.b   cx_mn
+    bset    %d0,%d3
+cx_mn:
+    addq.l  #1,%d0
+    cmpi.l  #16,%d0
+    bne.b   cx_m
+    move.l  %d3,%d4                     | d4 = them, for the undo test below
+    moveq   #0,%d2                      | d2 = a pattern: 1
+    tst.b   rq_live                     | a card read not landed yet
+    beq.b   cx_nrq
+    tst.b   rq_need
+    bne.b   cx_rq
+    tst.b   rq_busy
+    bne.b   cx_rq
+    tst.b   rq_arm
+    beq.b   cx_nrq
+cx_rq:
+    tst.b   rq_ptnr
+    beq.b   cx_rqt
+    moveq   #1,%d2
+    bra.b   cx_nrq
+cx_rqt:
+    moveq   #0,%d0
+    move.w  rq_seqm,%d0
+    or.l    %d0,%d3
+    move.w  rq_fullm,%d0
+    or.l    %d0,%d3
+cx_nrq:
+    tst.b   cl_ptngo                    | a pattern read done, its switch at the UI tail
+    beq.b   cx_ng
+    moveq   #1,%d2
+cx_ng:
+    tst.l   RUNNING
+    beq.b   cx_np
+    move.b  PEND_PAT,%d0                | a pattern change cued (stock's or Clyps')
+    cmpi.b  #0xff,%d0
+    beq.b   cx_np
+    cmp.b   ACT_PAT,%d0
+    bne.b   cx_pp
+    move.b  PEND_BANK,%d0
+    cmp.b   PLAY_BANK,%d0
+    beq.b   cx_np
+cx_pp:
+    moveq   #1,%d2
+    jsr     cl_ptncancel
+cx_np:
+    moveq   #0,%d0
+    move.w  cl_tog,%d0                  | a together landing counts once
+    beq.b   cx_nt
+    not.l   %d0
+    and.l   %d0,%d3
+    addq.l  #1,%d2
+cx_nt:
+    andi.l  #0xffff,%d3
+cx_c:
+    tst.l   %d3
+    beq.b   cx_cd
+    move.l  %d3,%d0
+    subq.l  #1,%d0
+    and.l   %d0,%d3
+    addq.l  #1,%d2
+    bra.b   cx_c
+cx_cd:
+    tst.l   %d2
+    beq.w   cx_done                     | nothing cued
+    jsr     cl_cardvoid                 | the card generation's pending work (its landings, its switch)
+    move.w  #0xffff,%d0
+    move.w  %d0,cl_prwt                 | (C2-V: no pattern of Clyps' own reload cued any more)
+    tst.b   cl_undop                    | an undo / redo not landed: the undo state as before that press
+    beq.b   cx_nu
+    tst.w   cl_tog
+    beq.b   cx_nu
+    clr.b   cl_undop
+    move.b  cl_uidx,%d0
+    eori.l  #1,%d0
+    move.b  %d0,cl_uidx
+    move.b  cl_uredo,%d0
+    eori.l  #1,%d0
+    move.b  %d0,cl_uredo
+    moveq   #1,%d0
+    move.b  %d0,cl_uok
+    bra.b   cx_cues
+cx_nu:
+    moveq   #0,%d0
+    move.w  cl_umask,%d0                | the last load's every cue still pending: its undo goes, the one before back
+    beq.b   cx_cues
+    and.l   %d0,%d4
+    cmp.l   %d0,%d4
+    bne.b   cx_cues
+    jsr     cl_uback
+cx_cues:
+    move.w  %sr,%d1                     | the tick must not see half of it (it preempts the UI task): masked,
+    move.w  #0x2700,%sr                 | as stock's MIDI OUT writer 0x40010bc8 masks
+    lea     cl_cue,%a0
+    lea     cl_arm,%a1
+    moveq   #16,%d0
+cx_l:
+    move.w  #0xffff,(%a0)+
+    clr.b   (%a1)+
+    subq.l  #1,%d0
+    bne.b   cx_l
+    tst.w   cl_tog                      | a together landing not begun: its flags go with it (one that has landed
+    beq.b   cx_ntg                      | left cl_tog 0: its Part apply, cl_lnkp, stays owed)
+    clr.w   cl_tog
+    clr.b   cl_togr
+    clr.b   cl_togp
+    clr.b   cl_lnkp
+    clr.b   cl_lnkon
+    clr.b   cl_pwhole
+cx_ntg:
+    move.w  %d1,%sr
+    jsr     cl_count
+    pea     cl_s_cxl1                   | the toast
+    subq.l  #1,%d2
+    beq.b   cx_t1
+    move.l  #cl_s_cxln,(%sp)
+cx_t1:
+    move.l  (%sp)+,%a0
+    pea     TOAST_DUR
+    move.l  %a0,-(%sp)
+    jsr     TOAST
+    addq.l  #8,%sp
+    movem.l (%sp),%d2-%d4
+    lea     12(%sp),%sp
+    jmp     cl_refresh
+cx_done:
+    movem.l (%sp),%d2-%d4
+    lea     12(%sp),%sp
+cx_out:
     rts
 
 | [CUE] 0x2a in Clyps (scope §1.9): not stock's cue. While it is held the group can change ([CUE] +
@@ -1526,15 +1666,16 @@ kc_pfwd:
     tst.b   cl_ptfwd
     beq.w   kc_out
     tst.l   %d0
-    bne.w   cp_stock
+    bne.w   kc_pstock
     clr.b   cl_ptfwd                    | the release ends the gesture -- CL40: unless it is a tap whose release
     tst.l   PTN_CONSUMED                | latches stock's SELECT PATTERN (0x4005a088: nothing consumed, the tap
-    bne.w   cp_stock                    | flag 0x460d1ab2 set): that window is the gesture's, of the bank shown
+    bne.w   kc_pstock                   | flag 0x460d1ab2 set): that window is the gesture's, of the bank shown
     tst.l   0x460d1ab2                  | (grid and picks); the next [PTN] closes it (its release: no tap)
-    beq.w   cp_stock
+    beq.w   kc_pstock
     moveq   #1,%d1
     move.b  %d1,cl_ptfwd
-    bra.w   cp_stock                    | stock's [PTN] handler; (code, event) still at 4 / 8(sp)
+kc_pstock:
+    jmp     PTN_KEY                     | stock's [PTN] handler; (code, event) still at 4 / 8(sp)
 |   [BANK]
 kc_bank:
     cmpi.l  #1,%d0
@@ -2743,6 +2884,10 @@ lo_set:
     move.l  %d3,%d1
     add.l   %d1,%d1
     move.w  %d2,(%a2,%d1.l)             | cue[t] = code
+    moveq   #0,%d0                      | C2-AB: cued by the load in progress (cl_uback)
+    move.w  cl_ucm,%d0
+    bset    %d3,%d0
+    move.w  %d0,cl_ucm
     moveq   #0,%d0
     move.b  PLAY_BANK,%d0
     lsl.l   #8,%d0
@@ -5184,6 +5329,8 @@ us_pv:
     subq.l  #1,%d1
     bne.b   us_pv
     clr.b   cl_uchg                     | a candidate: the undo once something changes (cl_ucommit)
+    clr.w   cl_ucm                      | C2-AB: the tracks it cues (cl_cueload)
+    clr.w   cl_umask                    | ... and the spare set is written: no undo before it to give back (cl_uback)
     moveq   #1,%d0
     move.b  %d0,cl_unew
     movem.l (%sp),%d2-%d3/%a2-%a3
@@ -5197,6 +5344,12 @@ cl_ucommit:
     beq.b   uc_out
     clr.b   cl_unew
     clr.b   cl_uchg
+    move.b  cl_uok,%d0                  | C2-AB: the undo before it, for a cancel of every cue it made (cl_uback)
+    move.b  %d0,cl_upok
+    move.b  cl_uredo,%d0
+    move.b  %d0,cl_upredo
+    move.w  cl_ucm,%d0
+    move.w  %d0,cl_umask
     clr.b   cl_uredo                    | a new load: its undo first (no redo left)
     move.b  cl_uidx,%d0
     eori.l  #1,%d0
@@ -5204,6 +5357,18 @@ cl_ucommit:
     moveq   #1,%d0
     move.b  %d0,cl_uok
 uc_out:
+    rts
+| cl_uback (cl_cancel, C2-AB): the last load's every cue went before any landed -- no undo of it: the one before
+| back (its set is the spare, untouched while cl_umask stands: cl_usave clears it). Uses d0.
+cl_uback:
+    clr.w   cl_umask
+    move.b  cl_uidx,%d0
+    eori.l  #1,%d0
+    move.b  %d0,cl_uidx
+    move.b  cl_upok,%d0
+    move.b  %d0,cl_uok
+    move.b  cl_upredo,%d0
+    move.b  %d0,cl_uredo
     rts
 | cl_uprov (a0 = a set): the provenance and the select-box row as it holds them. Uses d0-d1/a0-a1.
 cl_uprov:
@@ -8146,6 +8311,7 @@ ut_run:
     clr.b   cl_uok                      | CLYPS 2 (the author): a pattern switch resets the undo and redo -- a new load
     clr.b   cl_unew                     | makes the next undo point
     clr.b   cl_uredo
+    clr.w   cl_umask
 ut_run2:
     tst.b   cl_open
     bne.b   ut_op
@@ -9238,6 +9404,7 @@ nm_edit:
     clr.b   cl_uok
     clr.b   cl_unew
     clr.b   cl_uredo
+    clr.w   cl_umask
     rts
 | COPY TRACK (0x4002994e audio / 0x40029742 MIDI, jsr over `clr.l 0x460c80f4`; 4(sp) the clipboard, 8 pattern, 12
 | track): its name -> cl_nclip
@@ -10603,6 +10770,10 @@ cl_spn:     .byte 0                     | a landed slice waits for its step (cl_
 cl_parm:    .byte 0                     | C2-Q: a pattern change -- the marked tracks' publishes to arm (cl_parmall)
     .even
 cl_fdirty:  .short 0                    | ... the tracks whose sound Clyps published itself (bit t, MIDI 8..15)
+cl_ucm:     .short 0                    | C2-AB: the tracks the undo candidate's load cued (cl_cueload)
+cl_umask:   .short 0                    | ... the committed undo's (0: none to give back, cl_uback)
+cl_upok:    .byte 0                     | ... cl_uok / cl_uredo before its commit
+cl_upredo:  .byte 0
 cl_prwt:    .short 0xffff               | C2-V: the pattern Clyps' own pattern reload cued (bank << 8 | N; 0xffff none)
 cl_spat:    .short 0xffff               | ... the playing pattern the tick saw last (bank << 8 | N)
 cl_spr:     .byte 0                     | ... audio tracks whose new machine restarts with it
@@ -10674,6 +10845,8 @@ cl_s_tsv:   .asciz "TEMP SAVED"
 cl_s_trl:   .asciz "TEMP RELOADED"
 cl_s_undo:  .asciz "UNDO LOAD"
 cl_s_nundo: .asciz "NOTHING TO UNDO"
+cl_s_cxl1:  .asciz "CUE CANCELLED"        | C2-AB: [NO] alone (cl_cancel)
+cl_s_cxln:  .asciz "CUES CANCELLED"
 cl_s_redo:  .asciz "REDO LOAD"
             .align 2
 cl_ntail:   .long 0                     | CLYPS 2: cl_nclt / cl_nclm's stock clear (its tail call)
