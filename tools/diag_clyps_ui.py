@@ -3760,6 +3760,66 @@ def main(argv):
         tap(NO)
         closed_ok("[NO]")
 
+    if "1" in a.only and "cl_cxtoast" in syms:
+        # --- 1: C2-AC (the author, 2026-11-30): a press of what plays already cancels a cued load -- with the toast
+        print("1: a press of what plays already cancels the cue: CUE CANCELLED")
+        toasts = []
+        def on_toast(uc, ad, sz, ud):
+            sp_ = uc.reg_read(er.eb.UC_M68K_REG_A7)
+            tp_ = int.from_bytes(bytes(uc.mem_read(sp_ + 4, 4)), "big")
+            toasts.append(bytes(uc.mem_read(tp_, 24)).split(b"\0")[0].decode(errors="replace"))
+        ht_ = u.hook_add(er.eb.UC_HOOK_CODE, on_toast, begin=0x4005A2B8, end=0x4005A2B8)
+        cx = lambda n0_: [t_ for t_ in toasts[n0_:] if "CANCELLED" in t_]
+        cues = lambda: [rd(syms["cl_cue"] + 2 * t_, 2) for t_ in range(16)]
+        def card_wait():
+            for _ in range(60):
+                rt.run(ms=100)
+                if not rd(syms["rq_busy"], 1) and not rd(syms["rq_kind"], 1):
+                    break
+            rt.run(ms=600)
+            tailmsg()
+        tap(0x10)
+        act = rd(0x800065BE, 1)
+        key(PTN, 1); key(BANK, 1); key(BANK, 0); key(PTN, 0)
+        sl = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
+        q0 = rd(sl + 0x8E56, 1)
+        u.mem_write(sl + 0x8E56, b"\xff")
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        rt.internal_clock(); rt.frame = True; rt.next_frame = rt.sample + er.FRAME_PERIOD; rt.exact_clock()
+        rt.start_transport_live()
+        rt.run(ms=200)
+        r0 = rec(act, 0)
+        own = next(x for x in range(16) if rec(x, 0) == r0)        # a slot whose T1 is what T1 plays
+        b_ = next(x for x in range(16) if rec(x, 0) != r0)
+        tap(b_)
+        c1 = cues()[0]
+        n0 = len(toasts)
+        tap(own)
+        check(c1 != 0xFFFF and cues()[0] == 0xFFFF and cx(n0) == ["CUE CANCELLED"],
+              f"slot {b_ + 1} cued ({c1:#x}), trig {own + 1} (what T1 plays): cancelled, toast {cx(n0)}")
+        n0 = len(toasts)
+        tap(own)
+        check(cx(n0) == [], f"trig {own + 1} again, nothing cued: no toast ({cx(n0)})")
+        q = next(x for x in range(16) if x != act and rec(x, 0) != r0)
+        qa = BLOB + bank * BANKSTRIDE + q * PATSTRIDE
+        u.mem_write(qa + 0x10, bytes([rd(qa + 0x10, 1) ^ 0x5A]))
+        qs0 = bytes(u.mem_read(qa, PATSTRIDE))
+        key(PTN, 1); key(BANK, 1); key(q, 1); key(q, 0); key(BANK, 0); key(PTN, 0)
+        card_wait()
+        pend = rd(0x800065C0, 1)
+        n0 = len(toasts)
+        key(PTN, 1); tap(act); key(PTN, 0)
+        tailmsg()
+        check(pend == q and rd(0x800065C0, 1) == act and cx(n0) == ["CUE CANCELLED"]
+              and seq_eq(bytes(u.mem_read(qa, PATSTRIDE)), qs0),
+              f"card load of {q + 1} cued, [PTN] + trig {act + 1} (yours): cancelled ({cx(n0)}), pattern {q + 1} as it was")
+        key(0x27, 1); key(0x27, 0)
+        rt.run(ms=300)
+        u.mem_write(sl + 0x8E56, bytes([q0]))
+        u.hook_del(ht_)
+        tap(NO)
+        closed_ok("[NO]")
+
     print(f"\nscreens: {shots}")
     print("VERDICT:", "PASS" if not fails else f"FAIL ({len(fails)}): " + "; ".join(fails))
     return 0 if not fails else 1

@@ -888,51 +888,11 @@ cx_c:
     bra.b   cx_c
 cx_cd:
     or.l    %d4,%d3                     | d3 = every track to cancel, d4 = the together landing's
-    tst.b   rq_live                     | a card read of another pattern, not done
-    beq.b   cx_nrq
-    tst.b   rq_ptnr
-    beq.b   cx_nrq
-    move.b  rq_need,%d0
-    bne.b   cx_rq
-    move.b  rq_busy,%d0
-    beq.b   cx_nrq
-cx_rq:
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    lsl.l   #8,%d0
-    move.b  ACT_PAT,%d0
-    cmp.w   rq_tgt,%d0
-    beq.b   cx_nrq                      | the pattern you are on: in place
-    addq.l  #1,%d2
-    jsr     cl_cardvoid
-    jsr     cl_uwqoff                   | (its read never wrote: nothing to put back)
-    bra.b   cx_ng
-cx_nrq:
-    tst.b   cl_ptngo                    | a pattern read done, its switch at the UI tail
-    beq.b   cx_ng
-    clr.b   cl_ptngo                    | (no stock cue of it yet)
-    addq.l  #1,%d2
-    jsr     cl_uxcancel                 | C2-AB: the pattern it wrote back as it was
-cx_ng:
-    tst.l   RUNNING
-    beq.b   cx_np
-    move.b  PEND_PAT,%d0                | a pattern switch cued (stock's or Clyps')
-    cmpi.b  #0xff,%d0
-    beq.b   cx_np
-    cmp.b   ACT_PAT,%d0
-    bne.b   cx_pp
-    move.b  PEND_BANK,%d0
-    cmp.b   PLAY_BANK,%d0
-    beq.b   cx_np
-cx_pp:
-    addq.l  #1,%d2
-    jsr     cl_ptncancel
-    jsr     cl_uxcancel                 | C2-AB: a switch load's pattern back as it was; an undo / redo's: as before it
+    jsr     cl_cxpat                    | the pattern side
+    add.l   %d0,%d2
 cx_np:
     tst.l   %d2
     beq.w   cx_done
-    move.w  #0xffff,%d0
-    move.w  %d0,cl_prwt                 | (C2-V: no pattern of Clyps' own reload cued any more)
 cx_cues:
     move.w  %sr,%d5                     | the tick must not see half of it (it preempts the UI task): masked,
     move.w  #0x2700,%sr                 | as stock's MIDI OUT writer 0x40010bc8 masks
@@ -972,16 +932,8 @@ cx_ntg:
     clr.b   cl_unew
     clr.b   cl_uchg
 cx_nun:
-    pea     cl_s_cxl1                   | the toast
-    cmpi.l  #1,%d2
-    beq.b   cx_t1
-    move.l  #cl_s_cxln,(%sp)
-cx_t1:
-    move.l  (%sp)+,%a0
-    pea     TOAST_DUR
-    move.l  %a0,-(%sp)
-    jsr     TOAST
-    addq.l  #8,%sp
+    move.l  %d2,%d0                     | the toast
+    jsr     cl_cxtoast
     jsr     cl_refresh
 cx_done:
     move.l  %d2,%d0
@@ -2298,16 +2250,22 @@ pk3_out:
 
 
 | cl_uswcur (d0 = bank << 8 | N; Clyps open): a current pattern load (stock's pick in Clyps) of another pattern than
-| yours -> its undo point (cl_uswl, nothing rewritten). Keeps d2-d7/a2-a6.
+| yours -> its undo point (cl_uswl, nothing rewritten); of yours -> a cancel of what was cued (C2-AC: its toast).
+| Keeps d2-d7/a2-a6.
 cl_uswcur:
     moveq   #0,%d1
     move.b  PLAY_BANK,%d1
     lsl.l   #8,%d1
     move.b  ACT_PAT,%d1
     cmp.l   %d1,%d0
-    beq.b   uc2_out
+    beq.b   uc2_own
     moveq   #0,%d1
     jmp     cl_uswl
+uc2_own:
+    jsr     cl_cxpat                    | C2-AC (the author, 2026-11-30): your own pattern picked cancels what was
+    tst.l   %d0                         | cued -- a card / original load's pattern back as it was -- with the toast
+    beq.b   uc2_out
+    jmp     cl_cxtoast
 uc2_out:
     rts
 
@@ -2891,6 +2849,7 @@ lo_same:
 lo_go:
     moveq   #1,%d0                      | CLYPS 2: a load that changes something (the undo's commit, cl_ucommit)
     move.b  %d0,cl_uchg
+    addq.l  #1,cl_cxq                   | C2-AC: a load (no cancel toast)
     tst.l   RUNNING
     bne.b   lo_cue
     move.l  %d5,-(%sp)
@@ -2913,7 +2872,7 @@ lo_post:
     move.l  %d3,-(%sp)
     jsr     cl_post_ui
     addq.l  #4,%sp
-    bra.b   lo_out
+    bra.w   lo_out
 lo_cue:
     lea     cl_cue,%a2
 lo_set:
@@ -2955,6 +2914,11 @@ lo_kind:
 lo_cancel:
     move.l  %d3,%d1
     add.l   %d1,%d1
+    move.w  (%a2,%d1.l),%d0             | C2-AC: a cue there went (cl_exec's toast)
+    cmpi.w  #-1,%d0
+    beq.b   lo_cn0
+    addq.l  #1,cl_cxn
+lo_cn0:
     moveq   #-1,%d0
     move.w  %d0,(%a2,%d1.l)
     lea     cl_arm,%a0
@@ -3174,6 +3138,8 @@ pv2_off:
 cl_exec:
     lea     -28(%sp),%sp
     movem.l %d2-%d7/%a2,(%sp)
+    clr.l   cl_cxn                      | C2-AC (the author, 2026-11-30): a press of what plays already cancels the
+    clr.l   cl_cxq                      | cues it had -- "CUE CANCELLED" / "CUES CANCELLED" when nothing loads
     move.l  32(%sp),%d7                 | d7 = k
     jsr     cl_trk
     move.l  %d0,%d6                     | d6 = the active track
@@ -3315,6 +3281,12 @@ ex2_hdr:
                                         | the header reads ORIG TRK SEQ / ALL steadily meanwhile
     jsr     cl_florig
 ex2_out:
+    move.l  cl_cxn,%d0
+    beq.b   ex2_nt
+    tst.l   cl_cxq
+    bne.b   ex2_nt
+    jsr     cl_cxtoast
+ex2_nt:
     movem.l (%sp),%d2-%d7/%a2
     lea     28(%sp),%sp
     rts
@@ -5427,6 +5399,74 @@ cl_uswap:
     move.b  %d1,cl_uidx
     move.b  %d0,cl_usp
     move.l  (%sp)+,%d1
+    rts
+| cl_cxpat -> d0 = the pattern things cancelled (0: none; cl_cancel, a pick of your own pattern: cl_uswcur): a card
+| read of another pattern not done (voided), its switch at the UI tail, a pattern switch cued (stock's own cancel);
+| a switch load's pattern back as it was, an undo / redo's undo state as before it (cl_uxcancel). Keeps d2-d7/a2-a6.
+cl_cxpat:
+    move.l  %d2,-(%sp)
+    moveq   #0,%d2
+    tst.b   rq_live                     | a card read of another pattern, not done
+    beq.b   xp_nrq
+    tst.b   rq_ptnr
+    beq.b   xp_nrq
+    move.b  rq_need,%d0
+    bne.b   xp_rq
+    move.b  rq_busy,%d0
+    beq.b   xp_nrq
+xp_rq:
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    lsl.l   #8,%d0
+    move.b  ACT_PAT,%d0
+    cmp.w   rq_tgt,%d0
+    beq.b   xp_nrq                      | the pattern you are on: in place
+    addq.l  #1,%d2
+    jsr     cl_cardvoid
+    jsr     cl_uwqoff                   | (its read never wrote: nothing to put back)
+    bra.b   xp_ng
+xp_nrq:
+    tst.b   cl_ptngo                    | a pattern read done, its switch at the UI tail
+    beq.b   xp_ng
+    clr.b   cl_ptngo                    | (no stock cue of it yet)
+    addq.l  #1,%d2
+    jsr     cl_uxcancel                 | C2-AB: the pattern it wrote back as it was
+xp_ng:
+    tst.l   RUNNING
+    beq.b   xp_np
+    move.b  PEND_PAT,%d0                | a pattern switch cued (stock's or Clyps')
+    cmpi.b  #0xff,%d0
+    beq.b   xp_np
+    cmp.b   ACT_PAT,%d0
+    bne.b   xp_pp
+    move.b  PEND_BANK,%d0
+    cmp.b   PLAY_BANK,%d0
+    beq.b   xp_np
+xp_pp:
+    addq.l  #1,%d2
+    jsr     cl_ptncancel
+    jsr     cl_uxcancel                 | C2-AB: a switch load's pattern back as it was; an undo / redo's: as before it
+xp_np:
+    tst.l   %d2
+    beq.b   xp_out
+    move.w  #0xffff,%d0
+    move.w  %d0,cl_prwt                 | (C2-V: no pattern of Clyps' own reload cued any more)
+xp_out:
+    move.l  %d2,%d0
+    move.l  (%sp)+,%d2
+    rts
+| cl_cxtoast (d0 = the things cancelled, > 0): "CUE CANCELLED" / "CUES CANCELLED". Uses d0-d1/a0-a1.
+cl_cxtoast:
+    pea     cl_s_cxl1
+    cmpi.l  #1,%d0
+    beq.b   ct_1
+    move.l  #cl_s_cxln,(%sp)
+ct_1:
+    move.l  (%sp)+,%a0
+    pea     TOAST_DUR
+    move.l  %a0,-(%sp)
+    jsr     TOAST
+    addq.l  #8,%sp
     rts
 | cl_cxmask -> d0 = the tracks whose cue waits for a cued point (cl_inst 0: cancellable, cl_cancel). Uses d0.
 cl_cxmask:
@@ -11237,6 +11277,8 @@ cl_spn:     .byte 0                     | a landed slice waits for its step (cl_
 cl_parm:    .byte 0                     | C2-Q: a pattern change -- the marked tracks' publishes to arm (cl_parmall)
     .even
 cl_fdirty:  .short 0                    | ... the tracks whose sound Clyps published itself (bit t, MIDI 8..15)
+cl_cxn:     .long 0                     | C2-AC: cues cl_exec's targets lost to a press of what plays already ...
+cl_cxq:     .long 0                     | ... and loads it made
 cl_ucm:     .short 0                    | C2-AB: the tracks the undo candidate's load cued (cl_cueload, cl_ucommit)
 cl_uwq:     .short 0xffff               | ... a switch load on its way: its pattern (bank << 8 | N; its set is W)
 cl_uexp:    .short 0xffff               | ... the pattern change that is ours (a switch load's, an undo / redo's)
