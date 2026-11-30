@@ -2,6 +2,11 @@
 
 ## §0 HANDOFF (2026-11-26) — start here
 
+**Current (2026-11-30):** latest = **C2-AC** (`10fe55a`), KYOTI V1.8BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin` sha256
+`a58141c94403368a3790bedc430fe8dce69c8ee56427b392abd04f36a05bd6bd` (`KY18BCC2AC`). The author flashed C2-AB (all its
+walk-through passed, 2026-11-30); C2-AC = C2-AB + the cancel toast on a press of what plays already. Items 9-10 below.
+Nothing open but the gates on C2-AC and the author's call on promotion.
+
 **State.** Worktree `../octatrack-kyoti-fw-clyps2`, branch `clyps2` (24 commits on origin/main `211055b`, NOT pushed,
 NOT promoted; the promoted CLYPS CL47c on main is untouched). Latest test image **C2-G** = KYOTI V1.8BC
 `out/c2/OCTATRACK_KYOTI_V1.8BC.bin` sha256 `076599463295a24981d4b0a3397072c9d8936702d20df48c0d84026a6c96d2de` (syx
@@ -92,6 +97,30 @@ constants). Full gate set NOT run on C2-G; the 52-job lock run of 2026-11-25 is 
    and remembered (C2-W), header `MULTI LOAD: ADD TRKS` with no member (C2-X). C2-V lock set 52/52 (known failures
    only), UI gates U/3/M PASS on C2-T and C2-W. Two short branches widened for C2-Z (kl_out, lo_out): a plain build is
    now `67a5643e…`, functionally C2-X.
+
+   **CLOSED 2026-11-29 by C2-AA** (`59957ae`): the cause, found with the unit's own SysEx counters (C2-Z3), was C2-Q's
+   republish arming TRK_APPLY at every Clyps-reload switch (~900 samples ahead of the audio); fix = forget the voice's
+   bank / Part (0x8000182a/32/3a/42 + t) so stock re-reads at its trig. HW: glitch gone, walk-through M passes. The
+   diagnostics were removed (`8990cd3`, byte-identical to C2-AA). The A05 -> A01 pop is **DIRECT JUMP's** (2026-11-30:
+   KYOTI V1.8 pops A05 <-> A11 on the original project) -- parked: `DJ_POP_SCOPE.md`.
+
+10. **2026-11-30 -- C2-AB / C2-AC (the author's design).** A [BANK]+[NO] entry was built and dropped (76236a1, reverted
+   in dc00345): [PTN]+[BANK] stays.
+   - The opening chord no longer blocks [YES] / trigs (cl_qopen gone): chord + trig = that card pattern at once.
+   - [PTN]+[BANK] + arrows move the box; [BANK] alone pages.
+   - [FUNC]+[NO] with a cue waiting that does not land legato (cued slot loads, single / Multi; pattern switches:
+     stock's pick, card / original / current loads of another pattern, their undo / redo) = cancel it (CUE / CUES
+     CANCELLED; a Multi counts per track), never the undo then; nothing cancellable or DIRECT JUMP on: undo / redo.
+     Legato (ORIG / temp / card track loads, a reload of the pattern you are on, an undo / redo landing) never cancelled.
+   - A cancelled cue never touches the undo: a cued load becomes the undo only when it lands (cl_ucommit, cl_cxmask).
+   - Pattern loads of another pattern (card / original / current, [BANK] pick) are undo points once their switch lands
+     (cl_uswl, cl_uland): undo only on that pattern -- back, the pattern (and the Part the load overwrote: U_XP,
+     cl_xpsave / cl_xpw) as it was; redo; their cancel restores the same (cl_uxcancel). Any other pattern change resets
+     the undo (option b). Three undo sets (W holds a switch on its way: cl_uwi).
+   - C2-AC: a press of what plays already (a track's own playing slot; [PTN]+trig / [BANK] pick of your pattern) that
+     cancels a cue shows CUE / CUES CANCELLED (cl_cxn / cl_cxq, cl_cxpat).
+   Gates: UI section 7 (C2-AB, 22 checks) and 1 (C2-AC) PASS; the full set on C2-AC: `out/c2/c2ac_run.sh` +
+   `out/c2ac/ui.sh`. The manual is the manual session's (the author, 2026-11-30).
 
 **Status:** built as test images `C2-2` (2026-11-25), not flashed. Worktree `../octatrack-kyoti-fw-clyps2`,
 branch `clyps2`, from origin/main `211055b` (CLYPS CL47c FINAL). The promoted CLYPS on `main` is untouched;

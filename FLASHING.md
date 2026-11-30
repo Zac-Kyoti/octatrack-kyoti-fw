@@ -131,7 +131,7 @@ unit that boots; if it doesn't, use §3b.
 | RELEASE CANDIDATE RC1 (WIP: VRG3 + the `[BANK]` trigless-lock LED change): KYOTI V1.8BC / V1.8C / V1.8, VARISPEED_EMUS, VARISPEED, BATCH_BUGFIXES | `KY18BC RC1` / `KY18C RC1` / `KY18 RC1`, `140CVEMRC1`, `140C_VRRC1`, `140CFIXRC1` |
 | RELEASE CANDIDATE RC3 (WIP: RC2 + the BLKPYRAMD switch-blip fix): KYOTI V1.8BC, BLACKPYRAMIDS_303 | `KY18BC RC3`, `140C_BPRC3` |
 | RELEASE CANDIDATE RC2 (WIP: RC1 + ERASE on MIDI tracks + the BLKPYRAMD chooser fix): KYOTI V1.8BC / V1.8C / V1.8, ERASE_EMPTY_TRIGLESS_LOCKS, BLACKPYRAMIDS_303 | `KY18BC RC2` / `KY18C RC2` / `KY18 RC2`, `140C_ERRC2`, `140C_BPRC2` |
-| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2-Q` / `KY18C C2-Q` / `CLYPS C2-Q` |
+| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2AC` / `KY18CC2-AC` / `CLYPSC2-AC` |
 | ERASE_EMPTY_TRIGLESS_LOCKS and the BATCH_BUGFIXES builds | `1.40C` (stock string — check by behaviour) |
 | a feature + BATCH_BUGFIXES | `BUG_` + the feature (`BUG_MUTEDT`, `BUG_DJV7`, `BUG_SC3X`, `BUG_RL3`, `BUG_QLREC`, `BUG_TRIGLK`, `BUG_RTM`, `BUG_BP303`, `BUG_VARI`, `BUG_VEM10`) |
 
@@ -178,6 +178,10 @@ quick check for each:
 - **CLYPS 2 `C2-Q` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
   Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2q/OCTATRACK_KYOTI_V1.8BC.bin`
   (`KY18BCC2-Q`, sha256 `b8befcce…`; A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`; since then: C2-N timing fixed
+- **CLYPS 2 `C2-AC` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
+  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin`
+  (`KY18BCC2AC`, sha256 `a58141c9…`; part N = C2-AB / C2-AC, passed on `KY18BCC2AB` 2026-11-30 bar N9-N12 (C2-AC); the
+  switch glitch fixed in C2-AA (M passed); earlier: A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`; C2-N timing fixed
   (C2-L / C2-M's whole-Part apply reverted), C2-O no gestures begun outside Clyps -- [FUNC]+[PTN] is stock's arranger, the
   opening chord held blocks [YES] / trigs until either key is let go -- C2-P [FUNC]+[NO] only, C2-Q the Multi FULL fix
   by first-trig republish); image B (part K only) = RELOAD_FROM_PROJECT
@@ -193,8 +197,8 @@ quick check for each:
   B2 [PTN] + [BANK] held: header `PTN LOAD: PROJECT`; + [YES]: the playing pattern from the card (`PATTERN A01` /
   `RELOADED FROM PROJ`), also with another bank in view; + a trig: that pattern of the shown bank from the card.
   B3 [PTN] alone held: `PTN LOAD: CURRENT`; [PTN] + [YES] still toggles Direct Jump.
-  **C. The opening chord.** From outside Clyps hold [PTN] + [BANK] (Clyps opens) + a trig: it reloads as in B2 and Clyps
-  stays open; + [YES]: the playing pattern from the card, Clyps stays open.
+  **C. The opening chord.** From outside Clyps hold [PTN] + [BANK] (Clyps opens) + a trig, still holding the chord: it
+  reloads as in B2 at once and Clyps stays open; + [YES]: the playing pattern from the card, Clyps stays open (C2-AB).
   **D. Card track reloads.** D1 view on T1, [PTN] + T3: no flash, header `T3 LOAD: PROJ TRK SEQ`, toast `T3 SEQ` /
   `RELOADED FROM PROJ`. D2 [BANK] + T1 (the viewed track): flash, `T1 FULL`. D3 hold [PTN], press T2, T3, T4: each press is its own
   reload, with its own toast (`T2 SEQ`, `T3 SEQ`, `T4 SEQ`); [BANK] the same (`T2 FULL` ...). D4 MIDI side: `M2 SEQ`.
@@ -209,7 +213,8 @@ quick check for each:
   same after a FULL load (the sound back), an ORIG, a temp reload, a card track reload, ORIG PTN, and a Multi load (every
   member back). G4 load a slot, then re-fire the same slot (nothing changes): [FUNC] + [NO] still undoes the first load. G5
   playing, Direct Jump off and on: the undo / redo lands legato on the next step, no restart. G6 a load, then a pattern change
-  (any: pick, jump, Direct Jump), then [FUNC] + [NO]: `NOTHING TO UNDO`. G7 a load, close Clyps, open it: `NOTHING TO UNDO`.
+  that is not a Clyps pattern load (a chain, a program change; a Clyps pattern load is an undo point itself, part N), then
+  [FUNC] + [NO]: `NOTHING TO UNDO`. G7 a load, close Clyps, open it: `NOTHING TO UNDO`.
   G8 an undo, then a new load: [FUNC] + [NO] undoes the new load.
   **H. Names** (outside or inside Clyps). H1 GRID REC on: name T1's sequence (in Clyps [FUNC] + [BANK]), [FUNC] + REC on T1
   (copy), go to T2, [FUNC] + STOP (paste): T2 shows T1's name; [FUNC] + STOP again (undo): T2's old name back; again: pasted.
@@ -229,6 +234,22 @@ quick check for each:
   [CUE] + [FUNC] + trig 11 (FULL); page to bank B, [FUNC] + [PTN] + trig 1 (B01 as loaded): lands right; page back to A,
   [FUNC] + [PTN] + trig 3: A03 lands with every track's sequence AND sound as loaded, from its first steps; then trig 5
   the same. Again with [PTN] + [BANK] + trig (the card), and with Direct Jump on.
+  **N. Cancel and pattern undo** (C2-AB / C2-AC; OT DEMO: A01 Part 1, A05 Part 2, A11 Part 3; T1 active; running on A01,
+  Direct Jump off unless said). N1 [PTN] + [BANK] held: the arrows move the box, the bank stays; [BANK] alone + arrows
+  pages. N2 trig 11 (cued), [FUNC] + [NO]: `CUE CANCELLED`, T1 unchanged. N3 a Multi T1 + T2, trig 11, [FUNC] + [NO]:
+  `CUES CANCELLED`. N4 [PTN] + trig 5 (cued), [FUNC] + [NO]: `CUE CANCELLED`, still A01. N5 an unsaved audible edit on
+  A05; [PTN] + [BANK] + trig 5 (cued), [FUNC] + [NO]: `CUE CANCELLED`; A05 still has the edit. N6 [FUNC] + [PTN] + trig 5
+  (cued), [FUNC] + [NO]: the same. N7 nothing cued, Direct Jump on, or stopped: [FUNC] + [NO] = undo / redo, never a
+  cancel. N8 slot 10 then slot 11 on T1 (both landed), trig 13 (cued), [FUNC] + [NO]: `CUE CANCELLED`; [FUNC] + [NO]:
+  `UNDO LOAD`, T1 = slot 10; again: `REDO LOAD`, slot 11. N9 (C2-AC) slot 11 cued, the trig of the slot T1 plays:
+  `CUE CANCELLED`; again: no toast. N10 (C2-AC) a Multi's cue, the trig they play: `CUES CANCELLED`. N11 (C2-AC) [PTN] +
+  trig 5 (cued), [PTN] + trig 1: `CUE CANCELLED`, still A01. N12 (C2-AC) A05 edited, [PTN] + [BANK] + trig 5 (cued),
+  [PTN] + trig 1: `CUE CANCELLED`, A05 keeps the edit. N13 a card load of A05 lands: [FUNC] + [NO] `UNDO LOAD` -- back to
+  A01, A05 as before (its edit); again `REDO LOAD` -- A05 from the card; again `UNDO LOAD`. N14 the same with [FUNC] +
+  [PTN] + trig 5 (original), [PTN] + trig 5 (current), and [BANK] + bank + pattern. N15 an undo of a switch cued: [FUNC] +
+  [NO] again before it lands: `CUE CANCELLED`, still on A05; the next [FUNC] + [NO] undoes it again. N16 A05 on another
+  Part than the card's (T1 AMP VOL down on Part 2, A05 set to Part 3): the card load of A05 cancelled, or landed and
+  undone: A05 on Part 3 again, Part 2's lowered volume still there.
   **R. Regression (CL47c, briefly).** R1 slot loads SEQ / FULL (trig, arrows + [YES], [FUNC]), cued with Direct Jump off,
   legato on; ORIG / ORIG FULL with the active pattern's trig. R2 a cued load: its slot blinks, picking what plays cancels
   it. R3 [PTN] + trig picks a pattern, Clyps stays; [BANK] + arrows pages; [BANK] + bank + pattern. R4 peek: hold AMP, turn
