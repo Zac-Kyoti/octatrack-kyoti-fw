@@ -400,7 +400,7 @@ A Multi group lets one gesture load several tracks, each with its own clip or al
   the active member's.
 - **Hide it:** tap [CUE] (a quick press, no other key) to hide the Multi; press [CUE] again to bring it back.
   Holding [CUE], or using it with another key, never hides it. [NO] closes Clyps even with the Multi showing: it
-  is hidden and remembered, and Clyps opens without it. While [CUE] is held, [NO] does nothing. A project load or
+  is hidden and remembered, and Clyps opens without it. A project load or
   power-off forgets the Multi.
 - **Note:** [CUE] held with no members loads nothing.
 
