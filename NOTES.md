@@ -41043,3 +41043,5 @@ out/octabam-1202, out/octabam-1195 (in the out/octabam-bp1pc clone).
   the undo only once it lands; pattern loads of another pattern (card / original / a pick in Clyps) are undo points
   (back to where you came from, the pattern as it was; redo); the opening chord's trigs / [YES] work at once;
   [PTN]+[BANK] + arrows aim ([BANK] alone pages). Edits in §2, §3, §4, §5.1, §5.3, §5.5, §5.7, §6, §8, §12, §13.
+- 2026-11-29 (later): undo never takes back hand edits (the author, §5.7). The manual (Clyps 2 through C2-AB) PUSHED to
+  main on the author's word; the README link to it comes back once Clyps 2 is promoted.
