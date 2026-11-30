@@ -41037,3 +41037,9 @@ out/octabam-1202, out/octabam-1195 (in the out/octabam-bp1pc clone).
   Clyps even with a Multi showing, which is hidden and remembered, [CUE] held + [NO] nothing (C2-W); [CUE] +
   arrows = every member's aim again (C2-W); MULTI LOAD: ADD TRKS with no member (C2-X); §5.2's "pattern changes
   after FULL loads" bullet dropped (C2-V limits that republish to Clyps' own pattern reloads).
+- 2026-11-29 (later): manual brought to C2-AB (clyps2 dc00345 / 8d81665), still LOCAL: [FUNC]+[NO] cancels the cues
+  still waiting (slot / Multi loads, a cued pattern change; CUE / CUES CANCELLED; never with Direct Jump Kyoti on),
+  else undo / redo; a cancelled card / original load of another pattern puts that pattern back; a cued load becomes
+  the undo only once it lands; pattern loads of another pattern (card / original / a pick in Clyps) are undo points
+  (back to where you came from, the pattern as it was; redo); the opening chord's trigs / [YES] work at once;
+  [PTN]+[BANK] + arrows aim ([BANK] alone pages). Edits in §2, §3, §4, §5.1, §5.3, §5.5, §5.7, §6, §8, §12, §13.

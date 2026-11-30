@@ -41,7 +41,7 @@ you were before. Clyps offers four ways back:
   project (see below);
 - the **card** (PROJ): track sequences and patterns as saved to the project on the CF card;
 - your **temp saves** (TEMP): one snapshot per track, taken with a key combo;
-- **undo** ([FUNC] + [NO]): takes back the last load, and redoes it on the next press.
+- **undo** ([FUNC] + [NO]): takes back the last load, and redoes it on the next press. With a load still cued, it cancels that instead.
 
 The analogy holds closely:
 
@@ -88,7 +88,7 @@ Direct Jump Kyoti is built into Clyps. It is off at power-on, so Clyps starts wi
 [PTN] + [YES] switches between cued and legato at any time.
 
 **It's all editing.** A load changes the active pattern in memory, exactly like editing trigs by hand. Save your project to permanently save your edits.
-Changed your mind? [FUNC] + [NO] undoes the last load (§5.7).
+Changed your mind? [FUNC] + [NO] cancels a load still waiting to land, or else undoes the last load (§5.7).
 
 ## 3. The controls' grammar
 
@@ -105,7 +105,7 @@ Clyps uses a small set of conventions. Once you know them, most gestures explain
 | **[PTN] + trig = pick a pattern** | A stock pattern change to that pattern of the shown bank. Clyps stays open. |
 | **[PTN] or [BANK] + TRACK = the card** | [PTN] + TRACK: that track's sequence from the card. [BANK] + TRACK: its sequence and sound. Keep [PTN] or [BANK] held to reload several tracks, one press each. |
 | **TRACK + [YES] / [NO] = temp save / temp reload** | Temp save the held track(s), or put the temp save back. Works inside and outside Clyps. |
-| **[FUNC] + [NO] = undo / redo** | Takes back the last load; press again to redo it. |
+| **[FUNC] + [NO] = cancel, undo / redo** | Cancels what is still cued; with nothing cued, takes back the last load, and redoes it on the next press. |
 | **[PTN] + [YES] = legato on/off** | Turns Direct Jump Kyoti on or off: legato or cued clip launching. |
 | **[NO] = back out** | Closes Clyps. |
 | **page keys = peek** | Hold PLAYBACK, AMP, LFO, FX1 or FX2 to see and tweak that page. |
@@ -128,10 +128,10 @@ project also closes it. Pattern and bank changes don't, and the view stays on th
 ([BANK] + arrows) or pick a pattern in another bank with [BANK] + bank + pattern (§8). A pattern landing never
 moves it.
 
-The chord that opens Clyps only opens it: while you still hold it, trigs and [YES] do nothing. Once Clyps is open,
-[PTN] + [BANK] + a trig reloads that pattern of the shown bank from the card, and [PTN] + [BANK] + [YES] reloads
-the pattern you're on from the card, even while another bank is in view. The arrow keys do nothing while
-[PTN] + [BANK] is held.
+The chord that opens Clyps works straight away: while you still hold it, [PTN] + [BANK] + a trig reloads that
+pattern of the shown bank from the card, and [PTN] + [BANK] + [YES] reloads the pattern you're on from the card,
+even while another bank is in view. With [PTN] + [BANK] held, the arrow keys move the arrows as usual; only
+[BANK] alone pages banks.
 
 ### The view
 
@@ -243,10 +243,13 @@ if the sequence had been there since you pressed PLAY or last changed pattern. P
 FILL carries over.
 
 **Changing your mind.** Each track holds one cued load; a new pick replaces it. Picking what the track already
-plays cancels the cue and loads nothing, so to cancel, press the trig of what is playing now: the active pattern's
-trig, or the slot with the box. Cues are per track: changing track or closing Clyps doesn't cancel them, and
-[NO] doesn't either; switch to a track to see its cue. A pattern change, a Direct Jump Kyoti jump, a card reload of that track, and ORIG PTN all drop pending cues; an
-undo also cancels a cued pattern change.
+plays cancels the cue and loads nothing: press the trig of what is playing now, the active pattern's trig or the
+slot with the box. **[FUNC] + [NO]** cancels every cue still waiting at once, on every track and the Multi, plus a
+cued pattern change (`CUE CANCELLED`; several: `CUES CANCELLED`). A pattern that a card or original load had
+already rewritten goes back to how it was. Only cued things can be cancelled: with Direct Jump Kyoti on,
+everything lands legato and [FUNC] + [NO] is always undo. Cues are per track: changing track or closing Clyps
+doesn't cancel them, and [NO] doesn't either; switch to a track to see its cue. A pattern change, a Direct Jump
+Kyoti jump, a card reload of that track, and ORIG PTN all drop pending cues.
 
 **Already playing.** Loading exactly what the track already plays changes nothing in the music, but it looks like a
 load: the slot flashes.
@@ -286,7 +289,8 @@ Copy/paste, CLEAR, and Clyps' own loads and card reloads never change the origin
   cued pattern change are cancelled. There's no pattern change: it all lands legato, in place.
 - **Jump to an original** ([FUNC] + [PTN] + another pattern's trig) puts that pattern of the shown bank back as
   originally loaded, with its Part, then changes to it like a pattern pick: cued, or legato with Direct Jump
-  Kyoti. It stays restored even if you cancel the change. It needs a bank with originals.
+  Kyoti. If you cancel the change by picking the pattern you're on, it stays restored; [FUNC] + [NO], or picking
+  another pattern instead, puts it back as it was. It needs a bank with originals.
 
 ### 5.4 Temp save and temp reload
 
@@ -313,7 +317,8 @@ These read the project as last saved with SAVE PROJECT or SAVE BANK.
 - **[PTN] + [BANK] + trig:** that pattern of the shown bank, with its Part (`PATTERN A05` / `RELOADED FROM PROJ`).
   The active pattern lands legato, all tracks together; a different pattern is cued according to stock's
   CHAIN AFTER settings or lands legato, if Direct Jump Kyoti is on. A pattern in another bank is cued like a
-  bank change (legato with Direct Jump Kyoti), and its Part goes into that bank's linked Part.
+    bank change (legato with Direct Jump Kyoti), and its Part goes into that bank's linked Part. Cancelled with
+  [FUNC] + [NO], or by picking another pattern instead, that pattern and Part go back as they were.
 
 Notes:
 - They are available inside Clyps only. The TRACK you press is reloaded, on the pattern you're on, whichever track
@@ -345,10 +350,17 @@ sound back inside Clyps, use ORIG FULL, a temp reload, [BANK] + TRACK, or undo.
 
 - It covers every load: slot and Multi loads (SEQ or FULL), ORIG and ORIG PTN, temp reloads, and card reloads of
   tracks or of the pattern you're on.
+- **Pattern loads count too:** a card or original load of another pattern, and a pattern pick inside Clyps
+  ([PTN] + trig, [BANK] + bank + pattern). Undo takes you back to the pattern you came from, cued or with a
+  Direct Jump Kyoti jump, and puts the pattern you loaded (and the Part it overwrote) back as it was. Redo
+  switches to it again, as loaded. It works only while you're still on that pattern (redo: on the one you came
+  back to).
+- A cued load becomes the undo only once it lands. A cue still waiting is cancelled by [FUNC] + [NO] instead
+  (§5.1), and the undo stays as it was.
 - Only a load that changed something counts: re-firing what already plays leaves the earlier undo in place.
-- An undo lands legato, in place.
-- `NOTHING TO UNDO` when nothing has been loaded since Clyps opened, after a pattern change, after closing and
-  reopening Clyps, or after a stock paste, clear or their undo.
+- A track or same-pattern undo lands legato, in place.
+- `NOTHING TO UNDO` when nothing has been loaded since Clyps opened, after any other pattern change, after
+  closing and reopening Clyps, or after a stock paste, clear or their undo.
 
 ## 6. Aiming: the arrows and the box
 
@@ -359,7 +371,7 @@ The rule is **"[YES] loads the targeted slot"**:
 - The arrows are **always on screen**, and only the arrow keys move them. Until you move them, a track's arrows
   start on its box (or the highlight).
 - Their LED is solid yellow, or red with a short yellow flick when they sit on the box or the highlight (§4).
-- The arrow keys do nothing while [PTN] + [BANK] is held.
+- [PTN] + [BANK] + arrows move them too; only [BANK] alone pages banks.
 
 So you can flip back and forth without re-aiming:
 
@@ -406,7 +418,7 @@ A Multi group lets one gesture load several tracks, each with its own clip or al
 
 ## 8. Banks, patterns and Direct Jump Kyoti
 
-- **Browse another bank:** hold [BANK] and press any arrow key; the view pages through banks A–P and wraps.
+- **Browse another bank:** hold [BANK] alone and press any arrow key; the view pages through banks A–P and wraps.
   Nothing loads until you press a trig or [YES], but from then on the grid and every pattern gesture act on the
   bank you're looking at, until you page again.
 - **Change bank or pattern for real:** a [BANK] tap opens stock's SELECT BANK (on release, inside and outside
@@ -414,7 +426,8 @@ A Multi group lets one gesture load several tracks, each with its own clip or al
   - [PTN] + trig (or a [PTN] tap, then a trig) picks that pattern of the bank you're looking at.
   - [BANK] + bank + pattern picks it as stock; the view pages to that bank when you pick the pattern.
   - Every pick flashes its slot; picking the pattern you're on cancels a pending change. A cued change blinks the
-    picked slot's text until it lands. Clyps stays open, and the view doesn't jump to where the pattern lands.
+        picked slot's text until it lands. Clyps stays open, and the view doesn't jump to where the pattern lands.
+  - A pick inside Clyps can be undone with [FUNC] + [NO] (§5.7); while it's still cued, [FUNC] + [NO] cancels it.
   - Each pattern shows its own box for the active track when you come back to it (§4).
 - **Jump to an original pattern:** [FUNC] + [PTN] + trig puts that pattern of the bank you're looking at back as
   originally loaded, then changes to it (§5.3).
@@ -476,7 +489,7 @@ replaces the slot's summary in the view.
 - **SEQ to keep the sound, FULL to bring it.** Try a rhythm with SEQ; reach for FULL when you want the part as it
   was made.
 - **Temp save before you experiment.** TRACK + [YES] first; TRACK + [NO] then takes you back, and [FUNC] + [NO] undoes just
-  the last load.
+  the last load (or cancels one you've cued).
 - **Aim ahead, fire on time.** Set the arrows while the music plays and press [YES] when you're ready. Flip
   between a clip and the original with [YES] and the active pattern's trig, with no re-aiming.
 - **Play legato.** With Direct Jump Kyoti on, every trig is a clip launch that lands on the next step without
@@ -505,12 +518,12 @@ replaces the slot's summary in the view.
 | [PTN] + [BANK] + [YES] | reload the pattern you're on from the card |
 | [FUNC] + [PTN] + [YES] | ORIG PTN: the pattern you're on and its Part as originally loaded |
 | [FUNC] + [PTN] + trig | jump to that pattern of the shown bank as originally loaded |
-| [FUNC] + [NO] | undo / redo the last load |
+| [FUNC] + [NO] | cancel what is cued; else undo / redo the last load |
 | [CUE] + TRACK | add/remove a Multi member |
 | [CUE] + arrows | aim every member at one slot |
 | [CUE] + trig | every member loads that slot |
 | [CUE] + [YES] | every member loads its aimed slot (as [YES]) |
-| [BANK] + arrows | browse banks |
+| [BANK] + arrows | browse banks ([PTN] + [BANK] + arrows aim, as plain arrows) |
 | [PTN] + trig | pick that pattern of the shown bank (Clyps stays open) |
 | [BANK] / [BANK] + bank + pattern | stock bank and pattern picks; the view pages to the picked bank |
 | [PTN] + [YES] | Direct Jump Kyoti on/off: legato or cued launching (off at power-on) |
