@@ -980,7 +980,7 @@ def main():
               (0x400bf0a4, "[PTN]-layer NO record")]
         if "CLYPS" in FEATURES:          # Clyps' own detours there: jmp into its DRAM unit (RELOAD is dropped)
             clo = place["patch_clyps_dram"]
-            for addr, what in ((0x4007af80, "[BANK] key handler"), (0x4007b25c, "[BANK]-overlay [NO] handler")):
+            for addr, what in ((0x4005a044, "[PTN] key handler"), (0x4007af80, "[BANK] key handler")):
                 tgt = int.from_bytes(comp[o(addr) + 2:o(addr) + 6], "big")
                 if comp[o(addr):o(addr) + 2] != b"\x4e\xf9" or not clo <= tgt < clo + size["patch_clyps_dram"]:
                     flag(f"B2: {what} 0x{addr:08x} is not Clyps' jmp into its DRAM unit")
@@ -994,7 +994,7 @@ def main():
         k = o(0x4005a044)
         rl = syms.get("patch_reload3", {}).get("rl3_ptn_key") if "RELOAD_FROM_PROJECT" in FEATURES else None
         want = (b"\x4e\xf9" + rl.to_bytes(4, "big")) if rl else stock[k:k + 6]
-        if comp[k:k + 6] != want or comp[k + 6:k + 8] != stock[k + 6:k + 8]:   # Clyps too (C2-AB: no [PTN] detour)
+        if "CLYPS" not in FEATURES and (comp[k:k + 6] != want or comp[k + 6:k + 8] != stock[k + 6:k + 8]):
             flag("B2: [PTN] key handler 0x4005a044 is neither stock nor RELOAD_FROM_PROJECT's jmp")
         for i in range(8):
             rec = 0x400bf122 + i * 26
