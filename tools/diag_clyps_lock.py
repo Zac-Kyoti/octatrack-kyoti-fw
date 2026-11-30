@@ -1662,7 +1662,7 @@ def main(argv):
                    f"#{i} {op}: Clyps opened by the chord ({op_}), [BANK] up, [PTN] + trig {k_ + 1}: stock's cue "
                    f"{chr(65 + pend[0])}{pend[1] + 1:02d}, {len(reqs) - nr_} Clyps load(s), open {rd(syms['cl_open'], 1)}")
             continue
-        if op == "B2":                        # CL43 (B2): arrows while the chord is held do nothing
+        if op == "B2":                        # CL43 (B2): arrows while the chord is held do nothing (C2-AB: move the box)
             c0_, b0_, m0_ = rd(syms["cl_cur"], 1), rd(syms["cl_bank"], 1), pmv()
             main_call(syms["cl_draw"])
             w0_, n0_ = qgrid(composed()), arw["n"]
@@ -1674,14 +1674,17 @@ def main(argv):
             if CL47:                          # CL47 (the user, 2026-11-24): the chord hides nothing -- the arrows and
                 main_call(syms["cl_draw"])    # the select box drawn exactly as before it (only the header changes)
                 w2_ = qgrid(composed())
-                qcheck(w1_ == w0_ and w2_ == w0_ and n1_ == n0_ and h1_[:2] == ["PTN LOAD:", PPTN if C2 else ORIGP],
+                ab_ = "cl_uswl" in syms       # CLYPS 2 C2-AB (the user, 2026-11-30): the arrows move the select box
+                qcheck(w1_ == w0_ and (ab_ or w2_ == w0_) and n1_ == n0_ and h1_[:2] == ["PTN LOAD:", PPTN if C2 else ORIGP],
                        f"#{i} B2: the chord held ({h1_}): the grid as before it, arrows and select box included "
                        f"({sum(a_ != b_ for r0, r1 in zip(w0_, w1_) for a_, b_ in zip(r0, r1))} px differ; after the "
                        f"arrows {sum(a_ != b_ for r0, r2 in zip(w0_, w2_) for a_, b_ in zip(r0, r2))}); arrow sets "
                        f"{n0_} -> {n1_}")
             key(0x2F, 0); key(0x2E, 0)
             settle(200)
-            qcheck((rd(syms["cl_cur"], 1), rd(syms["cl_bank"], 1), pmv()) == (c0_, b0_, m0_),
+            ok_ = ((rd(syms["cl_bank"], 1), pmv()) == (b0_, m0_) if "cl_uswl" in syms    # C2-AB: the box moves, the
+                   else (rd(syms["cl_cur"], 1), rd(syms["cl_bank"], 1), pmv()) == (c0_, b0_, m0_))  # bank stays
+            qcheck(ok_,
                    f"#{i} B2: arrows with the chord held: cur {c0_ + 1} -> {rd(syms['cl_cur'], 1) + 1}, view "
                    f"{chr(65 + b0_)} -> {chr(65 + rd(syms['cl_bank'], 1))}, shown {m0_} -> {pmv()}")
             continue

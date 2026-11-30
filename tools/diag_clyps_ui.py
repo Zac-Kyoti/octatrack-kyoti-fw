@@ -3215,27 +3215,47 @@ def main(argv):
             check(changed and slab(act) == s0 and bytes(u.mem_read(partbase(bank, act), PARTSZ)) == p0,
                   f"[FUNC] + trig {qf + 1} (FULL, its sound changed {changed}): undone, the slab and the whole Part as before")
         qd = next(n for n in range(16) if n != act and hasdata(oslab(n)))
-        tap(q)                             # a load (an undo point), then a pattern switch: it resets the undo
+        tap(q)                             # a load (an undo point), then a pattern switch
         tailmsg()
+        sq0 = slab(qd)
         key(FUNC, 1)
         key(PTN, 1)
-        tap(qd)                            # (a jump to qd's original: a switch, no undo point of its own)
+        tap(qd)                            # (a jump to qd's original)
         key(PTN, 0)
         key(FUNC, 0)
         rt.run(ms=400)
         tailmsg()
-        on_, sq = rd(ACT_, 1) == qd, slab(qd)
-        undo()
-        check(on_ and rd(ACT_, 1) == qd and slab(qd) == sq and rd(syms["cl_uok"], 1) == 0,
-              f"a load, then a jump to {qd + 1} (landed {on_}): [FUNC]+[NO] does nothing (NOTHING TO UNDO), still on {qd + 1}")
-        key(PTN, 1)                        # back with a stock pick: no undo either
-        tap(act)
-        key(PTN, 0)
-        rt.run(ms=300)
-        tailmsg()
-        s2 = slab(act)
-        undo()
-        check(rd(ACT_, 1) == act and slab(act) == s2, f"a stock pick back to {act + 1}: still nothing to undo")
+        on_ = rd(ACT_, 1) == qd
+        if "cl_uswl" in syms:              # CLYPS 2 C2-AB: pattern loads of every kind are undo points
+            undo()
+            rt.run(ms=400)
+            tailmsg()
+            check(on_ and rd(ACT_, 1) == act and slab(qd) == sq0,
+                  f"a load, then a jump to {qd + 1} (landed {on_}): [FUNC]+[NO] undoes the jump, back on {act + 1}, "
+                  f"{qd + 1} as before")
+            key(PTN, 1)                    # a stock pick of another pattern: an undo point too
+            tap(qd)
+            key(PTN, 0)
+            rt.run(ms=400)
+            tailmsg()
+            on2 = rd(ACT_, 1) == qd
+            undo()
+            rt.run(ms=400)
+            tailmsg()
+            check(on2 and rd(ACT_, 1) == act, f"a stock pick of {qd + 1} (landed {on2}), [FUNC]+[NO]: back on {act + 1}")
+        else:
+            sq = slab(qd)
+            undo()
+            check(on_ and rd(ACT_, 1) == qd and slab(qd) == sq and rd(syms["cl_uok"], 1) == 0,
+                  f"a load, then a jump to {qd + 1} (landed {on_}): [FUNC]+[NO] does nothing (NOTHING TO UNDO), still on {qd + 1}")
+            key(PTN, 1)                    # back with a stock pick: no undo either
+            tap(act)
+            key(PTN, 0)
+            rt.run(ms=300)
+            tailmsg()
+            s2 = slab(act)
+            undo()
+            check(rd(ACT_, 1) == act and slab(act) == s2, f"a stock pick back to {act + 1}: still nothing to undo")
         tap(act)                           # T1 back to its original (in place: an undo point again)
         tailmsg()
         tap(q)
