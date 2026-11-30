@@ -5,7 +5,7 @@ Feature pairs that must never share an image (the user, 2026-11-07), checked by 
 combines named features (build_kyoti.py, feature_image.py).
 
   CLYPS + RELOAD_FROM_PROJECT   never: Clyps carries its own card reloads (scope §1.8) on the same
-                                [PTN] / [BANK] handler sites (0x4005a044, 0x4007af80, 0x4007b3e0) and
+                                [BANK] handler sites (0x4007af80, 0x4007b3e0; RELOAD's [PTN] 0x4005a044 too until C2-AB) and
                                 the same type-0x14 card job.
   CLYPS + DIRECT_JUMP_KYOTI     only as KYOTI's integrated pair: build_kyoti.py's SUPERSEDE makes the
                                 shared phase-D site 0x400a1f72 Clyps' and chains DIRECT JUMP's dj_land
