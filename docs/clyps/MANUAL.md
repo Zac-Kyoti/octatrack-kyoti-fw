@@ -358,6 +358,7 @@ sound back inside Clyps, use ORIG FULL, a temp reload, [BANK] + TRACK, or undo.
 - A cued load becomes the undo only once it lands. A cue still waiting is cancelled by [FUNC] + [NO] instead
   (§5.1), and the undo stays as it was.
 - Only a load that changed something counts: re-firing what already plays leaves the earlier undo in place.
+- Undo takes back loads only, never hand edits: edits you make after a load stay.
 - A track or same-pattern undo lands legato, in place.
 - `NOTHING TO UNDO` when nothing has been loaded since Clyps opened, after any other pattern change, after
   closing and reopening Clyps, or after a stock paste, clear or their undo.
