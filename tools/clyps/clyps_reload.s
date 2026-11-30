@@ -505,6 +505,8 @@ rj_ptn:
     move.l  %d5,%d1
     movea.l #BLOB,%a1
     jsr     cl_partin                   | now the saved link: a0 = that Part (of bank rq_jbk), d0 = its index
+    move.l  %d5,%d1                     | C2-AB: a Clyps switch load of P on its way keeps that Part as it is
+    jsr     cl_xpw                      | first (its cancel / undo puts it back)
     move.l  %d0,%d2
     pea     PARTSZ
     pea     RQ_PART

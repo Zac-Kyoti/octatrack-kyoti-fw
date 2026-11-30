@@ -3570,6 +3570,196 @@ def main(argv):
         tap(NO)
         closed_ok("[NO]")
 
+    if "7" in a.only and "cl_uswl" in syms:
+        # --- 7: C2-AB (the author, 2026-11-30): the opening chord's trigs work at once; [PTN]+[BANK] + arrows move the
+        # box ([BANK] alone pages); [FUNC]+[NO] cancels a cue still waiting (never the undo then), a cancelled cue never
+        # touches the undo; pattern loads (card / original / current) of another pattern are undo points once they
+        # land, their cancel / undo put that pattern back as it was
+        print("7: chord + trig at the open; arrows; [FUNC]+[NO] = cancel, else undo / redo; pattern switch undo")
+        CUE = 0x2A
+        toasts = []
+        def on_toast(uc, ad, sz, ud):
+            sp_ = uc.reg_read(er.eb.UC_M68K_REG_A7)
+            tp_ = int.from_bytes(bytes(uc.mem_read(sp_ + 4, 4)), "big")
+            toasts.append(bytes(uc.mem_read(tp_, 24)).split(b"\0")[0].decode(errors="replace"))
+        ht_ = u.hook_add(er.eb.UC_HOOK_CODE, on_toast, begin=0x4005A2B8, end=0x4005A2B8)
+        def fno():
+            n0_ = len(toasts)
+            key(FUNC, 1); tap(NO); key(FUNC, 0)
+            return [t_ for t_ in toasts[n0_:] if t_ in ("CUE CANCELLED", "CUES CANCELLED", "UNDO LOAD", "REDO LOAD",
+                                                         "NOTHING TO UNDO")]
+        def card_wait():
+            for _ in range(60):
+                rt.run(ms=100)
+                if not rd(syms["rq_busy"], 1) and not rd(syms["rq_kind"], 1):
+                    break
+            rt.run(ms=600)
+            tailmsg()
+        def wait_for(cond, ms=30000):
+            for _ in range(ms // 100):
+                if cond():
+                    tailmsg()
+                    return True
+                rt.run(ms=100)
+            return cond()
+        slab = lambda pat: bytes(u.mem_read(BLOB + bank * BANKSTRIDE + pat * PATSTRIDE, PATSTRIDE))
+        actp = lambda: rd(0x800065BE, 1)
+        cues = lambda: [rd(syms["cl_cue"] + 2 * t_, 2) for t_ in range(16)]
+        tap(0x10)
+        act = actp()
+        q = next(x for x in range(16) if x != act and rec(x, 0) != rec(act, 0))
+        # (1) stopped: the opening chord + trig q = q from the card, at once (a switch); [FUNC]+[NO] undoes it
+        key(PTN, 1); key(BANK, 1)
+        check(state()["open"] == 1, "the chord opens Clyps")
+        key(q, 1); key(q, 0)
+        card_wait()
+        key(BANK, 0); key(PTN, 0)
+        tailmsg()
+        check(actp() == q, f"chord held + trig {q + 1}: that card pattern loaded and switched to (on {actp() + 1})")
+        tt = fno()
+        tailmsg()
+        check(tt == ["UNDO LOAD"] and actp() == act, f"[FUNC]+[NO]: the switch undone, back on {act + 1} ({actp() + 1}, {tt})")
+        tt = fno()
+        tailmsg()
+        check(tt == ["REDO LOAD"] and actp() == q, f"[FUNC]+[NO] again: redone, on {q + 1} ({actp() + 1}, {tt})")
+        tt = fno()
+        tailmsg()
+        check(tt == ["UNDO LOAD"] and actp() == act, f"... and undone again ({actp() + 1}, {tt})")
+        # (2) arrows: [PTN]+[BANK] held move the box; [BANK] alone pages
+        s0 = state()
+        key(PTN, 1); key(BANK, 1); key(DOWN, 1); key(DOWN, 0)
+        s1 = state()
+        key(BANK, 0); key(PTN, 0)
+        check(s1["cur"] == (s0["cur"] + 1) % 16 and s1["bank"] == s0["bank"],
+              f"[PTN]+[BANK] + DOWN: the box {s0['cur'] + 1} -> {s1['cur'] + 1}, the bank stays ({s1['bank']})")
+        key(BANK, 1); key(DOWN, 1); key(DOWN, 0)
+        s2 = state()
+        key(UP, 1); key(UP, 0); key(BANK, 0)
+        check(s2["bank"] == (s0["bank"] + 1) % 16, f"[BANK] + DOWN pages ({s0['bank']} -> {s2['bank']})")
+        # (3) running, DIRECT JUMP off: slot a lands, slot b cued and cancelled -- the undo goes back past a
+        sl = BLOB + bank * BANKSTRIDE + act * PATSTRIDE
+        q0 = rd(sl + 0x8E56, 1)
+        u.mem_write(sl + 0x8E56, bytes([1]))
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        rt.internal_clock(); rt.frame = True; rt.next_frame = rt.sample + er.FRAME_PERIOD; rt.exact_clock()
+        rt.start_transport_live()
+        rt.run(ms=200)
+        r0 = rec(act, 0)
+        a_ = next(x for x in range(16) if rec(x, 0) != r0)
+        b_ = next(x for x in range(16) if rec(x, 0) not in (r0, rec(a_, 0)))
+        tap(a_)
+        okA = wait_for(lambda: cues()[0] == 0xFFFF and rec(act, 0) == rec(a_, 0))
+        check(okA, f"running: slot {a_ + 1} lands on T1")
+        u.mem_write(sl + 0x8E56, b"\xff")        # CHAIN AFTER off: the next cue waits for the master wrap
+        tap(b_)
+        cb = cues()[0]
+        tt = fno()
+        check(cb != 0xFFFF and cues()[0] == 0xFFFF and tt == ["CUE CANCELLED"] and rec(act, 0) == rec(a_, 0),
+              f"slot {b_ + 1} cued ({cb:#x}), [FUNC]+[NO]: cancelled ({tt}), T1 still slot {a_ + 1}")
+        u.mem_write(sl + 0x8E56, bytes([1]))
+        tt = fno()
+        okU = wait_for(lambda: rec(act, 0) == r0)
+        check(tt == ["UNDO LOAD"] and okU, f"[FUNC]+[NO] again: the undo, T1 back to before slot {a_ + 1} ({tt}, {okU})")
+        # Multi cancel counts per track
+        key(CUE, 1); tap(0x10); tap(0x11); key(CUE, 0)
+        u.mem_write(sl + 0x8E56, b"\xff")
+        tap(b_)
+        c2 = cues()
+        tt = fno()
+        check(c2[0] != 0xFFFF and c2[1] != 0xFFFF and tt == ["CUES CANCELLED"] and cues()[:2] == [0xFFFF, 0xFFFF],
+              f"a Multi of T1 + T2 cued, [FUNC]+[NO]: {tt} (want CUES CANCELLED)")
+        tap(CUE)
+        tailmsg()
+        # (4) a card load of q, cued: cancelled -> q back as it was (an edit the card does not hold)
+        qa = BLOB + bank * BANKSTRIDE + q * PATSTRIDE
+        u.mem_write(qa + 0x10, bytes([rd(qa + 0x10, 1) ^ 0x5A]))
+        qs0 = slab(q)
+        key(PTN, 1); key(BANK, 1); key(q, 1); key(q, 0); key(BANK, 0); key(PTN, 0)
+        card_wait()
+        c1 = slab(q)
+        pend = rd(0x800065C0, 1)
+        tt = fno()
+        tailmsg()
+        check(not seq_eq(c1, qs0) and pend == q and rd(0x800065C0, 1) == act and tt == ["CUE CANCELLED"]
+              and seq_eq(slab(q), qs0) and actp() == act,
+              f"card load of {q + 1} cued (pend {pend + 1}), [FUNC]+[NO]: cancelled ({tt}), pattern {q + 1} as it was "
+              f"({seq_eq(slab(q), qs0)}), still on {actp() + 1}")
+        # (5) it lands: undo = back + q as it was, redo = q as loaded again
+        u.mem_write(sl + 0x8E56, bytes([1]))
+        key(PTN, 1); key(BANK, 1); key(q, 1); key(q, 0); key(BANK, 0); key(PTN, 0)
+        card_wait()
+        okS = wait_for(lambda: actp() == q)
+        u.mem_write(qa + 0x8E56, bytes([1]))
+        c1 = slab(q)                               # (as loaded, its CHAIN AFTER poked for the gate)
+        check(okS and not seq_eq(c1, qs0), f"card load of {q + 1}: switched to it ({actp() + 1})")
+        tt = fno()
+        okB = wait_for(lambda: actp() == act)
+        tailmsg()
+        check(tt == ["UNDO LOAD"] and okB and seq_eq(slab(q), qs0),
+              f"[FUNC]+[NO]: UNDO -- back on {actp() + 1}, pattern {q + 1} as before the load ({seq_eq(slab(q), qs0)}; {tt})")
+        tt = fno()
+        okR = wait_for(lambda: actp() == q)
+        check(tt == ["REDO LOAD"] and okR and seq_eq(slab(q), c1),
+              f"[FUNC]+[NO]: REDO -- on {actp() + 1}, pattern {q + 1} as loaded ({seq_eq(slab(q), c1)}; {tt})")
+        u.mem_write(qa + 0x8E56, bytes([1]))
+        tt = fno()
+        okB2 = wait_for(lambda: actp() == act)
+        tailmsg()
+        check(tt == ["UNDO LOAD"] and okB2 and seq_eq(slab(q), qs0), f"... UNDO again ({actp() + 1}, {tt})")
+        # (5b) the card's q links another Part than q in memory: that Part, which the load overwrites, comes back
+        PBASE = lambda i_: BLOB + bank * BANKSTRIDE + PART_OFF + i_ * PARTSZ
+        lc = rd(qa + 0x8E57, 1) & 3                # the card's link (memory = card here)
+        u.mem_write(qa + 0x8E57, bytes([(rd(qa + 0x8E57, 1) & ~3) | ((lc + 1) & 3)]))
+        u.mem_write(PBASE(lc) + 0x2A, bytes([rd(PBASE(lc) + 0x2A, 1) ^ 0x55]))
+        pz0 = bytes(u.mem_read(PBASE(lc), PARTSZ))
+        ln0 = rd(qa + 0x8E57, 1) & 3
+        u.mem_write(sl + 0x8E56, b"\xff")
+        key(PTN, 1); key(BANK, 1); key(q, 1); key(q, 0); key(BANK, 0); key(PTN, 0)
+        card_wait()
+        pz1 = bytes(u.mem_read(PBASE(lc), PARTSZ))
+        tt = fno()
+        tailmsg()
+        check(pz1 != pz0 and tt == ["CUE CANCELLED"] and bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz0
+              and rd(qa + 0x8E57, 1) & 3 == ln0,
+              f"q linked to Part {ln0 + 1}, the card's to Part {lc + 1}: the load rewrote Part {lc + 1} ({pz1 != pz0}), "
+              f"cancel ({tt}): Part {lc + 1} back ({bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz0}), q on Part "
+              f"{(rd(qa + 0x8E57, 1) & 3) + 1}")
+        u.mem_write(sl + 0x8E56, bytes([1]))
+        key(PTN, 1); key(BANK, 1); key(q, 1); key(q, 0); key(BANK, 0); key(PTN, 0)
+        card_wait()
+        okS = wait_for(lambda: actp() == q)
+        u.mem_write(qa + 0x8E56, bytes([1]))
+        tt = fno()
+        okB = wait_for(lambda: actp() == act)
+        tailmsg()
+        check(okS and tt == ["UNDO LOAD"] and okB and bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz0
+              and rd(qa + 0x8E57, 1) & 3 == ln0,
+              f"... landed, UNDO: back on {actp() + 1}, Part {lc + 1} back "
+              f"({bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz0}), q on Part {(rd(qa + 0x8E57, 1) & 3) + 1}")
+        tt = fno()
+        okR = wait_for(lambda: actp() == q)
+        check(tt == ["REDO LOAD"] and okR and bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz1,
+              f"... REDO: on {actp() + 1}, Part {lc + 1} as the card has it ({bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz1})")
+        u.mem_write(qa + 0x8E56, bytes([1]))
+        tt = fno()
+        okB = wait_for(lambda: actp() == act)
+        tailmsg()
+        check(tt == ["UNDO LOAD"] and okB and bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz0,
+              f"... UNDO again: Part {lc + 1} back ({bytes(u.mem_read(PBASE(lc), PARTSZ)) == pz0})")
+        # (6) a current pattern load ([PTN] + trig) of q: undone back
+        key(PTN, 1); tap(q); key(PTN, 0)
+        okC = wait_for(lambda: actp() == q)
+        u.mem_write(qa + 0x8E56, bytes([1]))
+        tt = fno()
+        okC2 = wait_for(lambda: actp() == act)
+        check(okC and tt == ["UNDO LOAD"] and okC2, f"[PTN] + trig {q + 1} landed ({okC}), [FUNC]+[NO]: back ({okC2}, {tt})")
+        key(0x27, 1); key(0x27, 0)
+        rt.run(ms=300)
+        u.mem_write(sl + 0x8E56, bytes([q0]))
+        u.hook_del(ht_)
+        tap(NO)
+        closed_ok("[NO]")
+
     print(f"\nscreens: {shots}")
     print("VERDICT:", "PASS" if not fails else f"FAIL ({len(fails)}): " + "; ".join(fails))
     return 0 if not fails else 1

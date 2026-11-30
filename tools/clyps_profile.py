@@ -42,7 +42,7 @@ def main(argv):
     a = ap.parse_args(argv)
     image = str(pathlib.Path(a.image).resolve())
     syms = {k: int(v, 16) for k, v in (l.split() for l in pathlib.Path(a.syms).read_text().splitlines())}
-    lo, hi = syms["cl_bankp"], syms["cl_bss"]
+    lo, hi = syms["cl_ptn"], syms["cl_bss"]
     lo = min(v for k, v in syms.items() if k.startswith("cl_") and 0x40a00000 <= v < hi)
     names = sorted((v, k) for k, v in syms.items() if lo <= v < hi)
     addrs = [v for v, _ in names]
