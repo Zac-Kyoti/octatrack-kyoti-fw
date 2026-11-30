@@ -60,6 +60,7 @@ cl_rlreq:
     move.l  28(%sp),%d4                 | t
     move.b  %d4,rq_t
     clr.b   rq_hk                       | CL45: a track's execution header comes back with its toast (rd_show)
+    clr.b   rq_quiet
 |   the message: line 1 / line 2 (one line for the pattern)
     lea     rq_s_proj,%a0               | line 2 for every kind (the user, 2026-10-30; "RELOADED FROM
     move.l  %a0,rq_l2p                  | PROJECT" is 123 px: wider than a toast line)
@@ -67,8 +68,8 @@ cl_rlreq:
     move.b  %d0,rq_nl
     cmpi.l  #RQ_PTN,%d2
     bne.b   rr_trk
-    moveq   #HOV_PPTN,%d0               | CL45: "PTN LOAD: PROJ PTN"
-    move.b  %d0,rq_hk
+    moveq   #1,%d0                      | C2-AE (the author, 2026-11-30): a pattern from the card gets no toast, as
+    move.b  %d0,rq_quiet                | every other pattern load (ORIGINAL, CURRENT); its slot flash and header say it
     moveq   #15,%d0
     and.l   %d3,%d0
     addq.l  #1,%d0
@@ -913,7 +914,9 @@ rd_lost:
     bra.b   rd_show
 rd_msg:
     tst.b   rq_msg
-    beq.b   rt_out
+    beq.w   rt_out
+    tst.b   rq_quiet                    | C2-AE: a pattern's -- none
+    bne.w   rd_qt
     lea     rq_line1,%a0
     move.l  %a0,rq_lines
     move.l  rq_l2p,%a0
@@ -945,6 +948,8 @@ rd_done:
 cl_rqtoast:
     tst.b   rq_msg
     beq.b   rt_out
+    tst.b   rq_quiet
+    bne.b   rd_qt
     lea     rq_line1,%a0
     move.l  %a0,rq_lines
     move.l  rq_l2p,%a0
@@ -953,6 +958,9 @@ cl_rqtoast:
     move.b  rq_nl,%d0
     bra.w   rd_show
 rt_out:
+    rts
+rd_qt:
+    clr.b   rq_msg
     rts
 
 | cl_rqarm (UI task, the job's end): the staged generation's landings -- the pattern you are on lands
@@ -1303,6 +1311,7 @@ rq_t:       .byte 0
 rq_hk:      .byte 0                     | CL45: the request's execution header (HOV_*; 0 a pattern)
 rq_nl:      .byte 0
 rq_msg:     .byte 0                     | armed before the post
+rq_quiet:   .byte 0                     | C2-AE: the request's toast is not shown (a pattern's)
 rq_own:     .byte 0                     | the job succeeded: doneFn's next success is ours
 rq_varm:    .byte 0
 rq_gen:     .byte 0                     | the generation (cl_rlreq) ...

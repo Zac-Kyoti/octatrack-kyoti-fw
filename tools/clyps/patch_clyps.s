@@ -698,11 +698,9 @@ kc_nj:
     move.l  4(%sp),%d0                  | CL40: the pattern's slot flashes, as every load's
     lea     12(%sp),%sp
     jsr     cl_flcode
-    moveq   #HOV_PPTN,%d0               | CL45 (the user, 2026-11-23): "PTN LOAD: PROJ PTN" until its toast, then while
-    jsr     cl_hsetq                    | that is up (rd_show)
-    moveq   #1,%d0                      | CL47 (the user, 2026-11-24): the toast at the press (this message's UI tail)
-    move.b  %d0,cl_ctoast               | CLYPS 2 (the author, 2026-11-25): Clyps stays open, however the chord began
-    bra.w   cl_refresh                  | (the quick gesture that closed it, chord opened + trig / [YES], is gone)
+    moveq   #HOV_PPTN,%d0               | "PTN LOAD: PROJECT" for a toast's time (C2-AE, the author: no toast for a
+    jsr     cl_hset                     | pattern from the card, as for every pattern load)
+    bra.w   cl_refresh                  | (CLYPS 2: Clyps stays open, however the chord began)
 kt_go:
     tst.l   PTN_HELD                    | CL43 (the user, I5): [PTN] alone held + trig is always stock's pattern
     beq.b   kt_slot                     | pick (e.g. the chord opened Clyps, [BANK] let go first): its [PTN] +
@@ -2862,6 +2860,10 @@ lo_same:
 lo_go:
     moveq   #1,%d0                      | CLYPS 2: a load that changes something (the undo's commit, cl_ucommit)
     move.b  %d0,cl_uchg
+    moveq   #0,%d0                      | C2-AE: the tracks it loads (the undo's flash, cl_undo)
+    move.w  cl_ldm,%d0
+    bset    %d3,%d0
+    move.w  %d0,cl_ldm
     addq.l  #1,cl_cxq                   | C2-AC: a load (no cancel toast)
     tst.l   RUNNING
     bne.b   lo_cue
@@ -3813,6 +3815,15 @@ ty_n:
     jsr     cl_bend
     tst.l   %d5                         | CL44b (the user, 2026-11-22): done -- the execute flash on the pattern you
     beq.b   ty_nfl                      | are on (its own slot: the track's sequence there)
+    jsr     cl_trk                      | C2-AE (the author, 2026-11-30): only when the track shown is one of them --
+    btst    %d0,%d3                     | another track's temp save / reload is told by its toast alone
+    beq.b   ty_nfl
+    tst.l   %d4
+    beq.b   ty_fl
+    lea     cl_svalid,%a0               | (a reload: it had a temp save)
+    tst.b   (%a0,%d0.l)
+    beq.b   ty_nfl
+ty_fl:
     moveq   #0,%d0
     move.b  PLAY_BANK,%d0
     lsl.l   #8,%d0
@@ -5625,6 +5636,7 @@ ud_nw:
     move.b  %d0,rq_stok
     clr.b   rq_msg                      | no card toast
     jsr     cl_ptncancel                | a pattern change cued meanwhile goes (restoring cancels)
+    clr.w   cl_ldm
     pea     SRC_CARD
     jsr     cl_togarm
     addq.l  #4,%sp
@@ -5633,11 +5645,16 @@ ud_nw:
     clr.b   cl_unew
     moveq   #1,%d0
     move.b  %d0,cl_undop                | the provenance back once it is out (cl_uitail)
+    jsr     cl_trk                      | C2-AE (the author, 2026-11-30): the pattern's slot flashes only when the
+    move.w  cl_ldm,%d1                  | track shown changes; another track's undo / redo: its toast alone
+    btst    %d0,%d1
+    beq.b   ud_nfl
     moveq   #0,%d0                      | the pattern's slot flashes; "UNDO LOAD" (the author)
     move.b  PLAY_BANK,%d0
     lsl.l   #8,%d0
     move.b  ACT_PAT,%d0
     jsr     cl_flcode
+ud_nfl:
     movem.l (%sp),%d2/%a2/%a4
     lea     12(%sp),%sp
     jsr     cl_uswap                    | the spare becomes the undo set: the next press toggles
@@ -11309,6 +11326,8 @@ cl_togr:    .byte 0                     | ... and the landing changes the patter
                                         | the master re-phased (RELOAD's rt3_all / rl_rephase)
 cl_togs:    .byte 0                     | ... their source kind (SRC_CARD / SRC_ORIG): its slab has the new trailer
 cl_togp:    .byte 0                     | ... a whole pattern: its trailer lands first (cl_togpre)
+    .balign 2
+cl_ldm:     .short 0                    | C2-AE: the tracks loads changed since cleared (lo_go)
 cl_ctoast:  .byte 0                     | a card reload landed: its toast at the UI tail (the user, 2026-11-08)
 cl_noskip:  .byte 0                     | arming: load even what already plays (a pattern whose Part link changes)
 cl_lnkp:    .byte 0                     | a landing changed the Part link: stock's whole-Part apply owed (cl_uitail)
