@@ -3890,6 +3890,7 @@ def main(argv):
             key(mod_, 1)
             key(tk_, 1)
             for _ in range(3):             # stock's hold events (route A has no UI tick to make them)
+                rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
                 main_call_r(syms["cl_k_track"], args=(tk_, 2))
             key(tk_, 0)
             key(mod_, 0)

@@ -7587,8 +7587,14 @@ sd_wnt:
 sd_wt:
     jsr     cl_sptrig                   | a sounding trig of the new sequence fires within half a tick?
     tst.l   %d0
-    bne.b   sd_go
+    bne.b   sd_gt
     moveq   #1,%d3
+    bra.b   sd_n
+sd_gt:
+    moveq   #1,%d0                      | C2-AE: published for that trig -- an audio track's voice re-reads at it
+    move.b  %d0,cl_sptg
+    bsr.b   cl_sppub
+    clr.b   cl_sptg
     bra.b   sd_n
 sd_dec:
     subq.l  #1,%d0
@@ -7601,7 +7607,7 @@ sd_go:
 sd_n:
     addq.l  #1,%d6
     cmpi.l  #16,%d6
-    bne.b   sd_l
+    bne.w   sd_l
     move.b  %d3,cl_spn
 sd_out:
     rts
@@ -7640,7 +7646,7 @@ sp_go:
     bcc.b   sp_m
     move.b  cl_spr,%d0
     btst    %d6,%d0
-    beq.b   sp_a
+    beq.b   sp_nr
     bclr    %d6,%d0
     move.b  %d0,cl_spr
     moveq   #1,%d0
@@ -7648,6 +7654,26 @@ sp_go:
     move.b  ENG_RESTART,%d1
     or.l    %d1,%d0
     move.b  %d0,ENG_RESTART
+    bra.b   sp_a                        | a new machine: its restart and the apply, as before
+sp_nr:
+|   C2-AE (the author, 2026-11-30: the C2-AA switch glitch on undo / redo): published for the new sequence's first
+|   sounding trig (cl_sptg), an audio track does not get TRK_APPLY on this tick -- the sequencer runs ~900 samples ahead
+|   of the audio (the unit's C2-Z3 counters), so the new Part was heard on the outgoing tail. Its voice forgets its bank
+|   / Part instead (as cl_parmall, C2-AA): stock's voice start re-reads the Part (written at the landing) at that trig,
+|   on the audio's timing. Every legato FULL landing comes here: a FULL slot load, ORIG FULL, a temp reload, a card FULL
+|   reload, an undo / redo, a together landing. Without a sounding trig (a count, cl_spd) or stopped: TRK_APPLY.
+    tst.b   cl_sptg
+    beq.b   sp_a
+    moveq   #-1,%d0
+    lea     0x8000182a,%a0
+    move.b  %d0,(%a0,%d6.l)
+    lea     0x80001832,%a0
+    move.b  %d0,(%a0,%d6.l)
+    lea     0x8000183a,%a0
+    move.b  %d0,(%a0,%d6.l)
+    lea     0x80001842,%a0
+    move.b  %d0,(%a0,%d6.l)
+    jmp     cl_fdmark
 sp_a:
     move.l  %d6,-(%sp)
     lea     cl_spp,%a0
@@ -10975,6 +11001,7 @@ cl_lnkp:    .byte 0                     | a landing changed the Part link: stock
 cl_lnkon:   .byte 0                     | ... and is landing now: machine changes judged against cl_oldlnk's Part
 cl_oldlnk:  .byte 0                     | ... the link that was sounding
 cl_fsame:   .byte 0                     | cl_fullone: this slice is already the source's (nothing to publish)
+cl_sptg:    .byte 0                     | C2-AE: cl_sppub called for a sounding trig (an audio voice re-reads at it)
 cl_spn:     .byte 0                     | a landed slice waits for its step (cl_spdo)
 cl_parm:    .byte 0                     | C2-Q: a pattern change -- the marked tracks' publishes to arm (cl_parmall)
     .even
