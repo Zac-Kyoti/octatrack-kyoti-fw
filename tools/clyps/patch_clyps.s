@@ -63,7 +63,6 @@
     .equ PR_E,        0x4006dbe8
     .equ PR_F,        0x40077b00
     .equ PR_G,        0x4002f2f8
-    .equ HELD_BASE,   0x46c7d8ee        | is_key_held(code) = (0x46c7d8ee + code*24) != 0
     .equ FUNC_HELD,   0x46c7dd26        | code 0x2d
     .equ PTN_HELD,    0x46c7dd3e        | code 0x2e
     .equ BANK_HELD,   0x46c7dd56        | code 0x2f
@@ -84,7 +83,6 @@
     .equ PTN_LAYER,   0x400bf0f2        | stock [PTN]'s keymap layer (trigs pick a pattern)
     .equ PTN_LEDL,    0x400bebfe        | ... and its LED layer
     .equ PAT_HASDATA, 0x4009a464        | (pattern, bank) -> != 0: stock lights it green
-    .equ PAGE_PAINT,  0x4004d1a8        | stock's LED slot 7: the 4 page LEDs (the step indicator)
 | the page LEDs: LED k (0..3) = red die 0x48 + 2k, green = + 1
     .equ ARR_ACT,     0x460d1aec        | arranger running
     .equ POPUP,       0x460e5cd0        | a blocking MLNOTIFY dialog is up
@@ -101,7 +99,6 @@
     .equ WIN_DEL,     0x40055db4        | (&handle): destroy, RDRAW, handle = 0
     .equ RECT,        0x40012254        | (surf, x0, y0, x1, y1, mode) 0 clear, -1 xor
     .equ TEXT,        0x40012bd8        | (font, surf, x, y, mode, str)
-    .equ FONT,        0x400ba876
     .equ SPRINTF,     0x40013a08
     .equ RDRAW,       0x46c7c72c
     .equ MEMCPY,      0x40020898        | (dst, src, n)
@@ -112,14 +109,11 @@
     .equ FUNC_PRESS,  0x4004e954        | stock [FUNC] press (sets 0x46c7c730)
     .equ FUNC_REL,    0x400568e4        | stock [FUNC] release
     .equ PTN_RESUME,  0x4005a04a        | after `move.l 8(sp),d0 ; moveq #1,d1`
-    .equ BANKP_RESUME,0x4007af86        | after `tst.l 0x460e73bc`
     .equ BANKR_RESUME,0x4007b3e8        | after `moveq #2,d0 ; cmp.l 0x460e73c6,d0`
     .equ RUNNING,     0x800065b8        | long: 1 while the transport runs
     .equ PEND_BANK,   0x800065bf
     .equ PEND_PAT,    0x800065c0
     .equ MASTER_STEP, 0x800065b2        | u16: the master step, ++ at each master tick 0
-    .equ CHAIN_ACT,   0x80006546        | long != 0: a pattern chain runs (DIRECT JUMP stays out)
-    .equ ARR_ACT,     0x460d1aec        | long != 0: the arranger runs (DIRECT JUMP stays out)
     .equ TICK_CTR,    0x800065b6        | byte: master ticks within the step
     .equ SCALE_IX,    0x8000663d        | byte: the live master scale index
     .equ LEN_TBL,     0x400aba50        | long[scale]: ticks per step (2 = 1x = 6)
@@ -149,7 +143,7 @@
     .equ HOV_TEMP,    2                 | "Tn LOAD: TEMP TRK",
     .equ HOV_PSEQ,    3                 | "Tn LOAD: PROJ TRK SEQ" (RQ_TRKSEQ + 2),
     .equ HOV_PFULL,   4                 | "Tn LOAD: PROJ TRK FULL" (RQ_TRKFULL + 2)
-    .equ HOV_ORIG,    5                 | CL45: an ORIG track load's "ORIG TRK SEQ / FULL" (was the flash's cl_ftgt 2)
+    .equ HOV_ORIG,    5                 | CL45: an ORIG track load's "ORIG TRK SEQ / FULL" 
                                         | CL45 (the user, 2026-11-23): each lasts as stock's toast does -- its own toast
                                         | while that is up (cl_hsetb), else TOAST_DUR UI ticks (cl_hovtick)
     .equ HOV_TOAST,   7                 | CL47: a toast whose header is the usual one (temp save, SAVE FIRST!)
@@ -211,7 +205,6 @@
                                         | `lea -328(sp),sp ; movem.l d2-d7/a2-a6,(sp)` (8 B)
     .equ SRAM_RESTORE,0x4000fbb4        | (bank): the SRAM mirror -> RAM (power-on resume: the
                                         | current bank's unsaved edits; one caller 0x40025808)
-    .equ BANK_HASDATA,0x4000fd78        | (bank) -> d0 != 0: stock's bank LEDs light it green
     .equ BANKSZ,      0x95048           | one bank's ORIGINALS: its 16 slabs + its 4 working Parts (PART_OFF +
                                         | 4 * PARTSZ; the live bank's SAVE PART copies, flags and names after
                                         | them are never read from a snapshot: 405 KB less, the user 2026-11-04)
@@ -413,7 +406,6 @@ ce_noundo:
     move.l  %d0,BANK_SEL                | [BANK] release -> dismiss (nothing up: no-op)
     moveq   #1,%d0
     move.l  %d0,PTN_CONSUMED            | [PTN] release -> teardown only
-    clr.b   cl_bkarm                    | BANK_SEL 2 is ours now, not a pick
     clr.b   cl_bkdef                    | the chord's [BANK]: its release is stock's (BANK_SEL 2)
     clr.b   cl_ptfwd
     clr.b   cl_bkfwd
@@ -452,7 +444,6 @@ ce_nsu:
     beq.b   ce_fail                     | all 5 window slots busy: stay out of Clyps
     moveq   #1,%d0
     move.b  %d0,cl_open
-    clr.b   cl_flash
     clr.w   cl_grp                      | no group (scope §1.9)
     clr.b   cl_uok                      | CLYPS 2: nothing to undo at the open
     clr.b   cl_uswp                     | C2-AB: no switch of one on its way either
@@ -559,7 +550,6 @@ cl_k_ud:
     STKRST
     tst.l   8(%sp)
     beq.b   ku_out
-    clr.b   cl_flash
     tst.l   BANK_HELD
     beq.b   ku_sel
     tst.l   PTN_HELD                    | C2-AB: [PTN]+[BANK] held -- the box moves, as with nothing held
@@ -611,7 +601,6 @@ cl_k_lr:
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.w   kl_out
-    clr.b   cl_flash
     tst.l   BANK_HELD
     beq.b   kl_sel
     tst.l   PTN_HELD                    | C2-AB: as cl_k_ud
@@ -657,7 +646,6 @@ cl_k_trig:
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.w   kt_out
-    clr.b   cl_flash
     tst.l   BANK_HELD                   | [BANK] held alone (from the chord that opened Clyps):
     beq.w   kt_go                       | nothing; with [PTN] too: the pattern reload
     tst.l   PTN_HELD
@@ -779,7 +767,6 @@ cl_k_yes:
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   ky_out                      | [FUNC]+[YES]: the same, FULL (cl_exec reads cl_fn)
-    clr.b   cl_flash
     tst.l   PTN_HELD
     beq.b   ky_noptn
     tst.l   BANK_HELD                   | CLYPS 2 (the author, 2026-11-27: back, after C2-8 removed them): the chord +
@@ -807,7 +794,6 @@ cl_k_no:
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   kn_out
-    clr.b   cl_flash
     tst.b   cl_fn
     bne.w   cl_fnno                     | CLYPS 2: [FUNC]+[NO] = undo the last load (C2-AB: a cue waiting -- cancel it)
     tst.b   cl_cuh
@@ -952,7 +938,6 @@ cx_done:
 cl_k_cue:
     FWDCHK
     STKRST
-    clr.b   cl_flash
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.b   kq_rel
@@ -1004,7 +989,6 @@ kcu_ours:
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
     bne.w   kcu_out
-    clr.b   cl_flash
     jsr     cl_flstop
     move.l  4(%sp),%d0
     andi.l  #7,%d0
@@ -1471,7 +1455,6 @@ ktr_any:
     bra.b   ktr_ns
 ktr_stop:
     clr.b   cl_trl
-    clr.b   cl_flash
     jsr     cl_flstop
 ktr_ns:
 |   a card reload (scope §1.8, the user 2026-10-30): [PTN] alone held = the sequence, [BANK] alone
@@ -1692,7 +1675,6 @@ kc_bch:
 kc_bgo:
     moveq   #1,%d0
     move.b  %d0,cl_bkfwd
-    move.b  %d0,cl_bkarm
     clr.b   cl_bkused
     bra.w   cl_bkdefer
 kc_out:
@@ -1855,23 +1837,19 @@ kf_out:
 
 | ================================================================ the load confirmation
 | (the user, 2026-10-29) after a load, the select box flashes as an inverted bar (text inverted too)
-| for 0.5 s (cl_draw: cl_fph); the ORIG header box likewise. An arrow, bank paging, a TRACK key or
+| for 0.5 s (cl_draw: cl_fph). An arrow, bank paging, a TRACK key or
 | closing stops it at once; a new pick restarts it on the new slot.
 cl_florig:                              | CL34: an ORIG track load -- its slot (the highlight) flashes, the
-    moveq   #2,%d0                      | header reads ORIG without flashing (CL45: a toast's time, HOV_ORIG)
-    move.b  %d0,cl_ftgt
-    bsr.b   cl_fls
+    bsr.b   cl_fls                      | header reads ORIG without flashing (CL45: a toast's time, HOV_ORIG)
     moveq   #HOV_ORIG,%d0
     bra.w   cl_hset
 cl_flcode:                              | CL40: d0 = a slot (bank << 8 | slot) flashes -- a whole pattern picked
     move.w  %d0,cl_fcode                | ([PTN] + trig, [PTN]+[BANK]+trig / [YES]), as a load's slot does
-    bra.b   fs_slot
+    bra.b   cl_fls
 cl_flstart:                             | the select box flashes
     jsr     cl_targets                  | nothing loaded ([CUE] held, no member: the user, 2026-11-06):
     tst.l   %d0                         | no confirmation, the arrows stay
     beq.b   fs_out
-fs_slot:
-    clr.b   cl_ftgt
 cl_fls:
     clr.b   cl_hov                      | CL44b: a new flash -- its caller sets the header it reads, if any
     clr.b   cl_bt                       | CL40: the cued blink starts after the flash (30 UI ticks = one period)
@@ -2756,44 +2734,6 @@ crf_lp:
     rts
 
 | ================================================================ loads
-| cl_load(n): the box bank's pattern n onto the active track of the playing pattern; with a group,
-| onto every member, each its own track of that pattern (scope §1.9)
-cl_load:
-    moveq   #0,%d0
-    move.b  cl_sbank,%d0
-    lsl.l   #8,%d0
-    or.l    4(%sp),%d0                  | bank<<8 | pattern
-    tst.b   cl_fn
-    beq.b   cl_each
-    ori.l   #0x10000,%d0                | [FUNC] held: FULL
-|   fall through
-| cl_each (d0 = code): cl_cueload(t, code, cued) on the active track, or on every member of the
-| group (cl_gmask; none while [CUE] is held with no member picked). Keeps d2-d7/a2-a6.
-cl_each:
-    lea     -12(%sp),%sp
-    movem.l %d2-%d4,(%sp)
-    move.l  %d0,%d3                     | d3 = code
-    jsr     cl_bbeg
-    jsr     cl_targets
-    move.l  %d0,%d4                     | d4 = the tracks
-    moveq   #0,%d2
-ea_l:
-    btst    %d2,%d4
-    beq.b   ea_n
-    clr.l   -(%sp)                      | cued
-    move.l  %d3,-(%sp)
-    move.l  %d2,-(%sp)
-    jsr     cl_cueload
-    lea     12(%sp),%sp
-ea_n:
-    addq.l  #1,%d2
-    cmpi.l  #16,%d2
-    bne.b   ea_l
-    jsr     cl_bend
-    movem.l (%sp),%d2-%d4
-    lea     12(%sp),%sp
-    rts
-
 | d0 = the tracks a load / restore acts on, bit t (MIDI 8..15): the group's members, or the active
 | track. Uses d0, d1.
 cl_targets:
@@ -3467,43 +3407,6 @@ bs_out:
     rts
 .endif
 
-| cl_asplays (d3 = track, d2 = code bank<<8 | pattern / SRC_*<<8) -> d0 = 0 when the playing pattern's
-| record of the track equals that source's record (cl_same: length / scale bytes aside), 1 otherwise or
-| without a source. Uses d0, d1, a0, a1.
-cl_asplays:
-    moveq   #0,%d0
-    move.b  %d2,%d0
-    move.l  %d0,-(%sp)                  | spat
-    move.l  %d2,%d0
-    lsr.l   #8,%d0
-    andi.l  #0xff,%d0
-    move.l  %d0,-(%sp)                  | sbank
-    move.l  %d3,-(%sp)
-    jsr     cl_srcrec
-    lea     12(%sp),%sp
-    move.l  %a0,%d0
-    beq.b   ap_ne
-    move.l  %a0,-(%sp)                  | the source record
-    moveq   #0,%d0
-    move.b  ACT_PAT,%d0
-    move.l  %d0,-(%sp)
-    move.b  PLAY_BANK,%d0
-    move.l  %d0,-(%sp)
-    jsr     cl_slab
-    addq.l  #8,%sp
-    move.l  %a0,-(%sp)
-    move.l  %d3,-(%sp)
-    jsr     cl_toff
-    addq.l  #4,%sp
-    movea.l (%sp)+,%a0
-    adda.l  %d0,%a0                     | a0 = the playing record
-    movea.l (%sp)+,%a1
-    move.l  %d3,%d0
-    jmp     cl_same
-ap_ne:
-    moveq   #1,%d0
-    rts
-
 | cl_restorepat: ORIG PTN/PART (the user, 2026-10-29): the pattern you are on and its Part as
 | loaded. Every track (all 16, whether changed or not) gets its original sequence AND its Part slice,
 | cued like a load (one landing); the first of those landings also copies the Part bytes no track's
@@ -3525,7 +3428,7 @@ cl_restorepat:
 .endif
 |   2026-11-09 (the user): in place, DIRECT JUMP or not -- the pattern you are on comes back as loaded on the
 |   first step its tracks share, in phase (cl_togarm, as the card's reload of it); it replaces CL9's "pattern
-|   change to itself" (cl_self / cl_sw6 / cl_scommit / DJ's self-jump, inert now). A pattern cued meanwhile
+|   change to itself" (removed in C2-AE). A pattern cued meanwhile
 |   is cancelled first (restoring what you are on cancels a cued change, item 11).
     jsr     cl_ptncancel
     pea     SRC_ORIG
@@ -3933,7 +3836,6 @@ pl_bx:
     clr.l   (%a0)+
     subq.l  #1,%d0
     bne.b   pl_bx
-    clr.b   cl_flash
     moveq   #0,%d0
     move.b  cl_nproj,%d0
     addq.l  #1,%d0
@@ -6135,184 +6037,6 @@ cl_post_ui:
     addq.l  #4,%sp
     rts
 
-| ================================================================ ORIG PTN+PART as a pattern change
-| cl_sreq -> d0 != 0: a self-switch is pending (cl_self) and the cue is the playing pattern itself (a
-| real cue or a stop cancels it at the commit). Uses d0.
-cl_sreq:
-    moveq   #0,%d0
-    tst.b   cl_self
-    beq.b   sq_out
-    move.b  PEND_PAT,%d0
-    cmp.b   ACT_PAT,%d0
-    bne.b   sq_no
-    move.b  PEND_BANK,%d0
-    cmp.b   PLAY_BANK,%d0
-    bne.b   sq_no
-    moveq   #1,%d0
-    rts
-sq_no:
-    moveq   #0,%d0
-sq_out:
-    rts
-
-| cl_stockown -> d0 != 0: stock's switch lands the request, not DIRECT JUMP's (DJ off, or a chain / the
-| arranger running: DJ stays out then). Uses d0.
-cl_stockown:
-.ifdef DJ_MODE
-    tst.l   DJ_MODE
-    beq.b   so_yes
-    tst.l   CHAIN_ACT
-    bne.b   so_yes
-    tst.l   ARR_ACT
-    bne.b   so_yes
-    moveq   #0,%d0
-    rts
-so_yes:
-.endif
-    moveq   #1,%d0
-    rts
-
-| cl_sw6: stock's per-master-step switch gate (0x400a4352, `mvz.w 0x800065b2,%d2`, jsr; d6 = PEND !=
-| ACT was just computed): a pending self-switch that stock owns counts as a real one (d6 = 1), so the
-| CHAIN AFTER rule / the pattern end lands it and the d6 hand-off runs. Keeps all but d2 / d6.
-cl_sw6:
-    tst.b   cl_self
-    beq.b   s6_out
-    move.l  %d0,-(%sp)
-    jsr     cl_stockown
-    tst.l   %d0
-    beq.b   s6_r
-    moveq   #1,%d6
-s6_r:
-    move.l  (%sp)+,%d0
-s6_out:
-    mvz.w   MASTER_STEP,%d2             | displaced
-    rts
-
-| cl_scommit: stock's commit (0x400a44a0, `lea 0x800065be,%a0`, jsr), before ACT <- PEND and every read of
-| the pattern / its Part: the originals back for a self-switch stock owns; any other cue drops it.
-cl_scommit:
-    tst.b   cl_self
-    beq.b   scm_out
-    lea     -60(%sp),%sp
-    movem.l %d0-%d7/%a0-%a6,(%sp)
-    jsr     cl_stockown
-    tst.l   %d0
-    beq.b   scm_done                     | DIRECT JUMP's: it lands it
-    jsr     cl_sreq
-    tst.l   %d0
-    beq.b   scm_clr
-    jsr     cl_selfcopy
-scm_clr:
-    clr.b   cl_self
-scm_done:
-    movem.l (%sp),%d0-%d7/%a0-%a6
-    lea     60(%sp),%sp
-scm_out:
-    lea     ACT_PAT,%a0                 | displaced
-    rts
-
-.ifdef DJ_SELFVEC
-| DIRECT JUMP's self-jump vector (dj_selfvec): [0] request?, [1] the originals' slab, [2] put them back
-| (its landing tick, before its parameters and hand-off read them). Keep d2-d7 / a2-a6.
-cl_djvec:   .long cl_sreq, cl_sblob, cl_sput
-cl_sblob:
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    moveq   #0,%d1
-    move.b  ACT_PAT,%d1
-    jsr     cl_snapslab
-    move.l  %a0,%d0
-    rts
-cl_sput:
-    jsr     cl_sreq
-    tst.l   %d0
-    beq.b   su_clr
-    jsr     cl_selfcopy
-su_clr:
-    clr.b   cl_self
-    rts
-.endif
-
-| cl_selfcopy: the playing pattern and its Part as loaded, back in place (sequencer tick context): the
-| slab (its runtime tail +0x8e5c.. kept), the Part it links to; a changed machine restarts its voice;
-| the UI side owes what DIFFERS (cl_wdiff: cl_postmask / cl_postpart compare with the mirror -- the user,
-| 2026-11-07: CL8's lean rule, which CL9 skipped; the copy itself stays whole: a compare here would read as
-| much as it saves). Keeps d2-d7 / a2-a6.
-cl_selfcopy:
-    lea     -24(%sp),%sp
-    movem.l %d2-%d4/%a2-%a4,(%sp)
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    moveq   #0,%d1
-    move.b  ACT_PAT,%d1
-    jsr     cl_snapslab
-    movea.l %a0,%a3                     | a3 = the slab as loaded
-    moveq   #0,%d0
-    move.b  ACT_PAT,%d0
-    move.l  %d0,-(%sp)
-    move.b  PLAY_BANK,%d0
-    move.l  %d0,-(%sp)
-    jsr     cl_slab
-    addq.l  #8,%sp
-    pea     0x8e5c
-    move.l  %a3,-(%sp)
-    move.l  %a0,-(%sp)
-    jsr     MEMCPY
-    lea     12(%sp),%sp
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    moveq   #0,%d1
-    move.b  ACT_PAT,%d1
-    movea.l #SNAPB,%a1
-    jsr     cl_partin
-    movea.l %a0,%a4                     | a4 = its Part as loaded
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    moveq   #0,%d1
-    move.b  ACT_PAT,%d1
-    movea.l #BLOB,%a1
-    jsr     cl_partin
-    movea.l %a0,%a2                     | a2 = the live Part (the restored link)
-    moveq   #0,%d2
-sl_m:
-    move.b  0x22(%a2,%d2.l),%d0
-    cmp.b   0x22(%a4,%d2.l),%d0
-    beq.b   sl_mn
-    moveq   #1,%d0                      | a new machine: restart the voice, PICKUP setup owed
-    lsl.l   %d2,%d0
-    move.b  ENG_RESTART,%d1
-    or.l    %d1,%d0
-    move.b  %d0,ENG_RESTART
-    lea     cl_postm,%a0
-    moveq   #1,%d0
-    move.b  %d0,(%a0,%d2.l)
-sl_mn:
-    addq.l  #1,%d2
-    cmpi.l  #8,%d2
-    bne.b   sl_m
-    pea     PARTSZ
-    move.l  %a4,-(%sp)
-    move.l  %a2,-(%sp)
-    jsr     MEMCPY
-    lea     12(%sp),%sp
-    lea     cl_postf,%a0                | the UI side: every track, the whole slab and Part
-    moveq   #15,%d0
-    moveq   #1,%d1
-sl_f:
-    move.b  %d1,(%a0,%d0.l)
-    subq.l  #1,%d0
-    bpl.b   sl_f
-    moveq   #1,%d0
-    move.b  %d0,cl_wdiff
-    move.b  %d0,cl_wpart
-    move.l  %d0,RDRAW
-    moveq   #-1,%d0
-    move.w  %d0,cl_post
-    movem.l (%sp),%d2-%d4/%a2-%a4
-    lea     24(%sp),%sp
-    rts
-
 | ================================================================ the group's tabs
 | cl_tabhook: replaces `jsr 0x40044804` at 0x40052238 (every pass, after the tabs' lower half 0x4004bd48 and upper
 | half 0x4003fed8 -- the status mark painter, the last): it, then -- with a Clyps group (cl_gmask) -- a one-pixel
@@ -7322,13 +7046,6 @@ cl_wrap:
     move.b  PEND_BANK,%d0
     cmp.b   PLAY_BANK,%d0
     bne.w   wr_drop
-    jsr     cl_sreq                     | ORIG PTN+PART's switch to itself lands here: a pattern change,
-    tst.l   %d0                         | which drops every cue (as O8)
-    beq.b   wr_pl
-    jsr     cl_stockown
-    tst.l   %d0
-    bne.w   wr_drop
-wr_pl:
     tst.w   cl_tog                      | a together landing at the wrap: its trailer first
     beq.b   wr_nt
     jsr     cl_togpre
@@ -8753,7 +8470,6 @@ ut_nlk:
     beq.b   ut_nsp
     jsr     cl_spflush
 ut_nsp:
-    clr.b   cl_self                     | stopped before it landed: ORIG PTN+PART's request goes
 ut_run:
     moveq   #0,%d0                      | the pattern you are on changed (any way, Clyps open or not)
     move.b  PLAY_BANK,%d0
@@ -9685,7 +9401,7 @@ cd_next:
 |   * a load confirmation (cl_fph) inverts the box's cell, phase by phase (the user, 2026-10-30)
     jsr     cl_srccode
     move.l  %d0,%d7                     | d7 = the select box: (bank << 8) | slot
-|   the load confirmation (cl_ftgt 0: the loaded slot; 2: an ORIG track load's own slot, CL34)
+|   the load confirmation: the loaded slot (cl_fcode; an ORIG track load: its own slot, CL34)
     tst.b   cl_fph
     beq.b   cd_nlf
     move.b  cl_bank,%d0
@@ -11106,20 +10822,16 @@ cl_sbank:   .byte 0                     | the select box's bank (cl_cur its slot
 cl_bank:    .byte 0
 cl_cur:     .byte 0
 cl_fn:      .byte 0                     | [FUNC] held (our own press/release record)
-cl_flash:   .byte 0                     | the header shows SAVED (a save) until the next key
 cl_lastt:   .byte 0                     | the track (0..15, MIDI 8..15) at the last cl_refresh
 cl_flk:     .byte 0                     | the load confirmation: UI ticks left (0 = none)
 cl_fph:     .byte 0                     | ... its phase: 1 = inverted
 cl_fcnt:    .byte 0                     | ... ticks left in this phase
-cl_ftgt:    .byte 0                     | ... 0 = the select box (or the highlight),
-                                        | 2 = an ORIG track load: its slot flashes, the header reads ORIG (CL34)
 cl_ptpop:   .byte 0                     | stock's [PTN] overlay taken down for the chord (cl_k_chord)
 cl_fptpop:  .byte 0                     | CLYPS 2: ... and for [FUNC]+[PTN] (cl_k_func)
 cl_hdrst:   .byte 0                     | the header was drawn for this cl_hstate
 cl_bkdef:   .byte 0                     | a [BANK] press outside Clyps was deferred (SELECT BANK on release)
 cl_ptfwd:   .byte 0                     | a [PTN] pressed in Clyps: its events go to stock's handler
 cl_bkfwd:   .byte 0                     | a [BANK] pressed in Clyps: stock's gesture, ours to finish
-cl_bkarm:   .byte 0                     | ... BANK_SEL 2 from now on is a pick (it closed Clyps until CL22; unused)
 cl_bkused:  .byte 0                     | ... the arrows paged during it: no SELECT BANK on release
 cl_nproj:   .byte 0                     | project loads seen (the emulator gate reads it)
 cl_trl:     .byte 0                     | CL44: the TRACK key held was a card reload (its flash outlives the key)
@@ -11183,7 +10895,6 @@ cl_cq:      .long -1                    | CL34: the active track's cued slot, as
 cl_hidw:    .long 0                     | CL37: the SETUP window hidden under Clyps' (cl_hideunder)
             .align 2
 cl_ptngo:   .byte 0                     | 0x80 | N: a pattern reload finished, go to pattern N (cl_ptnswitch)
-cl_self:    .byte 0                     | ORIG PTN+PART playing: a pattern change to itself is pending
 cl_wpart:   .byte 0                     | the rest of a Part changed (cl_slrest, a card pattern): its whole mirror
 cl_wslab:   .byte 0                     | a NORMAL -> PER TRACK conversion: the mirror owes the whole slab
 cl_wdiff:   .byte 0                     | a whole-pattern restore: the mirror gets only what differs (cl_postmask)
@@ -11195,7 +10906,6 @@ cl_postm:   .space 8                    | per audio track: ... and its machine c
 cl_pwhole:  .byte 0                     | ORIG PTN/PART pending: the first landing copies cl_slR too
             .align 2
 cl_post:    .short 0                    | tracks whose landing the UI side has not followed up yet
-cl_bph:     .byte 0                     | the cue flash phase (cl_blink)
 cl_nq:      .byte 0                     | cues pending (the tick's fast path)
             .align 2
 cl_tog:     .short 0                    | tracks landing TOGETHER (a pattern reload / restore of the pattern you
@@ -11262,7 +10972,6 @@ cl_fmt_num: .asciz "%d"
 cl_fmt_trg: .asciz "%c%02d %02d TR"       | 33 px: "A01 15 TR", as a source label (the user)
 cl_fmt_lk:  .asciz "%c%02d %02d LK"       | "A01 07 LK": no sample / note trigs; 7 steps with locks (the user, 2026-11-06)
 cl_s_emp:   .asciz "---"
-cl_s_orig:  .asciz "ORIG"
 cl_s_origs: .asciz "ORIG TRK SEQ"
 cl_s_origf: .asciz "ORIG TRK FULL"
 cl_s_origp: .asciz "ORIGINAL"             | CLYPS 2 (the author): was ORIG PTN -- 31 px, its box ends at x 71
@@ -11286,8 +10995,6 @@ cl_nfhdr:   .ascii "CLYP"
 cl_tname:   .space 16
             .align 2
 cl_s_savef2:.asciz "SAVE FIRST!"
-cl_s_ttsv:  .asciz "TEMP TRK SAVED"        | toast font 0x400ba862: 81 px
-cl_s_ttrl:  .asciz "TEMP TRK RELOADED"     | 99 px
 cl_s_ttsvs: .asciz "TEMP TRKS SAVED"       | CL45 (the user): several tracks held, 87 px
 cl_s_ttrls: .asciz "TEMP TRKS RELOADED"    | 105 px (a toast line holds 113)
 cl_fmt_tmp: .asciz "%c%d %s"              | CLYPS 2: "T3 TEMP SAVED" / "M2 TEMP RELOADED" (at most ~98 px)

@@ -83,7 +83,7 @@ def main(argv):
     def state():
         return dict(open=rd(syms["cl_open"], 1), sbank=rd(syms["cl_sbank"], 1),
                     bank=rd(syms["cl_bank"], 1), cur=rd(syms["cl_cur"], 1), win=rd(syms["cl_win"], 4),
-                    flash=rd(syms["cl_flash"], 1),
+                    flash=rd(syms["cl_flash"], 1) if "cl_flash" in syms else 0,
                     layers=chain(LAYERS), leds=chain(LEDS), consumed=rd(PTN_CONSUMED, 4),
                     banksel=rd(BANK_SEL, 4), showwin=rd(WIN_SLOT, 4))
 
@@ -1997,7 +1997,7 @@ def main(argv):
         check(state()["cur"] == q, f"back to T1: its arrows where they were left ({q + 1}); cur {state()['cur'] + 1}")
         tap(rd(0x800065BE, 1))  # ORIG = the trig of the pattern you are on
         paint(rph=0, cph=1)
-        check(state()["cur"] == q and rd(syms["cl_ftgt"], 1) == 2 and rd(syms["cl_flk"], 1)
+        check(state()["cur"] == q and ("cl_ftgt" not in syms or rd(syms["cl_ftgt"], 1) == 2) and rd(syms["cl_flk"], 1)
               and rd(syms["cl_fcode"] + 1, 1) == rd(0x800065BE, 1) and lk(act) == "R" and lk(q) == "Y",
               f"the trig of your own pattern (ORIG TRK SEQ): the arrows stay on {q + 1} (yellow: no select box there now), "
               f"its slot flashes; the highlight red (cur {state()['cur'] + 1}, flash {rd(syms['cl_ftgt'], 1)}/"
@@ -2128,7 +2128,7 @@ def main(argv):
         tap(0x10)
         check(state()["cur"] == q, f"back to T1: its arrows where they were left ({q + 1}); cur {state()['cur'] + 1}")
         tap(rd(0x800065BE, 1))  # CL29: ORIG = the trig of the pattern you are on ([PAGE] does nothing)
-        check(state()["cur"] == q and pm() == 1 and rd(syms["cl_ftgt"], 1) == 2 and rd(syms["cl_flk"], 1)
+        check(state()["cur"] == q and pm() == 1 and ("cl_ftgt" not in syms or rd(syms["cl_ftgt"], 1) == 2) and rd(syms["cl_flk"], 1)
               and rd(syms["cl_fcode"] + 1, 1) == rd(0x800065BE, 1),
               f"the trig of your own pattern (ORIG TRK SEQ): the arrows stay on {q + 1}; its slot flashes, the header "
               f"reads ORIG without flashing (CL34, the user; cur {state()['cur'] + 1}, shown {pm()}, flash {rd(syms['cl_ftgt'], 1)}/"
@@ -2308,7 +2308,7 @@ def main(argv):
             check(pend != 0 and still and d1_ == ([], []),
                   f"DJ {dj}: armed together, nothing restored before its landing, then the pattern + Part as loaded")
             # in place (the user, 2026-11-09: DIRECT JUMP or not): no pattern change, no counter reset
-            check(hits["real"] == 0 and 0xFFFFFFFF not in hits["cond"] and rd(syms["cl_self"], 1) == 0,
+            check(hits["real"] == 0 and 0xFFFFFFFF not in hits["cond"] and ("cl_self" not in syms or rd(syms["cl_self"], 1) == 0),
                   f"... in place: no stock switch, no DJ jump, the conditional counters kept (switch x{hits['real']}, "
                   f"COND_RESET {[hex(x) for x in hits['cond']]})")
             key(0x27, 1)
@@ -2419,8 +2419,9 @@ def main(argv):
             rt.start_transport_live()
             rt.run(ms=300)
             cnt = {"post_ui": 0, "flhdr": 0, "flstop": 0, "refresh": 0}
-            names = {syms["cl_post_ui"]: "post_ui", syms["cl_flhdr"]: "flhdr", syms["cl_flstop"]: "flstop",
-                     syms["cl_refresh"]: "refresh"}
+            names = {syms["cl_post_ui"]: "post_ui", syms["cl_flstop"]: "flstop", syms["cl_refresh"]: "refresh"}
+            if "cl_flhdr" in syms:                 # (C2-AE: the unreachable header flash removed)
+                names[syms["cl_flhdr"]] = "flhdr"
             def on_call(uc, ad, sz, ud):
                 cnt[names[ad]] += 1
             hk = [u.hook_add(er.eb.UC_HOOK_CODE, on_call, begin=ad_, end=ad_) for ad_ in names]

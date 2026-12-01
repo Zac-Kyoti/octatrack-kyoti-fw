@@ -1198,7 +1198,7 @@ def main(argv):
             if CL40:
                 mine = (rd(0x800065BD, 1) << 8) | rd(ACT, 1)
                 vw_ = (vb_ if CL41 else mine >> 8) if CL42 else mine >> 8
-                qcheck(rd(syms["cl_flk"], 1) > 0 and rd(syms["cl_fcode"], 2) == mine and rd(syms["cl_ftgt"], 1) == 0
+                qcheck(rd(syms["cl_flk"], 1) > 0 and rd(syms["cl_fcode"], 2) == mine and ("cl_ftgt" not in syms or rd(syms["cl_ftgt"], 1) == 0)
                        and rd(syms["cl_bank"], 1) == vw_,
                        f"#{i} P: ORIG PTN+PRT's confirmation flash on its slot {mine:#06x} (drawn only with its bank shown), "
                        f"the view on {chr(65 + vw_)} ({'CL42: it stays' if CL42 else 'its bank'})")
@@ -1235,7 +1235,7 @@ def main(argv):
                 relgone(f"#{i} Ru")
             fl_, fc_, pc_ = rd(syms["cl_flk"], 1), rd(syms["cl_fcode"], 2), (rd(0x800065BD, 1) << 8) | rd(ACT, 1)
             if CL44:                          # CL44 (the user): the execute flash on the pattern you are on, nothing differing
-                qcheck(fl_ > 0 and fc_ == pc_ and rd(syms["cl_ftgt"], 1) == 0,
+                qcheck(fl_ > 0 and fc_ == pc_ and ("cl_ftgt" not in syms or rd(syms["cl_ftgt"], 1) == 0),
                        f"#{i} Ru: the execute flash on the pattern's slot {pc_:#06x} ({fl_} ticks on {fc_:#06x})")
             if CL44b:                         # CL44b: "Tn LOAD: PROJ TRK SEQ" while it flashes
                 h_ = hpre_ if CL47b else list(hdr)
