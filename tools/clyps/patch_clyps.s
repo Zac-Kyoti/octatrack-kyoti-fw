@@ -1459,10 +1459,27 @@ ktr_stop:
 ktr_ns:
 |   a card reload (scope §1.8, the user 2026-10-30): [PTN] alone held = the sequence, [BANK] alone
 |   held = the sequence + its machine / FX (the track's Part slice); both held: nothing. The press
-|   is the reload (not forwarded: no track change, as RELOAD_FROM_PROJECT); the release goes on.
+|   is the reload (not forwarded: no track change, as RELOAD_FROM_PROJECT); C2-AE (the author, 2026-11-30):
+|   its hold and release are swallowed too (cl_tsw) -- forwarded, a long hold's release selected the track
+    moveq   #7,%d1
+    and.l   4(%sp),%d1                  | d1 = the key's bit
     move.l  8(%sp),%d0
-    cmpi.l  #1,%d0
-    bne.w   ktr_fwd
+    subq.l  #1,%d0
+    beq.b   ktr_pr
+    moveq   #0,%d0
+    move.b  cl_tsw,%d0
+    btst    %d1,%d0
+    beq.w   ktr_fwd                     | not a reload's press: stock's, as always
+    tst.l   8(%sp)
+    bne.b   ktr_sw                      | its hold: nothing
+    bclr    %d1,%d0                     | its release: nothing, done
+    move.b  %d0,cl_tsw
+ktr_sw:
+    rts
+ktr_pr:
+    move.b  cl_tsw,%d0
+    bclr    %d1,%d0                     | a new press: whatever it does decides
+    move.b  %d0,cl_tsw
     tst.l   PTN_HELD
     beq.b   ktr_b
     tst.l   BANK_HELD
@@ -1490,6 +1507,12 @@ ktr_req:
 ktr_t:
     lea     -16(%sp),%sp
     movem.l %d2-%d5,(%sp)
+    moveq   #7,%d3                      | C2-AE: this key's press was a reload chord's (its hold / release go)
+    and.l   20(%sp),%d3
+    moveq   #0,%d5
+    move.b  cl_tsw,%d5
+    bset    %d3,%d5
+    move.b  %d5,cl_tsw
     move.l  %d1,%d4                     | d4 = kind (RQ_TRKSEQ / RQ_TRKFULL)
     move.l  %d0,%d2                     | d2 = t
     moveq   #1,%d3
@@ -10834,6 +10857,7 @@ cl_ptfwd:   .byte 0                     | a [PTN] pressed in Clyps: its events g
 cl_bkfwd:   .byte 0                     | a [BANK] pressed in Clyps: stock's gesture, ours to finish
 cl_bkused:  .byte 0                     | ... the arrows paged during it: no SELECT BANK on release
 cl_nproj:   .byte 0                     | project loads seen (the emulator gate reads it)
+cl_tsw:     .byte 0                     | C2-AE: TRACK keys (bit = key & 7) whose press a [PTN] / [BANK] reload took
 cl_trl:     .byte 0                     | CL44: the TRACK key held was a card reload (its flash outlives the key)
 cl_hov:     .byte 0                     | CL44b: the header while the execute flash runs (HOV_*; 0: as usual)
 cl_hovt:    .byte 0                     | ... its track (0..15), 0xff: several (MULTI)
