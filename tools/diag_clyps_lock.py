@@ -1646,8 +1646,11 @@ def main(argv):
                    f"#{i} {op}: the execute flash on the pattern's slot ({fl_}, {fc2:#06x})")
             if op == "RT":
                 l1_ = bytes(u.mem_read(syms['rq_line1'], 12)).split(b'\0')[0].decode()
-                qcheck(len(toasts) > nt0 and l1_ == f"PATTERN {chr(65 + rd(0x800065BD, 1))}{k_ + 1:02d}",
-                       f"#{i} RT: its toast as when something differs ({len(toasts) - nt0}, {l1_!r})")
+                if "rq_quiet" in syms:        # C2-AE (the user): a card PATTERN reload shows no toast
+                    qcheck(len(toasts) == nt0, f"#{i} RT: no toast, as every pattern load ({len(toasts) - nt0})")
+                else:
+                    qcheck(len(toasts) > nt0 and l1_ == f"PATTERN {chr(65 + rd(0x800065BD, 1))}{k_ + 1:02d}",
+                           f"#{i} RT: its toast as when something differs ({len(toasts) - nt0}, {l1_!r})")
             continue
         if op[:2] == "I5":                    # CL43 (I5): the chord opens Clyps, [BANK] let go, [PTN] held + trig K: a
             k_ = int(op[2:])                  # plain stock pattern pick (a cue), never a Clyps slot load
