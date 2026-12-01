@@ -6,9 +6,13 @@
 # source site's hook chain (Modwerk sdk/machines/octatrack/dsp-sites.json, site 5), instead of being written over
 # SPRING REV's words by the card build (hwprobe_image.py, host=True). The same host.asm and ot303_engine.asm, with four
 # changes made here, so the card FINAL's words stay as they are:
-#   * no RELOC: run 1 (the engine's X block and the wrapper's words, 216 words at X:$7b24) is the X claim's initial
+#   * no RELOC: run 1 (the engine's X block and the wrapper's words, 216 words at X:$7c24) is the X claim's initial
 #     words, so nothing is copied from SPRING's records and XD is 0 on both cores;
-#   * the raw-path test (payload A's RAWCHK, folded out of payload B at build time) reads RAWF, X:$7b05, at run time:
+#   * the X block sits XSHIFT ($100) above the card form's: the Modwerk base keeps its effect dispatch tables
+#     (init[128], proc[128]) at X:$7a92-$7b91 (Modwerk sdk/machines/octatrack/elekloader/dsp_loader.py TABLE_HOME), and
+#     the card form's block ($7b04-$7bfb) covered every proc entry: picking the machine stopped the core's frames
+#     (MKI, 30 November 2026). A whole $100 keeps every modulo buffer's alignment;
+#   * the raw-path test (payload A's RAWCHK, folded out of payload B at build time) reads RAWF, X:$7c05, at run time:
 #     the claim starts it at 1 on core 0 (payload A) and 0 on core 1 (B);
 #   * the exit is a long BRA at bp_exit with a zero displacement: the base writes each core's (dsp-sites.json's exit);
 #   * the Y image ($7a5-$feb, the tables and the state block) is the Y claim's initial words;
@@ -29,9 +33,23 @@ import dsp_xasm  # noqa: E402
 import hwprobe_image as H  # noqa: E402
 
 OUT = ROOT / 'octabam-modules' / 'blackpyramids-303'
-X_LO, X_N = 0x7b04, 0xf8            # the X claim: SIGA .. run 1's end ($7b04-$7bfb)
+XSHIFT = 0x100                      # the base form's X block, above the card form's (the header)
+X_LO, X_N = 0x7b04 + XSHIFT, 0xf8   # the X claim: SIGA .. run 1's end ($7c04-$7cfb)
 Y_LO, Y_N = 0x7a5, 0x847            # the Y claim: TH .. the state block's end ($7a5-$feb)
-RAWF = 0x7b05
+RAWF = X_LO + 1
+TABLES_END = 0x7a92 + 2 * 128       # past the Modwerk base's dispatch tables (128 effect ids)
+assert X_LO >= TABLES_END and X_LO + X_N <= 0x8000, 'the X claim is not between the dispatch tables and $8000'
+
+
+class _moved:
+    """hwprobe_image's payloads with the X block XSHIFT higher (xd lower: the loader's copy stays where it was),
+    for the base form's builds only; the card form is built with the payloads as they are."""
+    def __enter__(self):
+        self.saved = H.PAYLOAD
+        H.PAYLOAD = {t: dict(d, xd=d['xd'] - XSHIFT) for t, d in self.saved.items()}
+
+    def __exit__(self, *exc):
+        H.PAYLOAD = self.saved
 
 
 def _one(text, old, new, what):
@@ -47,7 +65,7 @@ def _wrap():
     if wrap.count('hq_rldone:\n') != 1 or 'hq_rl' in wrap[:start] + wrap[end:].replace('hq_rldone', ''):
         raise ValueError('host.asm: RELOC is no longer one block')
     wrap = wrap[:start] + '; (the base form: run 1 is the X claim\'s initial words, nothing is copied)\n' + wrap[end:]
-    wrap = _one(wrap, 'SIGA    equ     XB-$3c', 'RAWF    equ     XB-$3b          ; X:$7b05: 1 on core 0 (the raw '
+    wrap = _one(wrap, 'SIGA    equ     XB-$3c', f'RAWF    equ     XB-$3b          ; X:${RAWF:x}: 1 on core 0 (the raw '
                 'path\'s test), 0 on core 1 (the claim\'s initial words)\nSIGA    equ     XB-$3c', 'SIGA')
     body = re.search(r'^RAWCHK\s+macro\n(.*?)^\s+endm\n', wrap, flags=re.M | re.S)
     if not body:
@@ -56,14 +74,18 @@ def _wrap():
     wrap = _one(wrap, '        dc      $0c0000+CONT                    ; jmp <CONT: CONT is below $1000 (checked by disassembly)\n',
                 'bp_exit:\n        dc      $0d10c0,0                       ; the site\'s exit, a long BRA: the base writes its '
                 'displacement per core\n', 'the exit')
+    # host.asm's comments name the card form's X addresses ($7b04 .. $7bfb): name the base form's
+    wrap = re.sub(r'\$7b([0-9a-f]{2})\b', lambda m: f'${0x7b00 + int(m.group(1), 16) + XSHIFT:x}', wrap)
     return wrap
 
 
 def source():
     """The engine text, the same on both cores. -> (text with macros expanded, ysyms)"""
-    d = H.PAYLOAD['A']
-    xb = d['xrun1'][0][0] + 0x1c - d['xd']
-    assert xb == H.PAYLOAD['B']['xrun1'][0][0] + 0x1c - H.PAYLOAD['B']['xd'], 'the X block differs between the cores'
+    with _moved():
+        d = H.PAYLOAD['A']
+        xb = d['xrun1'][0][0] + 0x1c - d['xd']
+        assert xb == H.PAYLOAD['B']['xrun1'][0][0] + 0x1c - H.PAYLOAD['B']['xd'], 'the X block differs between the cores'
+    assert xb - 0x3c == X_LO, f'the X block {xb:x} is not the claim\'s'
     eng = (ROOT / 'tools/ot303/ot303_engine.asm').read_text()
     lay = dict(XD=0, NXD=0, CONT=0, RAWP=1)
     text = asm_macros.layout(eng, XB=xb, YS=H.YS, LT=H.LT, TH=H.TH) + asm_macros.layout(_wrap(), **lay)
@@ -74,7 +96,8 @@ def source():
 
 def claims(tag):
     """The X and Y claims' initial words on payload `tag`'s core, from the card form's own placement."""
-    card = H.build(tag, host=True)
+    with _moved():
+        card = H.build(tag, host=True)
     pb = card['syms']['PB']
     x = [0] * X_N
     for a, v in card['x'].items():

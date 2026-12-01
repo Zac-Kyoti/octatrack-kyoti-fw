@@ -42,7 +42,7 @@
 ; store without changing the stored word.
 ; ===========================================================================
 ; ---- placement: three bases, rewritten per payload by the builders (asm_macros.layout)
-XB      equ     $7b40           ;@LAYOUT X block, 64-aligned, $70 words
+XB      equ     $7c40           ;@LAYOUT X block, 64-aligned, $70 words
 YS      equ     $f40           ;@LAYOUT Y state block, 64-aligned, $ab words
 LT      equ     $ba7           ;@LAYOUT Y coefficient table, 860 words
 TH      equ     $7a5           ;@LAYOUT Y tanh table, 1,026 words (the square's)
@@ -825,7 +825,7 @@ zdvb:
 ; MT13's OSC switch on the unit chose free-running).
 ;
 ; Rules (both broke the unit): no REP; no dense working data in a DMA's 8K partition: run 1 (the
-; engine's X working set and these words) runs at X:$7b24 on both cores, in stock's unreferenced
+; engine's X working set and these words) runs at X:$7c24 on both cores, in stock's unreferenced
 ; $7a92-$7fff; hq_reloc copies it there from SPRING's records (XD above) on the first frame.
 ; ===========================================================================
 XD      equ     $0              ;@LAYOUT the loader's copy is XD words above
@@ -837,14 +837,14 @@ PB      equ     XB-$1c          ; X, 28 words before the engine's block (run 1's
 ; r5 = XM through the wrapper: one-word moves x:(r5+d), -64 <= d <= 63, reach the engine's host
 ; words below it and the wrapper's words above it. (Address registers take two words either way.)
 XM      equ     XB+$40
-MSAV    equ     XB-$34          ; m0..m7 on entry: X:$7b0c-$7b13, below run 1 (the copy does not reach it)
+MSAV    equ     XB-$34          ; m0..m7 on entry: X:$7c0c-$7c13, below run 1 (the copy does not reach it)
 WB      equ     XB+$70          ; X, 76 words after the engine's block
 RBUF    equ     WB+16           ; 16: the engine's output
 CDST    equ     WB+32           ; 12: the continuous X words' addresses (CS .. GD8, in record order)
 NDST    equ     WB+44           ; 6: the note words' X addresses (C_MEG AG8 AGFM K8, WB's MOFF, EVC)
 OLD1    equ     PB+XD           ; the loader's copy of PB..PB+215 (X run 1)
-RAWF    equ     XB-$3b          ; X:$7b05: 1 on core 0 (the raw path's test), 0 on core 1 (the claim's initial words)
-SIGA    equ     XB-$3c          ; X:$7b04, below run 1 in the unreferenced region: the copy's mark
+RAWF    equ     XB-$3b          ; X:$7c05: 1 on core 0 (the raw path's test), 0 on core 1 (the claim's initial words)
+SIGA    equ     XB-$3c          ; X:$7c04, below run 1 in the unreferenced region: the copy's mark
 TRF     equ     XB-$39          ; this frame's event bits (the record's w3); bit 7: an old record
 ; The claim and the record numbers live in run 1, in the engine block's gap after XC (XB+$49-$4f), as zeros
 ; in the loader's copy: RELOC's copy itself frees the voice and clears the numbers.
@@ -947,8 +947,8 @@ sg_ours:
         move    x1,m4
         move    x1,m5
 ; ---- RELOC: the engine's run-1 block (216 words: its X working set and the wrapper's words) runs
-; at X:$7b24-$7bfb, in stock's unreferenced X:$7a92-$7fff: a memory partition with no DMA on either
-; core. The loader puts the words XD above, in SPRING's records. SIGA (X:$7b04, unused) marks the
+; at X:$7c24-$7cfb, in stock's unreferenced X:$7a92-$7fff: a memory partition with no DMA on either
+; core. The loader puts the words XD above, in SPRING's records. SIGA (X:$7c04, unused) marks the
 ; copy done until power-off; the copy also frees the voice (OWN, LIVE) and clears the record numbers. m1 is linear. Uses a, r1, n1.
 ; (the base form: run 1 is the X claim's initial words, nothing is copied)
 ; the next track's ring base, as the stock source would leave it (payload A: not on the raw path,
