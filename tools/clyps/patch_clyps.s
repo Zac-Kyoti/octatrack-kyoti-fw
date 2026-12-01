@@ -778,7 +778,7 @@ cl_k_yes:
     STKRST
     move.l  8(%sp),%d0
     cmpi.l  #1,%d0
-    bne.b   ky_out                      | [FUNC]+[YES]: the same, FULL (cl_load / ky_orig read cl_fn)
+    bne.b   ky_out                      | [FUNC]+[YES]: the same, FULL (cl_exec reads cl_fn)
     clr.b   cl_flash
     tst.l   PTN_HELD
     beq.b   ky_noptn
@@ -795,19 +795,6 @@ ky_noptn:
     pea     -1                          | an execution: each target its arrows, else its select box, else
     jsr     cl_exec                     | its original (cl_exec; the user, 2026-11-06)
     addq.l  #4,%sp
-    bra.w   cl_refresh
-ky_orig:
-    moveq   #0,%d0
-    tst.b   cl_fn
-    beq.b   ky_os
-    move.l  #0x10000,%d0                | ORIG SEQ/MCH/FX
-ky_os:
-    jsr     cl_restore
-.ifdef BP_CLASH
-    tst.b   cl_bpno                     | refused (cl_bpgate): no ORIG flash
-    bne.w   cl_refresh
-.endif
-    jsr     cl_flhdr                    | the ORIG box flashes
     bra.w   cl_refresh
 ky_out:
     rts
@@ -1870,10 +1857,6 @@ kf_out:
 | (the user, 2026-10-29) after a load, the select box flashes as an inverted bar (text inverted too)
 | for 0.5 s (cl_draw: cl_fph); the ORIG header box likewise. An arrow, bank paging, a TRACK key or
 | closing stops it at once; a new pick restarts it on the new slot.
-cl_flhdr:                               | the header's label flashes (ORIG / ORIG PTN+PART)
-    moveq   #1,%d0
-    move.b  %d0,cl_ftgt
-    bra.b   cl_fls
 cl_florig:                              | CL34: an ORIG track load -- its slot (the highlight) flashes, the
     moveq   #2,%d0                      | header reads ORIG without flashing (CL45: a toast's time, HOV_ORIG)
     move.b  %d0,cl_ftgt
@@ -3352,8 +3335,8 @@ eb_l:
 | ---------------------------------------------------------------- KYOTI V1.8BC: one BLKPYRAMD per DSP core
 | (the author, 2026-11-17) A FULL load that would put a second BLACKPYRAMIDS_303 track on a DSP core (T1-4,
 | T5-8) is refused whole -- its sequence too, every member of a group, nothing loaded or cued -- with that
-| feature's toast (ONE 303 PER CORE!). Asked before every FULL load: an execution (cl_exec), ORIG SEQ/MCH/FX
-| (cl_restore), ORIG PTN+PART (cl_restorepat), a temp reload (ty_ours), the card's (cl_rqarm, cl_rqarm1).
+| feature's toast (ONE 303 PER CORE!). Asked before every FULL load: an execution (cl_exec, ORIG
+| SEQ/MCH/FX too), ORIG PTN+PART (cl_restorepat), a temp reload (ty_ours), the card's (cl_rqarm, cl_rqarm1).
 | cl_bpgate (d0 = the tracks, bit t; d1 = the code for each, -1: each its cl_xc) -> d0 = 1 go, 0 refused
 | (cl_bpno = 1). The question is BLACKPYRAMIDS_303's: BP_CLASH = its bp_refuse_load(dst, src[8], tracks), dst
 | the playing pattern's Part, src[t] the Part t's slice comes from -- this load's, or a FULL load still cued
@@ -3519,96 +3502,6 @@ cl_asplays:
     jmp     cl_same
 ap_ne:
     moveq   #1,%d0
-    rts
-
-| cl_diff (d0 = track) -> d0 = 1 when the playing pattern's record of the track differs from its
-| original (the load snapshot); 0 when equal or when there is no snapshot. Keeps d2-d7/a2-a6.
-cl_diff:
-    lea     -8(%sp),%sp
-    movem.l %d2-%d3,(%sp)
-    move.l  %d0,%d2
-    jsr     cl_origok
-    tst.l   %d0
-    beq.b   df_out
-    move.l  %d2,-(%sp)
-    jsr     cl_toff
-    addq.l  #4,%sp
-    move.l  %d0,%d3                     | d3 = record offset
-    move.l  %d1,-(%sp)                  | its length
-    moveq   #0,%d0
-    move.b  PLAY_BANK,%d0
-    moveq   #0,%d1
-    move.b  ACT_PAT,%d1
-    jsr     cl_snapslab
-    adda.l  %d3,%a0
-    move.l  %a0,-(%sp)                  | the original record
-    moveq   #0,%d0
-    move.b  ACT_PAT,%d0
-    move.l  %d0,-(%sp)
-    move.b  PLAY_BANK,%d0
-    move.l  %d0,-(%sp)
-    jsr     cl_slab
-    addq.l  #8,%sp
-    adda.l  %d3,%a0                     | a0 = the playing record
-    movea.l (%sp)+,%a1
-    move.l  (%sp)+,%d0
-    jsr     cl_cmpw
-df_out:
-    movem.l (%sp),%d2-%d3
-    lea     8(%sp),%sp
-    rts
-
-| cl_restore (d0 = 0x10000: with its machine / FX, ORIG SEQ/MCH/FX): the active track's original
-| back, in place: at its next step start, in phase (the user, 2026-11-09; it was cued like a load). Sequence only (and every MIDI restore): nothing if the sequence is
-| original. With machine / FX: always (its Part slice may differ). With a group: every member its
-| own original, by the same rule (scope §1.9, the user's choice).
-cl_restore:
-    lea     -12(%sp),%sp
-    movem.l %d2-%d4,(%sp)
-    move.l  %d0,%d3                     | d3 = 0 / 0x10000
-.ifdef BP_CLASH
-    clr.b   cl_bpno
-    tst.l   %d3                         | KYOTI V1.8BC: with its machine, refused whole when a core would get
-    beq.b   rs_bpok                     | a second BLKPYRAMD (cl_bpgate)
-    jsr     cl_targets
-    move.l  %d3,%d1
-    ori.l   #SRC_ORIG<<8,%d1
-    jsr     cl_bpgate
-    tst.l   %d0
-    bne.b   rs_bpok
-    movem.l (%sp),%d2-%d4
-    lea     12(%sp),%sp
-    rts
-rs_bpok:
-.endif
-    jsr     cl_bbeg
-    jsr     cl_targets
-    move.l  %d0,%d4
-    moveq   #0,%d2
-rs_l:
-    btst    %d2,%d4
-    beq.b   rs_n
-    tst.l   %d3
-    bne.b   rs_go
-    move.l  %d2,%d0
-    jsr     cl_diff
-    tst.l   %d0
-    beq.b   rs_n
-rs_go:
-    move.l  %d3,%d0
-    ori.l   #SRC_ORIG<<8,%d0
-    pea     1                           | in place: the track's next step, in phase (the user, 2026-11-09)
-    move.l  %d0,-(%sp)
-    move.l  %d2,-(%sp)
-    jsr     cl_cueload
-    lea     12(%sp),%sp
-rs_n:
-    addq.l  #1,%d2
-    cmpi.l  #16,%d2
-    bne.b   rs_l
-    jsr     cl_bend
-    movem.l (%sp),%d2-%d4
-    lea     12(%sp),%sp
     rts
 
 | cl_restorepat: ORIG PTN/PART (the user, 2026-10-29): the pattern you are on and its Part as
@@ -9543,13 +9436,6 @@ cd_band:
     pea     1
     bsr.w   cl_xor
     lea     16(%sp),%sp
-    moveq   #0,%d0                      | a header flash (ORIG PTN+PART after the chord + [YES], begun inside;
-    move.b  cl_ftgt,%d0                 | cl_ftgt 1 only -- 2, an ORIG track load, flashes its slot: CL34): the
-    subq.l  #1,%d0                      | label's box off in alternate phases
-    bne.b   cd_hb
-    tst.b   cl_fph
-    bne.b   cd_nob
-cd_hb:
     pea     WIN_H-2                     | the label: a dark box, lit letters, one lit row below
     move.l  %d3,%d0                     | (the band's) and one above (the border); 2 dark columns
     add.l   %d5,%d0                     | each side of the text
@@ -9561,7 +9447,6 @@ cd_hb:
     move.l  %d0,-(%sp)
     bsr.w   cl_xor
     lea     16(%sp),%sp
-cd_nob:
     btst    #0,%d7
     beq.b   cd_nobk
     pea     WIN_H-2                     | [BANK] alone held: "BNK A" in a dark box
@@ -9747,10 +9632,7 @@ cd_tq:
     tst.b   cl_flk
     beq.b   cd_thide
     cmp.w   cl_fcode,%d0
-    bne.b   cd_thide
-    moveq   #1,%d1
-    cmp.b   cl_ftgt,%d1
-    bne.b   cd_tx                       | the flash is on this cell (cl_ftgt 1: on the header)
+    beq.b   cd_tx                       | the flash is on this cell
 cd_thide:
     bra.b   cd_trect
 cd_tx:
@@ -9803,11 +9685,7 @@ cd_next:
 |   * a load confirmation (cl_fph) inverts the box's cell, phase by phase (the user, 2026-10-30)
     jsr     cl_srccode
     move.l  %d0,%d7                     | d7 = the select box: (bank << 8) | slot
-|   the load confirmation (cl_ftgt 0: the loaded slot; 2: an ORIG track load's own slot, CL34; 1: the header)
-    moveq   #0,%d0
-    move.b  cl_ftgt,%d0
-    subq.l  #1,%d0
-    beq.b   cd_nlf
+|   the load confirmation (cl_ftgt 0: the loaded slot; 2: an ORIG track load's own slot, CL34)
     tst.b   cl_fph
     beq.b   cd_nlf
     move.b  cl_bank,%d0
@@ -11233,7 +11111,7 @@ cl_lastt:   .byte 0                     | the track (0..15, MIDI 8..15) at the l
 cl_flk:     .byte 0                     | the load confirmation: UI ticks left (0 = none)
 cl_fph:     .byte 0                     | ... its phase: 1 = inverted
 cl_fcnt:    .byte 0                     | ... ticks left in this phase
-cl_ftgt:    .byte 0                     | ... 0 = the select box (or the highlight), 1 = the header label,
+cl_ftgt:    .byte 0                     | ... 0 = the select box (or the highlight),
                                         | 2 = an ORIG track load: its slot flashes, the header reads ORIG (CL34)
 cl_ptpop:   .byte 0                     | stock's [PTN] overlay taken down for the chord (cl_k_chord)
 cl_fptpop:  .byte 0                     | CLYPS 2: ... and for [FUNC]+[PTN] (cl_k_func)
