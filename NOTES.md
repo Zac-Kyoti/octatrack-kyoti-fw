@@ -41045,3 +41045,8 @@ out/octabam-1202, out/octabam-1195 (in the out/octabam-bp1pc clone).
   [PTN]+[BANK] + arrows aim ([BANK] alone pages). Edits in §2, §3, §4, §5.1, §5.3, §5.5, §5.7, §6, §8, §12, §13.
 - 2026-11-29 (later): undo never takes back hand edits (the author, §5.7). The manual (Clyps 2 through C2-AB) PUSHED to
   main on the author's word; the README link to it comes back once Clyps 2 is promoted.
+- 2026-11-30: manual brought to C2-AE (clyps2 f7e2c18): picking what plays already / the pattern you're on cancels
+  with CUE / CUES CANCELLED and puts a card / original load's pattern back (C2-AC); in a Multi that press cancels
+  every member's cue (C2-AD); no message for a card pattern reload (slot flash + PTN LOAD: PROJECT), temp / undo /
+  card-track flashes only for the track on view, temp save header Tn SAVE: TEMP TRK / MULTI SAVE: TEMP TRKS,
+  [PTN] / [BANK] + TRACK never changes the active track, MKII [ARR] / [FUNC]+[ARR] unused (C2-AE). Pushed.

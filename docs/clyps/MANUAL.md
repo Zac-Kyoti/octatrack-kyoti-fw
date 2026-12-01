@@ -114,7 +114,8 @@ Clyps uses a small set of conventions. Once you know them, most gestures explain
 **Key order can matter, depending on the function.** Hold the first key, then press the second. Ex.: TRACK then [YES] is a temp save, while
 [YES] then TRACK would execute a sequence load, then a track change.
 
-**Not used in Clyps:** [PAGE] and [FUNC] + [CUE] (Part reload, see §5.6). The
+**Not used in Clyps:** [PAGE] and [FUNC] + [CUE] (Part reload, see §5.6); on an MKII, also [ARR] and
+[FUNC] + [ARR]. The
 knobs only work during a peek.
 
 ## 4. Opening Clyps and reading the view
@@ -155,7 +156,8 @@ highlighted, changed (x), its sequence loaded from A05. (4) Slot 3, named BASS1,
     save or reload), letting go of them ends the header and closes the message at once. The next action, or a
     [PTN], [BANK], [FUNC] or [CUE] press, also ends it early:
     `PTN LOAD: CURRENT` (a [BANK] pattern pick), `PTN LOAD: PROJECT` (a card pattern reload),
-    `T1 LOAD: TEMP TRK` (several tracks or a Multi: `MULTI LOAD: TEMP TRKS`), `T3 LOAD: PROJ TRK SEQ` /
+    `T1 LOAD: TEMP TRK` (several tracks or a Multi: `MULTI LOAD: TEMP TRKS`), `T1 SAVE: TEMP TRK` /
+    `MULTI SAVE: TEMP TRKS` (temp saves), `T3 LOAD: PROJ TRK SEQ` /
     `PROJ TRK FULL` (card track reloads, naming the track you pressed; a Multi: `MULTI LOAD: PROJ TRK SEQ` /
     `PROJ TRK FULL`), `ORIG TRK SEQ` / `ORIG TRK FULL` (ORIG).
 - **The slots**: 1–8 on the left, 9–16 on the right. Each shows the active track's sequence in that pattern:
@@ -178,8 +180,9 @@ highlighted, changed (x), its sequence loaded from A05. (4) Slot 3, named BASS1,
     different; editing its Part does not create an edit "x".
 - **Flashes:** every action flashes its slot once, even when nothing changes: slot and Multi loads, pattern picks
   (the pattern you're on included), card pattern reloads, jumps to an original pattern, and ORIG (the highlight).
-  ORIG PTN, temp saves and temp reloads, undo and redo, and card reloads of the track on view flash the active
-  pattern's slot. A cued action then blinks its slot's text until it lands.
+    ORIG PTN flashes the active pattern's slot, and so do temp saves, temp reloads, undo and redo and card track
+  reloads, but only when the track on view is one of those they touch. A cued action then blinks its slot's text
+  until it lands.
 
 ### The grid
 
@@ -244,7 +247,9 @@ FILL carries over.
 
 **Changing your mind.** Each track holds one cued load; a new pick replaces it. Picking what the track already
 plays cancels the cue and loads nothing: press the trig of what is playing now, the active pattern's trig or the
-slot with the box. **[FUNC] + [NO]** cancels every cue still waiting at once, on every track and the Multi, plus a
+slot with the box (or [YES] with the arrows on it). In a Multi, that press on the active track cancels every
+member's waiting cue. Picking the pattern you're on ([PTN] + trig, or the [BANK] pick) cancels a cued pattern
+change the same way. Either shows `CUE CANCELLED` (several: `CUES CANCELLED`). **[FUNC] + [NO]** cancels every cue still waiting at once, on every track and the Multi, plus a
 cued pattern change (`CUE CANCELLED`; several: `CUES CANCELLED`). A pattern that a card or original load had
 already rewritten goes back to how it was. Only cued things can be cancelled: with Direct Jump Kyoti on,
 everything lands legato and [FUNC] + [NO] is always undo. Cues are per track: changing track or closing Clyps
@@ -289,8 +294,8 @@ Copy/paste, CLEAR, and Clyps' own loads and card reloads never change the origin
   cued pattern change are cancelled. There's no pattern change: it all lands legato, in place.
 - **Jump to an original** ([FUNC] + [PTN] + another pattern's trig) puts that pattern of the shown bank back as
   originally loaded, with its Part, then changes to it like a pattern pick: cued, or legato with Direct Jump
-  Kyoti. If you cancel the change by picking the pattern you're on, it stays restored; [FUNC] + [NO], or picking
-  another pattern instead, puts it back as it was. It needs a bank with originals.
+  Kyoti. If you cancel the change (picking the pattern you're on, [FUNC] + [NO], or picking another pattern instead),
+  that pattern goes back as it was. It needs a bank with originals.
 
 ### 5.4 Temp save and temp reload
 
@@ -300,7 +305,8 @@ Copy/paste, CLEAR, and Clyps' own loads and card reloads never change the origin
   sequence and sound, legato. The slot then reads `TEMP TRK`.
 - Inside Clyps, holding a Multi member's TRACK saves or reloads every member; a non-member's TRACK does nothing
   while the Multi shows. A temp reload inside Clyps can be undone (§5.7).
-- Both flash the active pattern's slot. The message (or `SAVE FIRST!`) stays while you hold the TRACK key and goes
+- Both flash the active pattern's slot when the track on view is one of those saved or reloaded. The header
+  reads `T3 SAVE: TEMP TRK` or `T3 LOAD: TEMP TRK` meanwhile. The message (or `SAVE FIRST!`) stays while you hold the TRACK key and goes
   when you let go. They work inside and outside Clyps. They take over stock's ARM / DISARM REC TRK shortcut, which still works
   while the Recording Setup menu is open.
 - There's one temp save per track: 8 audio and 8 MIDI. Every originals retake (§5.3) refills each one with what
@@ -314,23 +320,25 @@ These read the project as last saved with SAVE PROJECT or SAVE BANK.
 - **[BANK] + TRACK:** that track's sequence and sound (`T3 FULL` / `RELOADED FROM PROJ`).
 - **[PTN] + [BANK] + [YES]:** the pattern you're on, with its Part, whichever bank you're looking at; legato, all
   tracks together.
-- **[PTN] + [BANK] + trig:** that pattern of the shown bank, with its Part (`PATTERN A05` / `RELOADED FROM PROJ`).
+- **[PTN] + [BANK] + trig:** that pattern of the shown bank, with its Part.
   The active pattern lands legato, all tracks together; a different pattern is cued according to stock's
   CHAIN AFTER settings or lands legato, if Direct Jump Kyoti is on. A pattern in another bank is cued like a
-    bank change (legato with Direct Jump Kyoti), and its Part goes into that bank's linked Part. Cancelled with
-  [FUNC] + [NO], or by picking another pattern instead, that pattern and Part go back as they were.
+    bank change (legato with Direct Jump Kyoti), and its Part goes into that bank's linked Part. Cancelled (picking
+  the pattern you're on, [FUNC] + [NO], or picking another pattern instead), that pattern and Part go back as they
+  were.
 
 Notes:
 - They are available inside Clyps only. The TRACK you press is reloaded, on the pattern you're on, whichever track
-  is active and whichever bank you're looking at.
+  is active and whichever bank you're looking at; the active track stays as it was, however long you hold the key.
 - Keep [PTN] or [BANK] held and press several TRACK keys: each press is its own reload, with its own message. In
   a Multi, a member's TRACK reloads every member (`TRK SEQS` / `TRKS FULL`); a non-member's does nothing.
-- Every reload confirms with its message, even when nothing differed from the card, and flashes its slot (a track
-  reload only when the track on view is among those reloaded). The message
-  appears at once, when you press the keys (the reload itself lands as described above), stays while you hold
-  [PTN] or [BANK], and goes when you let go of them. A reload of another pattern blinks that slot's text until
-  the change lands.
-- A bank that was never saved shows stock's `THIS BANK HAS NEVER BEEN SAVED!` in place of the message, and nothing
+- Every track reload confirms with its message, even when nothing differed from the card, and flashes the active
+  pattern's slot when the track on view is among those reloaded. The message appears at once, when you press the
+  keys (the reload itself lands as described above), stays while you hold [PTN] or [BANK], and goes when you let
+  go of them.
+- A pattern reload has no message: its slot flashes and the header reads `PTN LOAD: PROJECT`. A reload of another
+  pattern blinks that slot's text until the change lands.
+- A bank that was never saved shows stock's `THIS BANK HAS NEVER BEEN SAVED!`, and nothing
   changes; later reloads work as usual.
 - Several track reloads pressed before a landing all land; the same track twice means the later one wins. A
   pattern reload replaces any pending track reloads.
@@ -426,7 +434,7 @@ A Multi group lets one gesture load several tracks, each with its own clip or al
   Clyps).
   - [PTN] + trig (or a [PTN] tap, then a trig) picks that pattern of the bank you're looking at.
   - [BANK] + bank + pattern picks it as stock; the view pages to that bank when you pick the pattern.
-  - Every pick flashes its slot; picking the pattern you're on cancels a pending change. A cued change blinks the
+  - Every pick flashes its slot; picking the pattern you're on cancels a pending change (`CUE CANCELLED`). A cued change blinks the
         picked slot's text until it lands. Clyps stays open, and the view doesn't jump to where the pattern lands.
   - A pick inside Clyps can be undone with [FUNC] + [NO] (§5.7); while it's still cued, [FUNC] + [NO] cancels it.
   - Each pattern shows its own box for the active track when you come back to it (§4).
@@ -531,4 +539,4 @@ replaces the slot's summary in the view.
 | hold a page key | peek; double tap or [FUNC] + it flips page 1 / SETUP |
 | [FUNC] + [BANK] | name the aimed sequence |
 | [FUNC] + TRACK, [FUNC] + [MIDI], [MIDI], scenes, transport | stock |
-| [PAGE], [FUNC] + [CUE] (Part reload), knobs outside a peek | nothing |
+| [PAGE], [FUNC] + [CUE] (Part reload), knobs outside a peek; MKII: [ARR], [FUNC] + [ARR] | nothing |
