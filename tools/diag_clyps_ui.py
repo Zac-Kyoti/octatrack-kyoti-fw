@@ -3704,6 +3704,12 @@ def main(argv):
         okB = wait_for(lambda: cues()[:2] == [0xFFFF, 0xFFFF])
         ra = (rec(a_, 0), rec(a_, 1))
         check(okB and recs() == ra, f"the Multi: slot {a_ + 1} lands on T1 and T2 ({recs()[0] == ra[0]}, {recs()[1] == ra[1]})")
+        # a trig gives the ACTIVE track its slot, every other member its own arrows (cl_exec): the other member's
+        # arrows on b_ too, so the press cues both (on C2-AE the run left T1's arrows on a_, what it plays: no cue)
+        oth_ = 1 - (rd(0x80000000, 1) & 7)
+        pre_o = rd(syms["cl_pre"] + 2 * oth_, 2)
+        arw = lambda s_: u.mem_write(syms["cl_pre"] + 2 * oth_, (0x8000 | rd(syms["cl_bank"], 1) << 8 | s_).to_bytes(2, "big"))
+        arw(b_)
         u.mem_write(sl + 0x8E56, b"\xff")
         tap(b_)
         c3 = cues()[:2]
@@ -3719,8 +3725,7 @@ def main(argv):
               f"8 s later T1 {recs()[0] == ra[0]} T2 {recs()[1] == ra[1]} still slot {a_ + 1}")
         # ... and the unit's case: T2's own arrows on the cued slot (it had been the active track): the press of what
         # T1 plays re-cued T2 from its arrows (KY18BCC2AC: no toast, T2 landed) -- C2-AD: a cancel of both
-        pre1 = rd(syms["cl_pre"] + 2, 2)
-        u.mem_write(syms["cl_pre"] + 2, (0x8000 | rd(syms["cl_bank"], 1) << 8 | b_).to_bytes(2, "big"))
+        arw(b_)                            # the member that is not the active track: its arrows on b_
         u.mem_write(sl + 0x8E56, b"\xff")
         tap(b_)
         c3 = cues()[:2]
@@ -3734,7 +3739,8 @@ def main(argv):
         check(0xFFFF not in c3 and c4 == [0xFFFF, 0xFFFF] and tt == ["CUES CANCELLED"] and recs() == ra,
               f"T2's arrows on slot {b_ + 1}, slot {b_ + 1} cued on both ({c3}), trig {a_ + 1}: {tt} (want CUES CANCELLED), "
               f"cues {c4}, 8 s later T1 {recs()[0] == ra[0]} T2 {recs()[1] == ra[1]} still slot {a_ + 1}")
-        u.mem_write(syms["cl_pre"] + 2, pre1.to_bytes(2, "big"))
+        u.mem_write(syms["cl_pre"] + 2 * oth_, pre_o.to_bytes(2, "big"))
+        u.mem_write(sl + 0x8E56, b"\xff")        # (4) needs its cue to wait, as before the Multi cases (C2-AD)
         tap(CUE)
         tailmsg()
         # (4) a card load of q, cued: cancelled -> q back as it was (an edit the card does not hold)
