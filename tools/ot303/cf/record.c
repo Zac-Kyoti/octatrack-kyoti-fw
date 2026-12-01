@@ -12,6 +12,26 @@ ot_w ot_ease(ot_w s, ot_w t) {
     if (d > -8 && d < 8) return t;
     return s + d / 6;
 }
+/* a * b as the exact 64-bit product. OT303_BASE_RUNTIME (the Modwerk-base runtime only, tools/ot303/base_engine.py;
+ * the card builds -- the standalone, KYOTI, octabam -- keep the plain multiply and their bytes): the ColdFire has no
+ * 32 x 32 -> 64 multiply and libgcc's __muldi3 is a whole 64 x 64 one, so operands that fit in 32 bits (all of the
+ * accent capacitor's but at the extremes) take four 16 x 16 products instead, any other the 64-bit multiply. The
+ * same value for every input. */
+#ifdef OT303_BASE_RUNTIME
+#define OT_IDLE_SKIP 1
+static int64_t __attribute__((noinline)) m64(int64_t a, int64_t b) {   /* one copy: the runtime's size counts */
+    if (a != (int32_t)a || b != (int32_t)b) return a * b;
+    uint32_t ua = a < 0 ? 0u - (uint32_t)a : (uint32_t)a, ub = b < 0 ? 0u - (uint32_t)b : (uint32_t)b;
+    uint32_t al = ua & 0xffffu, ah = ua >> 16, bl = ub & 0xffffu, bh = ub >> 16;
+    uint32_t ll = al * bl, lh = al * bh, hl = ah * bl, hh = ah * bh;
+    uint32_t mid = (ll >> 16) + (lh & 0xffffu) + (hl & 0xffffu);
+    uint64_t p = (uint64_t)(hh + (lh >> 16) + (hl >> 16) + (mid >> 16)) << 32 | (uint32_t)((ll & 0xffffu) | mid << 16);
+    return (a < 0) != (b < 0) ? -(int64_t)p : (int64_t)p;
+}
+#else
+#define OT_IDLE_SKIP 0
+#define m64(a, b) ((int64_t)(a) * (int64_t)(b))
+#endif
 static uint32_t pk(ot_w v) {
     uint32_t u = (uint32_t)v & 0xffffffu;
     return ((u & 0xffff00u) << 8) | (u & 0xffu);
@@ -93,7 +113,7 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
         if (v->split == 1u << 16) {                                     /* settled (every frame but a hand-over's) */
             sc_out = v->sc; gd8_out = v->drv == 1 ? c->gd8 : 0;
         } else {
-            int64_t so = ((int64_t)v->sc * v->split) >> 16;
+            int64_t so = m64(v->sc, v->split) >> 16;
             sc_out = (ot_w)(so > 0x7fffff ? 0x7fffff : so);
             uint32_t g = v->drv == 1 ? (((uint32_t)c->gd8 << 8) / (v->split >> 8))   /* its gain / split */
                        : (uint32_t)((0x100000u << 8) / (v->split >> 8));                                 /* leaving: unity / split */
@@ -106,17 +126,21 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
      * cutoff by the direct path (1 - RES) and the capacitor path (RES) */
     int64_t lw;
     {
-        v->wmeg = (int32_t)(((int64_t)v->wmeg * OT_WOW_DECAY) >> 30);
-        int64_t vin = ((int64_t)v->wmeg * v->wamt) >> 16;   /* the envelope through the threshold, Q30 */
+        v->wmeg = (int32_t)(m64(v->wmeg, OT_WOW_DECAY) >> 30);
+        if (OT_IDLE_SKIP && !v->wmeg && !v->wcap) {
+            lw = c->l0_16;          /* no accent charge and an empty capacitor: no sweep (what the full path gives then) */
+        } else {
+        int64_t vin = m64(v->wmeg, v->wamt) >> 16;   /* the envelope through the threshold, Q30 */
         /* the split and the timing follow the RES pot's position the engine value stands for (the 303's VR4b gangs with
          * the RES pot), by knob */
         unsigned ri = k_in[OT_RES] & 127;
-        if (vin > v->wcap) v->wcap += (int32_t)(((vin - v->wcap) * OT_WOW_CH[ri]) >> 30);
-        v->wcap -= (int32_t)(((int64_t)v->wcap * OT_WOW_DIS[ri]) >> 30);
-        int64_t od = (OT_WOW_D_Q16 * vin) >> 16, oc = (OT_WOW_C_Q16 * (int64_t)v->wcap) >> 16;   /* octaves, Q30 */
+        if (vin > v->wcap) v->wcap += (int32_t)(m64(vin - v->wcap, OT_WOW_CH[ri]) >> 30);
+        v->wcap -= (int32_t)(m64(v->wcap, OT_WOW_DIS[ri]) >> 30);
+        int64_t od = m64(OT_WOW_D_Q16, vin) >> 16, oc = m64(OT_WOW_C_Q16, v->wcap) >> 16;   /* octaves, Q30 */
         uint32_t r16 = OT_RES_POT_Q16[ri];                  /* the RES pot's position, Q16 */
-        int64_t oct = (od * (int64_t)(65536 - r16) + oc * (int64_t)r16) >> 16;
-        lw = c->l0_16 + (((oct >> 11) * OT_LT_SCALE_Q20) >> 20);   /* octaves / 16 as a Q23 word, the table's scale */
+        int64_t oct = (m64(od, 65536 - r16) + m64(oc, r16)) >> 16;
+        lw = c->l0_16 + (m64(oct >> 11, OT_LT_SCALE_Q20) >> 20);   /* octaves / 16 as a Q23 word, the table's scale */
+        }
         if (lw > 0x7fffff) lw = 0x7fffff;
         if (lw < -0x800000) lw = -0x800000;
         if (ev & OT_EV_OFF) v->wgl = 0;

@@ -10,6 +10,7 @@
 # (out/ot303/dsp56300_new).
 #   python3 tools/ot303/host_check.py [FRAMES]
 #   OT303_BASE=1 ...   the Modwerk-base form (tools/ot303/base_engine.py: no RELOC, RAWF at run time) at each org
+#                      and its runtime's record.c (OT303_BASE_RUNTIME)
 import os, pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
@@ -33,6 +34,8 @@ def main():
             f'{VEND}/build/source/asmjit/libasmjit.a']
     cf = ROOT / 'tools/ot303/cf'
     body = []                                   # (the voice's DSP constants: hwprobe_image reads them at import)
+    if os.environ.get('OT303_BASE'):
+        body.append('-DOT303_BASE_RUNTIME')         # the base form's record.c (base_engine.py's runtime)
     H.write_ytab(OUT / 'ytab.c')
     objs = []
     for src in (cf / 'params.c', cf / 'record.c', OUT / 'ytab.c'):

@@ -41325,3 +41325,23 @@ its pitch; unmuted in the sixteenth before step 9, step 9 has its own pitch lock
 its pitch; the same in OTFX-T; THRU, NEIGHBOR, keyed chain). Pins: build_mute_modes.py `2ab1d82c…`, feature_image
 MUTE_MODES `a37072c6…` (syx 3b7b134d…), V1.8 `a41d9975…` (syx 8a8f95a2…), V1.8C `fac3281f…` (syx bd602626…), V1.8BC
 `d8ad7ef8…` (syx 106b6502…; the mainos flashed as MM025 BC3). All four seal without KYOTI_ALLOW_WIP.
+## 2026-12-01 (`bp-xmove`, BLACKPYRAMIDS_303 for Modwerk) — Modwerk-base form X block +$100; its own runtime: the accent sweep without __muldi3 (bit-exact); card builds unchanged
+
+- Modwerk port (MKI, dev twin over USB): BLKPYRAMD plays on the Modwerk base after four fixes. Ours: the base form's X
+  block moved off the base's 128-id FX dispatch tables (X:$7a92-$7b91) to $7c04-$7cfb (22cc375); the port drops
+  ot_idle_hook (a refused lease fell back to the silent renderer, the detour wrote the signed record with no engine
+  placed: the core stopped). Modwerk's: three ledger-mask gaps for a fifth packaged feature (reported, repeat98/modwerk#2495).
+- ColdFire cost on the unit (frame guard, T1, pattern playing): ~35-42 % of a frame; the base's write lease ~19-27
+  of it (raised in #2495), BLKPYRAMD's own render ~7-14. Its timers: the accent sweep (Whittle capacitor) was the
+  largest piece, six 64-bit multiplies a frame through libgcc's __muldi3.
+- record.c, under OT303_BASE_RUNTIME only: m64() (four 16 x 16 products when both operands fit 32 bits, else the
+  64-bit multiply: exact for every input; native check 10M random + edges, 0 mismatches) in the accent sweep and the
+  drive split, and the sweep skipped when the envelope and the capacitor are both 0 (lw = l0_16, what the full path
+  gives). Without the define m64 is the plain multiply and the skip folds out: the card builds (standalone, KYOTI,
+  octabam) compile what they did. Unit: T1 ~31 % with Modwerk's lease prototype A.
+- base_engine.py also writes bp_base_runtime.s (octabam_module.runtime_source with the define; 47,232 B, sha256
+  558be16c..., 5407 = 54455; one out-of-line m64, inlined it was 49,248) and its pin in bp_base_data.py
+  (RUNTIME_ADDR / RUNTIME_SHA256). The Modwerk port's manifest swaps its Linked unit to that file (Modwerk side, at the
+  re-import). host_check.py compiles record.c with the define under OT303_BASE=1. Checks: the standalone builds and
+  matches the promoted FINAL (643335062928...); bp_runtime.s / bp_dsp_data.py / manifest / README unchanged from
+  22cc375 (526decd5..., 46,772 B); host_check BIT-EXACT ALL GOOD, card form and OT303_BASE=1.

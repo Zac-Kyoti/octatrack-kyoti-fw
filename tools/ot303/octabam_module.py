@@ -186,7 +186,8 @@ def absolute(lines, here, every):
     return out
 
 
-def runtime_source():
+def runtime_source(defines=()):
+    """the runtime as one unit; `defines` (e.g. ("OT303_BASE_RUNTIME",)) go to every C unit: base_engine.py's form"""
     hwprobe_image.write_ytab(WORK / "ytab.c")
     pieces, aligns = {}, {}
     with tempfile.TemporaryDirectory() as tmp:
@@ -194,7 +195,7 @@ def runtime_source():
         for u in C_UNITS:
             src = WORK / "ytab.c" if u == "ytab" else CF / f"{u}.c"
             s, o = tmp / f"{u}.s", tmp / f"{u}.o"
-            run("m68k-elf-gcc", *CFLAGS, f"-I{CF}", "-S", src, "-o", s)
+            run("m68k-elf-gcc", *CFLAGS, *(f"-D{d}" for d in defines), f"-I{CF}", "-S", src, "-o", s)
             run("m68k-elf-as", "-mcpu=5407", "-o", o, s)
             pieces[u] = split(s.read_text(), u)
             aligns[u] = sections_of(o)
