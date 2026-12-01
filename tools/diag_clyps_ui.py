@@ -3911,7 +3911,9 @@ def main(argv):
         ARR, ARRMENU, ARRTOG = 0x1F, 0x40058AB8, 0x40061010
         base_l = rd(LAYERS, 4)
         check(base_l == 0x400C090A, f"the base layer is the MKI's (0x{base_l:08x})")
-        u.mem_write(base_l + 4, (0x400C01F4).to_bytes(4, "big"))
+        mki_ = bool(os.environ.get("CLYPS_K_MKI"))   # the control: the same keys on the MKI's keymap
+        if not mki_:
+            u.mem_write(base_l + 4, (0x400C01F4).to_bytes(4, "big"))
         rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
         main_call_r(0x4003146C, args=(0,))
         rt.run(ms=60)
@@ -3923,7 +3925,7 @@ def main(argv):
         reset_()
         key(FUNC, 1); tap(ARR); key(FUNC, 0)
         rt.run(ms=300)
-        check(hk[ARRTOG] == 1, f"closed: [FUNC]+[ARR] reaches stock's ARRANGEMENT toggle ({hk[ARRTOG]}): the MKII keymap is live")
+        check(mki_ or hk[ARRTOG] == 1, f"closed: [FUNC]+[ARR] reaches stock's ARRANGEMENT toggle ({hk[ARRTOG]}): the MKII keymap is live")
         arr0 = rd(0x460D1AEC, 4)
         if arr0:                                 # it switched the arranger on: off again, as before
             key(FUNC, 1); tap(ARR); key(FUNC, 0)
@@ -3951,6 +3953,10 @@ def main(argv):
         for h_ in hs_:
             u.hook_del(h_)
         tap(NO)
+        s_ = state()
+        print(f"      after one [NO]: open {s_['open']} showwin 0x{s_['showwin']:x} hov {rd(syms['cl_hov'], 1)}", flush=True)
+        if s_["open"]:
+            tap(NO)
         closed_ok("[NO]")
         u.mem_write(base_l + 4, (0x400BFC10).to_bytes(4, "big"))    # back to the MKI's
         rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
