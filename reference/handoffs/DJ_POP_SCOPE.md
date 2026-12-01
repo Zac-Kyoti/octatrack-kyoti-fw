@@ -66,3 +66,13 @@ fades) on the saved copy: the level step gone -> (1) or (2).
 - `render_pop.sh` (V1.8 vs V1.8BC, same poked state), `render_pop2.sh` (V1.8: original O / slot-11 S state, DJ
   on at six landings, no-switch baselines, DJ off), `render_popd.sh` (a real FULL load vs the pokes, bank dumps).
 - Note: the RIG plays A05 from the start; A05's pattern end comes after frame 16000 (the DJ-off runs need longer).
+
+## Dead code left in DIRECT JUMP (noted 2026-12-01, not changed: DJ is parked)
+
+Clyps 2's code audit (C2-AE, `a32bd80`) removed Clyps' self-switch (ORIG PTN+PART as a jump to the playing pattern,
+inert since CL23), including the vector it handed DIRECT JUMP (`cl_djvec`). Clyps no longer writes `dj_selfvec`, so
+in the Clyps images (`build_kyoti.py --clyps` / `--clyps-bp` / `--clyps-standalone`, which still set `dj_selfhook` and
+assemble DJ with `DJ_SELFHOOK=1`) DJ's three `.ifdef DJ_SELFHOOK` blocks (`patch_directjump_v7.s`: the arm at the
+cue, `dj_selfblob` at the landing, the `[2]` restore before the hand-off) only ever see `dj_selfvec == 0` and skip.
+Harmless; a cleanup = drop `dj_selfhook` in build_kyoti.py (and `DJ_SELFVEC` in build_clyps.py), which changes the
+DJ unit inside those images, so it waits for the next DJ change and its own hardware check.

@@ -2,7 +2,13 @@
 
 ## §0 HANDOFF (2026-11-26) — start here
 
-**Current (2026-11-30):** latest = **C2-AC** (`10fe55a`), KYOTI V1.8BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin` sha256
+**PROMOTED FINAL 2026-12-01 (the author's word):** CLYPS 2 = `C2-AE` (`c56f7b5` + the gate fixes) is CLYPS, KYOTI
+V1.8C and V1.8BC (pins: V1.8BC `d11cc242…` = the flashed `KY18BCC2AE`, V1.8C `fbe224bc…`, CLYPS `9a2aa761…`), pushed
+to main. Gates on C2-AE: the lock set (52 jobs) bar the five known fails (rzb17, rzb17r, dCb17, tCxb17, b17a's slab
+check); UI sections U, 3, M, 4, 5, 6, 1, 7 (26/26) and k (MKII [ARR], all three forms) PASS; the Multi engine check 5/0.
+Everything below is the history.
+
+**Earlier (2026-11-30):** latest = **C2-AC** (`10fe55a`), KYOTI V1.8BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin` sha256
 `a58141c94403368a3790bedc430fe8dce69c8ee56427b392abd04f36a05bd6bd` (`KY18BCC2AC`). The author flashed C2-AB (all its
 walk-through passed, 2026-11-30); C2-AC = C2-AB + the cancel toast on a press of what plays already. Items 9-10 below.
 Nothing open but the gates on C2-AC and the author's call on promotion.

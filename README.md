@@ -278,6 +278,39 @@ the KYOTI V1.8BC / V1.8C release candidates); this image not flashed as such.\
 **Final build:** [`tools/build_reload_from_project.py`](tools/build_reload_from_project.py) →
 `out/RELOAD_FROM_PROJECT/OCTATRACK_OS1.40C_RELOAD_FROM_PROJECT`
 
+### CLYPS
+
+A clip launcher and reload suite for the Octatrack, in the spirit of Ableton Live's Session
+view. Every pattern in a bank holds a sequence for each track; Clyps treats each of those as
+a clip. While the pattern plays, load any other pattern's sequence onto one track, alone or
+with its sound (machine, sample, FX and settings from that pattern's Part), and the other
+tracks carry on untouched. Whatever you load, you can put back: the track or the pattern as
+originally loaded, a temp save you took with a key press, the project as saved on the card, or
+the last load undone.
+
+Press **`[PTN]` + `[BANK]`** together to open Clyps (`[NO]` closes it): the screen and the trig keys
+show the active track's sequence in all 16 patterns of the bank. A trig loads that slot; **`[FUNC]`** +
+trig loads it with its sound; your own pattern's trig puts the original back. **`[FUNC]` + `[NO]`**
+cancels a load still waiting, or else undoes the last load (press again to redo). Inside and outside
+Clyps, **`[TRACK]` + `[YES]`** temp-saves a track and **`[TRACK]` + `[NO]`** puts the temp save back;
+**`[PTN]`** / **`[BANK]`** + `[TRACK]` reload a track's sequence (and sound) from the card.
+
+**Direct Jump Kyoti is built in.** With it off (as at power-on), Clyps keeps stock timing: a new
+load is cued and lands where a pattern change would. Turn it on with **`[PTN]` + `[YES]`** and loads
+are legato: they take over on the track's next step, in time, as fast as you can press trigs.
+Putting something back is always legato. There is nothing to add: Clyps cannot be combined with
+DIRECT_JUMP_KYOTI or RELOAD_FROM_PROJECT (the builders refuse), because it carries both jobs itself.
+Clyps does not open while the arranger is on.
+
+Clyps keeps its originals and working copies in sample memory, about 10 MB of the 85.5 MB.
+Everything else, from groups to peeking at a parameter page, is in the
+**[Clyps user manual](docs/clyps/MANUAL.md)**, a living document that will keep changing.
+
+**Hardware:** confirmed in KYOTI V1.8BC, the same Clyps code (flashed December 1, 2026: all tests passed;
+on an MKI). This image (Clyps, Direct Jump Kyoti and the three bug fixes) not flashed as such.\
+**Final build:** [`tools/build_clyps.py`](tools/build_clyps.py) →
+`out/CLYPS/OCTATRACK_OS1.40C_CLYPS`, and in [KYOTI V1.8C](#kyoti-v18c), below.
+
 ### QUANTIZE_LIVE_REC_TOGGLE
 
 Reach the QUANTIZE LIVE REC setting from the front panel. Hold **`[REC]`** and tap
@@ -359,20 +392,51 @@ jump checked in the emulator only).\
 **Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) →
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8`
 
+### KYOTI V1.8C
+
+KYOTI V1.8 with CLYPS in RELOAD_FROM_PROJECT's place: Clyps, with Direct Jump Kyoti built in,
+carries its own card reloads. OS VERSION reads `KYOTI 1.8C`. Clyps keeps about 10 MB of
+sample memory.
+
+**Hardware:** its Clyps confirmed in KYOTI V1.8BC, the same Clyps code (flashed December 1, 2026: all
+tests passed); its other features in the KYOTI V1.8C / V1.8BC release candidates. This image not flashed as
+such.\
+**Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps` →
+`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8C`
+
+### KYOTI V1.8BC
+
+KYOTI V1.8C with BLACKPYRAMIDS_303. OS VERSION reads `KYOTI1.8BC`. SPRING REVERB **and** PLATE
+REVERB are given up: their DSP space holds the voice and the side-chain; a project saved with either
+loads that FX2 as NONE. Clyps loads (FULL, groups, ORIG, temp and card reloads) that would put a second
+BLKPYRAMD on a core are refused whole, with `ONE 303 PER CORE!`. ERASE_EMPTY_TRIGLESS_LOCKS leaves a
+BLKPYRAMD track's trigless locks alone (there they are ties). Clyps and the voice keep about 10 MB of
+sample memory.
+
+**Hardware:** this image flashed December 1, 2026 (with a test OS VERSION, the same build): all tests
+passed. With its earlier release candidates and test images (November 19–30): the voice on both cores, the
+FX2 list, SIDE-CHAIN keyed from and onto a BLKPYRAMD track, every MUTE MODE on a BLKPYRAMD track, the
+trigless-lock erase on audio and MIDI tracks, Clyps and DIRECT JUMP with a BLKPYRAMD track, a project round
+trip, the one-per-core refusals, SRC page copy and paste, and choosing BLKPYRAMD in the machine list and
+switching away from it. Its BLACKPYRAMIDS_303's Part and pattern changes are confirmed in the octabam form (the
+same code), not in this image. Loading a project saved with two on a core not tried on the unit.\
+**Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps-bp` →
+`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8BC`
+
 ---
 
 ## ⚠️ Before you flash
 
 **KYOTI V1.0 (the earlier all-in-one image) is withdrawn as of 2026-10-06.** It can crash
 the unit when an encoder is turned on an FX page set to NONE, and when T8's PLAYBACK or LFO
-page is shown with T8 as MASTER. If you flashed it, flash KYOTI V1.8 above, one of the
+page is shown with T8 as MASTER. If you flashed it, flash KYOTI V1.8 or V1.8C above, one of the
 single-feature builds, or stock OS 1.40C. None of those has this problem.
 
-**KYOTI V1.2 breaks PLATE REVERB** (a damaged page, and its knobs do nothing). Flash KYOTI V1.8.
+**KYOTI V1.2 breaks PLATE REVERB** (a damaged page, and its knobs do nothing). Flash KYOTI V1.8 or V1.8C.
 
 **KYOTI V1.1–V1.6 change the stock DELAY's tone**, and so does the VARISPEED_EMUS + BATCH_BUGFIXES
 image (OS VERSION `BUG_VEM10`) built before 2026-11-02: at most BASE / WDTH settings, the defaults included, the
-repeats are filtered darker than on stock. Flash KYOTI V1.8, or rebuild VARISPEED_EMUS.
+repeats are filtered darker than on stock. Flash KYOTI V1.8 or V1.8C, or rebuild VARISPEED_EMUS.
 
 **This is for personal study.** Updating an Elektron unit with anything other than
 official firmware is risky: it puts the warranty in question and can leave the unit

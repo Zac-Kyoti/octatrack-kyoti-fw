@@ -48,7 +48,7 @@ image of a feature without them. Each writes its image to `out/<FEATURE>/`:
 | VARISPEED | `python3 tools/build_varispeed.py` | `140C_VARI1` |
 | VARISPEED_EMUS | `python3 tools/build_varispeed_emus.py` | `140C_VEM11` |
 | BATCH_BUGFIXES (the three fixes alone) | `python3 tools/build_batch_bugfixes.py` | `140C_FIXES` |
-| CLYPS (with DIRECT_JUMP_KYOTI built in; WIP until CLYPS 2) | `KYOTI_ALLOW_WIP=1 python3 tools/build_clyps.py` | `CLYPS V1.0` |
+| CLYPS (with DIRECT_JUMP_KYOTI built in) | `python3 tools/build_clyps.py` | `CLYPS V1.0` |
 | SIDECHAIN_COMPRESSOR light (the earlier version; WIP, not recommended; no bug fixes) | `KYOTI_ALLOW_WIP=1 python3 tools/build_sidechain_compressor_light.py` | `140C_SCLT` |
 
 Each build writes, in `out/<FEATURE>/`:
@@ -74,12 +74,11 @@ third with BLACKPYRAMIDS_303:
 
 ```sh
 python3 tools/build_kyoti.py            # KYOTI V1.8:  RELOAD_FROM_PROJECT + DIRECT_JUMP_KYOTI
-KYOTI_ALLOW_WIP=1 python3 tools/build_kyoti.py --clyps    # KYOTI V1.8C: CLYPS (Direct Jump Kyoti built in), no RELOAD
-KYOTI_ALLOW_WIP=1 python3 tools/build_kyoti.py --clyps-bp # KYOTI V1.8BC: V1.8C + BLACKPYRAMIDS_303 (SPRING + PLATE REV given up)
+python3 tools/build_kyoti.py --clyps    # KYOTI V1.8C: CLYPS (Direct Jump Kyoti built in), no RELOAD
+python3 tools/build_kyoti.py --clyps-bp # KYOTI V1.8BC: V1.8C + BLACKPYRAMIDS_303 (SPRING + PLATE REV given up)
 ```
 
-V1.8C, V1.8BC and the CLYPS image are **WIP until CLYPS 2** is promoted (the author, 2026-11-28): their builders
-need `KYOTI_ALLOW_WIP=1`. KYOTI V1.8 is final.
+All four are final (V1.8C, V1.8BC and the CLYPS image with Clyps 2, 2026-12-01).
 
 They write `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8.syx` (OS VERSION `KYOTI V1.8`),
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8C.syx` (OS VERSION `KYOTI 1.8C`) and
@@ -90,7 +89,7 @@ They write `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8.syx` (OS VERSION `KYOTI V1.8`
 
 > **Sample memory.** RELOAD_FROM_PROJECT and DIRECT JUMP (with VARISPEED's UI code and EMPTY_PATTERN_LED_FIX)
 > run from DRAM in V1.8: twelve 6 KB pages (72 KB) of the 85.5 MB pool. In V1.8C and the CLYPS image, CLYPS and
-> DIRECT JUMP take 1,711 and 1,710 pages (about 10 MB; V1.8BC with the voice's runtime: 1,723),
+> DIRECT JUMP take 1,736 pages each (about 10 MB; V1.8BC with the voice's runtime: 1,749),
 > almost all of it Clyps' originals and working copies. The MEMORY page still reads 85.5 MB. An
 > octabam-built image (octabam's own remixer) reserves a fixed **10 MiB** whenever any module runs from DRAM.
 

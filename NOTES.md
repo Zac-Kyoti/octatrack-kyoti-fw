@@ -41050,3 +41050,51 @@ out/octabam-1202, out/octabam-1195 (in the out/octabam-bp1pc clone).
   every member's cue (C2-AD); no message for a card pattern reload (slot flash + PTN LOAD: PROJECT), temp / undo /
   card-track flashes only for the track on view, temp save header Tn SAVE: TEMP TRK / MULTI SAVE: TEMP TRKS,
   [PTN] / [BANK] + TRACK never changes the active track, MKII [ARR] / [FUNC]+[ARR] unused (C2-AE). Pushed.
+
+## 2026-12-01 (`clyps2`, CLYPS) — CLYPS 2 (C2-AD / C2-AE) gated, flashed, PROMOTED FINAL: CLYPS, KYOTI V1.8C, V1.8BC
+
+**C2-AD** (cce2632): in a Multi, a trig of what the active track plays cancels every member's waiting cue (N10 on
+KY18BCC2AC: the other members re-cued from their own arrows and landed, no toast). **C2-AE**: no card PATTERN reload
+toast; slot flashes only for the track on view; temp save header `Tn SAVE: TEMP TRK` / `MULTI SAVE: TEMP TRKS`;
+[PTN] / [BANK] + TRACK never selects the track; every legato FULL landing's Part reaches an audio voice at its trig
+(the C2-AA rule); a code audit (812 B of DRAM, the CL9 self-switch and its two stock detours gone); MKII [ARR] /
+[FUNC]+[ARR] do nothing in Clyps (c56f7b5).
+
+**MKII audit** (the author asked; one OS image, boot flag 0x46c8d18c picks the base keymap T1 0x400bfc10 / T2
+0x400c01f4 and the FUNC sub-map 0x400bfa1e / 0x400bfa32). Every key Clyps lists has identical records and hold delays
+in both; PTN / BANK / TRACK / CUE layers and the TRACK sub-map are shared; FUNC+PTN / FUNC+BANK differ per model
+(MKI: arrangement toggle 0x40061010 / 0x40058a64 with its arranger / grid-rec branches; MKII: PATTERN SETTINGS
+0x40083450 / TRACK TRIG EDIT 0x4007c0d0) but Clyps replaces both handlers whole, so no state branch runs. None of the
+30 model-flag sites is in a handler Clyps lists or hooks. The one gap: the MKII-only [ARR] 0x1f (ARRANGER menu
+0x40058ab8) and [FUNC]+[ARR] (the toggle) reached stock with Clyps open (cl_gate checks ARR_ACT 0x460d1aec only at the
+open). Fix: `KREC 0x1f, cl_k_nop` in cl_keys and cl_fkeys (never matched on an MKI). [PROJ] / [PART] / [MIX] / [AED]
+keep opening their stock windows (the author). Arranger on: Clyps does not open on either model. Gate: diag_clyps_ui
+section k (the MKII keymap swapped in at base_l+4 + rebuild 0x4003146c; CLYPS_K_MKI=1 = MKI control): the old C2-AE
+fails 2 ([ARR] entered the menu, the toggle set the arranger), the fixed one passes, V1.8C and the standalone too.
+
+**Gate fixes.** Lock: CL47b / RT / b17r checks expect no card PATTERN toast when `rq_quiet` exists (C2-AE). UI section
+7: the C2-AD Multi cases assumed one trig cues both members -- a trig gives only the active track its slot, the other
+its own arrows (cl_exec), and the run had left those on the slot it plays; and the block left CHAIN AFTER at 1, so (4)'s
+card pattern load landed at once and the rest ran a step behind (11 FAILs, none Clyps'). Fixed (e0c4bd9 / c97e760):
+26/26. Section k: [FUNC]+[BANK] opens the naming window, two [NO]s close Clyps (the author on the unit).
+
+**Results on C2-AE** (KY18BCC2AE; lock on fc35a164, the toast jobs re-run on a5d5234d): lock set bar the five known
+(rzb17, rzb17r, dCb17, tCxb17, b17a's A06 slab check); x17b 8/0, eEb17 27/0, rxb17 40/0, b17r 24/0; Multi engine
+check 5/0; UI U, 3, M, 4, 5, 6, 1, 7, k PASS (k and 1 on all three forms).
+
+**Hardware.** The author flashed `out/c2aef/OCTATRACK_KYOTI_V1.8BC.bin` (`a5d5234d…`, KY18BCC2AE with the [ARR] fix):
+"working as expected" (MKI), then: promote.
+
+**Promotion.** clyps2 rebased onto origin/main 0ab40e3 (FLASHING.md conflicts only; the stale C2-2..C2-Q headers the
+keep-both resolution brought back removed, 9e2795a; NOTES union). Rebuilt without `KYOTI_VERSTR`:
+
+| feature | mainos (pinned) | syx | .bin | OS VERSION | equals |
+|---|---|---|---|---|---|
+| KYOTI V1.8BC (`--clyps-bp`) | `d11cc2428dc0fc6e36ccb906b478f0a36c9b24160ced10dec5d10800fc5e945a` | `29c584ae…` | `e727553d…` | `KYOTI1.8BC` | the flashed `KY18BCC2AE` |
+| KYOTI V1.8C (`--clyps`) | `fbe224bc72fd6ca44569aa34d44535e971e85709d147bdeae5591bebcf42a199` | `7e1b90f8…` | `0081cc7e…` | `KYOTI 1.8C` | `KY18CC2-AE` (gated) |
+| CLYPS (`build_clyps.py`) | `9a2aa761074ee03ffe267acfb01e6a0aa207a5114cf77f9fbefa932f8835de56` | `c2600d5a…` | `2c74fa24…` | `CLYPS V1.0` | `CLYPSC2-AE` (gated) |
+
+RAM: V1.8C and CLYPS 1,736 arena pages, V1.8BC 1,749. README entries restored (Clyps 2: undo, the arranger), BUILD_KYOTI
+without the opt-in, FLASHING §4 parts O / P, START_HERE §6. DIRECT JUMP's DJ_SELFHOOK blocks are dead code in the Clyps
+images (Clyps no longer writes dj_selfvec): noted in DJ_POP_SCOPE.md, not changed (DJ parked). Follow-ups: octabam /
+Modwerk Clyps forms (none shipped yet) need the [ARR] records; octabam #1304 (RELOAD pin) open.

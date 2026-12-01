@@ -111,6 +111,8 @@ unit that boots; if it doesn't, use §3b.
 |---|---|
 | MUTE_MODES, SIDECHAIN_COMPRESSOR, RELOAD_FROM_PROJECT, QUANTIZE_LIVE_REC_TOGGLE | `140C_KYOTI` |
 | SIDECHAIN_COMPRESSOR light (the earlier version, WIP) | `140C_SCLT` |
+| KYOTI V1.8C (V1.8 with CLYPS in RELOAD_FROM_PROJECT's place) | `KYOTI 1.8C` |
+| CLYPS (with DIRECT_JUMP_KYOTI and the three bug fixes) | `CLYPS V1.0` |
 | KYOTI V1.8BC (V1.8C + BLACKPYRAMIDS_303) | `KYOTI1.8BC` |
 | KYOTI V1.7 (the features in one image) | `KYOTI V1.7` |
 | KYOTI V1.6 (the previous one) | `KYOTI V1.6` |
@@ -131,20 +133,25 @@ unit that boots; if it doesn't, use §3b.
 | RELEASE CANDIDATE RC1 (WIP: VRG3 + the `[BANK]` trigless-lock LED change): KYOTI V1.8BC / V1.8C / V1.8, VARISPEED_EMUS, VARISPEED, BATCH_BUGFIXES | `KY18BC RC1` / `KY18C RC1` / `KY18 RC1`, `140CVEMRC1`, `140C_VRRC1`, `140CFIXRC1` |
 | RELEASE CANDIDATE RC3 (WIP: RC2 + the BLKPYRAMD switch-blip fix): KYOTI V1.8BC, BLACKPYRAMIDS_303 | `KY18BC RC3`, `140C_BPRC3` |
 | RELEASE CANDIDATE RC2 (WIP: RC1 + ERASE on MIDI tracks + the BLKPYRAMD chooser fix): KYOTI V1.8BC / V1.8C / V1.8, ERASE_EMPTY_TRIGLESS_LOCKS, BLACKPYRAMIDS_303 | `KY18BC RC2` / `KY18C RC2` / `KY18 RC2`, `140C_ERRC2`, `140C_BPRC2` |
-| CLYPS 2 test images (WIP: `[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2AC` / `KY18CC2-AC` / `CLYPSC2-AC` |
+| CLYPS 2 test images (`[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …; `C2-AE` = the 2026-12-01 finals' code): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2AE` / `KY18CC2-AE` / `CLYPSC2-AE` |
 | ERASE_EMPTY_TRIGLESS_LOCKS and the BATCH_BUGFIXES builds | `1.40C` (stock string — check by behaviour) |
 | a feature + BATCH_BUGFIXES | `BUG_` + the feature (`BUG_MUTEDT`, `BUG_DJV7`, `BUG_SC3X`, `BUG_RL3`, `BUG_QLREC`, `BUG_TRIGLK`, `BUG_RTM`, `BUG_BP303`, `BUG_VARI`, `BUG_VEM10`) |
 
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-01 (the author's word, after `KY18BCC2AE` passed on the unit):** CLYPS 2 -- CLYPS, KYOTI
+  V1.8C and V1.8BC. What was confirmed on the unit (an MKI): KYOTI V1.8BC as `KY18BCC2AE` (mainos `d11cc242…`, the
+  final's byte for byte; the name is applied at the wrap): the walk-through below, parts A-P (P emulator only). KYOTI
+  V1.8C (`fbe224bc…`) and CLYPS (`9a2aa761…`) carry the same Clyps code and were not flashed as such.
 - **PROMOTED FINAL 2026-11-28 (the author's word, after `KY18 RLC2` passed):** RELOAD_FROM_PROJECT (the CLYPS 2 toast
   changes, split out of the clyps2 branch: the toast names the track -- `T3 SEQ` / `M2 FULL`, line 2 `RELOADED FROM
   PROJ` -- the track asked last, no plural) and KYOTI V1.8 (it carries RELOAD). What was confirmed on the unit: KYOTI V1.8
   as `KY18 RLC2` (mainos `fb40d210…`, the final's byte for byte; the name is applied at the wrap), [PTN] / [BANK] + TRACK
   toasts, MIDI side, several TRACKs in one hold. The standalone RELOAD image (`140C_RL`, `.bin` `7c465cdb…`, mainos
   `92f7f2d1…`) carries the same RELOAD code and was not flashed as such.
-- **CLYPS 2 `C2-AC` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
+- **CLYPS 2 full walk-through** (PROMOTED FINAL 2026-12-01 as `C2-AE`, see the bullet above; written for `C2-AC`, parts O
+  and P added for `C2-AD` / `C2-AE`; scope `reference/handoffs/CLYPS_2_SCOPE.md`).
   Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin`
   (`KY18BCC2AC`, sha256 `a58141c9…`; part N = C2-AB / C2-AC, passed on `KY18BCC2AB` 2026-11-30 bar N9-N12 (C2-AC); the
   switch glitch fixed in C2-AA (M passed); earlier: A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`; C2-N timing fixed
@@ -216,6 +223,16 @@ quick check for each:
   [NO] again before it lands: `CUE CANCELLED`, still on A05; the next [FUNC] + [NO] undoes it again. N16 A05 on another
   Part than the card's (T1 AMP VOL down on Part 2, A05 set to Part 3): the card load of A05 cancelled, or landed and
   undone: A05 on Part 3 again, Part 2's lowered volume still there.
+  **O. C2-AD / C2-AE** (passed on `KY18BCC2AD` 2026-11-30 and `KY18BCC2AE` `fc35a164…` / `a5d5234d…` 2026-11-30 --
+  2026-12-01, MKI). O1 (C2-AD) a Multi T1 + T2 on slot 10, T2's arrows on 11; trig 11 (both cued), the trig of slot 10:
+  `CUES CANCELLED`, neither lands later. O2 a card pattern reload ([PTN] + [BANK] + trig / [YES]): no message, the slot
+  flashes, header `PTN LOAD: PROJECT`. O3 temp reload / undo of another track: no slot flash for it. O4 [TRACK] + [YES]:
+  header `T1 SAVE: TEMP TRK` (a Multi: `MULTI SAVE: TEMP TRKS`). O5 [PTN] / [BANK] + TRACK 3 held long: the active track
+  stays. O6 Direct Jump on, a FULL load: the new sound from its first trig (the C2-AA rule, every legato FULL landing).
+  O7 [FUNC] + [BANK] opens the naming window; [NO] closes it, a second [NO] closes Clyps.
+  **P. MKII** (emulator only; the author's unit is an MKI). [ARR] and [FUNC] + [ARR] do nothing while Clyps is open
+  (gate `diag_clyps_ui.py` section k, MKII keymap + MKI control, all three images); [PROJ], [PART], [MIX], [AED] open
+  their stock windows over Clyps (the author's call); with the arranger on, [PTN] + [BANK] is stock's on both models.
   **R. Regression (CL47c, briefly).** R1 slot loads SEQ / FULL (trig, arrows + [YES], [FUNC]), cued with Direct Jump off,
   legato on; ORIG / ORIG FULL with the active pattern's trig. R2 a cued load: its slot blinks, picking what plays cancels
   it. R3 [PTN] + trig picks a pattern, Clyps stays; [BANK] + arrows pages; [BANK] + bank + pattern. R4 peek: hold AMP, turn
