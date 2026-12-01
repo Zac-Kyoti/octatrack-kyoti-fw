@@ -3274,6 +3274,9 @@ def main(argv):
         tap(YES)                           # T1 temp-saved as it is now
         key(0x10, 0)
         tailmsg()
+        if "cl_s_msave" in syms:           # C2-AE: the header reads "T1 SAVE: TEMP TRK" (the screen, for a look)
+            main_call_r(syms["cl_draw"])
+            shot("c2ae_tsave_header")
         u.mem_write(tad_, bytes([rd(tad_, 1) ^ 0x81]))      # an edit the temp reload undoes
         s_t = slab(act)
         key(0x10, 1)
@@ -3880,6 +3883,20 @@ def main(argv):
         key(0x27, 1); key(0x27, 0)
         rt.run(ms=300)
         u.mem_write(sl + 0x8E56, bytes([q0]))
+        # C2-AE (the author, 2026-11-30): [PTN] / [BANK] + TRACK held long -- the reload's TRACK is never selected
+        for mod_, nm_ in ((PTN, "[PTN]"), (BANK, "[BANK]")):
+            t0_ = rd(0x80000000, 1)
+            tk_ = 0x10 + (t0_ + 2) % 8
+            key(mod_, 1)
+            key(tk_, 1)
+            for _ in range(3):             # stock's hold events (route A has no UI tick to make them)
+                main_call_r(syms["cl_k_track"], args=(tk_, 2))
+            key(tk_, 0)
+            key(mod_, 0)
+            rt.run(ms=600)
+            tailmsg()
+            check(rd(0x80000000, 1) == t0_,
+                  f"{nm_} + TRACK {tk_ - 0x0F} held long, released: still T{t0_ + 1} (T{rd(0x80000000, 1) + 1})")
         u.hook_del(ht_)
         tap(NO)
         closed_ok("[NO]")

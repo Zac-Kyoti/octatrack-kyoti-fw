@@ -146,7 +146,9 @@
     .equ HOV_ORIG,    5                 | CL45: an ORIG track load's "ORIG TRK SEQ / FULL" 
                                         | CL45 (the user, 2026-11-23): each lasts as stock's toast does -- its own toast
                                         | while that is up (cl_hsetb), else TOAST_DUR UI ticks (cl_hovtick)
-    .equ HOV_TOAST,   7                 | CL47: a toast whose header is the usual one (temp save, SAVE FIRST!)
+    .equ HOV_TOAST,   7                 | CL47: a toast whose header is the usual one (SAVE FIRST!)
+    .equ HOV_TSAVE,   8                 | C2-AE (the author, 2026-11-30): a temp save, "Tn SAVE: TEMP TRK" /
+                                        | "MULTI SAVE: TEMP TRKS", as the reload's LOAD header
     .equ HOV_PPTN,    6                 | CL45 (the user): [PTN]+[BANK]+trig, "PTN LOAD: PROJ PTN" (26 px)
     .equ TOAST_H,     0x460d1e70        | stock's toast window (0: none up)
     .equ FL_TICKS,    30                | the load confirmation: 30 UI ticks of 1/60 s = 0.5 s (the user,
@@ -3700,9 +3702,10 @@ ty_toast:
     jsr     TOAST
     addq.l  #8,%sp
     moveq   #HOV_TOAST,%d0              | CL47 (the user, 2026-11-24): every temp toast ends with its TRACK keys
-    tst.l   %d4
-    beq.b   ty_hs
     tst.l   %d5
+    beq.b   ty_hs                       | nothing done (SAVE FIRST!): the usual header
+    moveq   #HOV_TSAVE,%d0              | C2-AE: a save: "Tn SAVE: TEMP TRK" (several: "MULTI SAVE: TEMP TRKS")
+    tst.l   %d4
     beq.b   ty_hs
     moveq   #HOV_TEMP,%d0               | a reload done: "Tn LOAD: TEMP TRK" (several: "MULTI LOAD: TEMP TRKS")
 ty_hs:
@@ -9002,6 +9005,9 @@ cl_draw:
     beq.w   cd_nov                      | ORIG TRK SEQ / FULL: the usual label, forced (cd_r1)
     cmpi.l  #HOV_TOAST,%d0
     beq.w   cd_nov
+    lea     cl_s_ttrk,%a2               | C2-AE: a temp save -- the reload's labels, "SAVE:" (cd_mh / cd_one)
+    cmpi.l  #HOV_TSAVE,%d0
+    beq.b   cd_ovt
     lea     cl_s_pptn,%a2
     cmpi.l  #HOV_PPTN,%d0
     beq.b   cd_ov1
@@ -9016,6 +9022,7 @@ cd_ov2:
     lea     cl_s_ttrk,%a2               | HOV_TEMP "TEMP TRK" (30 px), HOV_PSEQ "PROJ TRK SEQ" (45),
     subq.l  #1,%d0                      | HOV_PFULL "PROJ TRK FULL" (49: its box ends at x 85, as ORIG TRK FULL's)
     bne.b   cd_ov4
+cd_ovt:
     tst.b   cl_hovt                     | CL45 (the user): several tracks, "MULTI LOAD: TEMP TRKS" (34 px: its box
     bpl.b   cd_ov3                      | ends at x 82)
     lea     cl_s_ttrks,%a2
@@ -9098,6 +9105,12 @@ cd_rl2:
     beq.b   cd_one
 cd_mh:
     lea     cl_s_multi,%a0              | a group: "MULTI LOAD:"
+    moveq   #0,%d0
+    move.b  cl_hov,%d0
+    cmpi.l  #HOV_TSAVE,%d0
+    bne.b   cd_mhl
+    lea     cl_s_msave,%a0              | C2-AE: a temp save, "MULTI SAVE:"
+cd_mhl:
     moveq   #14,%d0
     and.l   %d7,%d0
     beq.b   cd_mh2
@@ -9112,7 +9125,7 @@ cd_mh2:
     jsr     cl_textw
     move.l  %d0,%d3
     addq.l  #7,%d3                      | d3 = the label's x: 3 + the width + 4 (as after "LOAD:")
-    bra.b   cd_lab
+    bra.w   cd_lab
 cd_one:
 |   one track: "T6 " / "M6 " at x 3, then "LOAD:"
     move.l  %d6,%d0
@@ -9138,12 +9151,28 @@ cd_ta:
     jsr     cl_textw
     move.l  %d0,%d3
     addq.l  #4,%d3                      | d3 = "LOAD: "'s x (3 + the width + 1)
-    pea     cl_s_load
+    lea     cl_s_load,%a0
+    moveq   #0,%d0
+    move.b  cl_hov,%d0
+    cmpi.l  #HOV_TSAVE,%d0
+    bne.b   cd_wd
+    lea     cl_s_save,%a0               | C2-AE: a temp save, "SAVE:"
+cd_wd:
+    move.l  %a0,-(%sp)                  | (kept)
+    move.l  %a0,-(%sp)
     pea     HDR_Y
     move.l  %d3,-(%sp)
     bsr.w   cl_text
     lea     12(%sp),%sp
     addi.l  #LOADP_A,%d3                | d3 = the label's x
+    movea.l (%sp)+,%a0
+    cmpa.l  #cl_s_load,%a0
+    beq.b   cd_lab
+    jsr     cl_textw                    | "SAVE:": its own width, "LOAD:"'s gap
+    add.l   %d0,%d3
+    lea     cl_s_load,%a0
+    jsr     cl_textw
+    sub.l   %d0,%d3
 cd_lab:
     move.l  %a2,-(%sp)
     pea     HDR_Y
@@ -10990,6 +11019,8 @@ cl_s_gfull: .asciz "TRKS FULL"
 cl_s_gorig: .asciz "ORIG SEQS"
 cl_s_gorigf:.asciz "ORIGS FULL"
 cl_s_load:  .asciz "LOAD:"
+cl_s_save:  .asciz "SAVE:"                | C2-AE: a temp save's header
+cl_s_msave: .asciz "MULTI SAVE:"
 cl_s_seqb:  .asciz "TRK SEQ"
 cl_s_seqf:  .asciz "TRK FULL"
 cl_fmt_num: .asciz "%d"
