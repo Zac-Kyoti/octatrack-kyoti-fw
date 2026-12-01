@@ -1078,7 +1078,8 @@ def main(argv):
                 hx_, hvx_, ntx_ = list(hdr), rd(syms["cl_hov"], 1), len(toasts)
                 key(0x2F, 0)
                 if CL47b:                     # CL47b: one toast at the trig, PRJ PTN bound to it; [BANK] let go ends both
-                    qcheck(ntx_ == nt0_ + 1 and hvx_ == 6, f"#{i} {opx}: the toast at the trig ({ntx_ - nt0_}), "
+                    ntw_ = 0 if "rq_quiet" in syms else 1   # C2-AE (the user): no card PATTERN reload toast
+                    qcheck(ntx_ == nt0_ + ntw_ and hvx_ == 6, f"#{i} {opx}: {ntw_} toast(s) at the trig ({ntx_ - nt0_}), "
                            f"PRJ PTN (cl_hov {hvx_}) while the chord is held")
                     relgone(f"#{i} {opx}")
                 key(0x2E, 0)

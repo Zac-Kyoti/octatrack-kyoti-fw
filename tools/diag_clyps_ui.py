@@ -3902,6 +3902,60 @@ def main(argv):
         tap(NO)
         closed_ok("[NO]")
 
+    if "k" in a.only:
+        # --- k (2026-11-30): the MKII's keys. One image for both models; the boot flag 0x46c8d18c picks the base
+        # keymap (MKI 0x400bfc10 / MKII 0x400c01f4, its 0x2d record carrying the MKII [FUNC] sub-map 0x400bfa32).
+        # Route A boots as an MKI: the base layer's key list is pointed at the MKII's and the chain rebuilt (a pop
+        # of a layer not in it), so every key dispatches as on an MKII. [ARR] = 0x1f.
+        print("k: the MKII keymap: [ARR] / [FUNC]+[ARR] / [FUNC]+[PTN] / [FUNC]+[BANK] in and out of Clyps")
+        ARR, ARRMENU, ARRTOG = 0x1F, 0x40058AB8, 0x40061010
+        base_l = rd(LAYERS, 4)
+        check(base_l == 0x400C090A, f"the base layer is the MKI's (0x{base_l:08x})")
+        u.mem_write(base_l + 4, (0x400C01F4).to_bytes(4, "big"))
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        main_call_r(0x4003146C, args=(0,))
+        rt.run(ms=60)
+        hk = {ARRMENU: 0, ARRTOG: 0, 0x40083450: 0, 0x4007C0D0: 0}
+        hs_ = [u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: hk.__setitem__(ad, hk[ad] + 1), begin=x_, end=x_)
+               for x_ in hk]
+        def reset_(): [hk.__setitem__(x_, 0) for x_ in hk]
+        # control, Clyps closed: [FUNC]+[ARR] reaches stock's ARRANGEMENT toggle (the MKII table is live)
+        reset_()
+        key(FUNC, 1); tap(ARR); key(FUNC, 0)
+        rt.run(ms=300)
+        check(hk[ARRTOG] == 1, f"closed: [FUNC]+[ARR] reaches stock's ARRANGEMENT toggle ({hk[ARRTOG]}): the MKII keymap is live")
+        arr0 = rd(0x460D1AEC, 4)
+        if arr0:                                 # it switched the arranger on: off again, as before
+            key(FUNC, 1); tap(ARR); key(FUNC, 0)
+            rt.run(ms=300)
+        check(rd(0x460D1AEC, 4) == 0, f"closed: the arranger off again (0x460d1aec was {arr0})")
+        if state()["showwin"]:
+            tap(NO)
+        # Clyps open: [ARR], [FUNC]+[ARR], [FUNC]+[PTN], [FUNC]+[BANK] reach none of stock's MKII handlers
+        key(PTN, 1); key(BANK, 1); key(BANK, 0); key(PTN, 0)
+        check(state()["open"] == 1, "Clyps open (on the MKII keymap)")
+        reset_()
+        tap(ARR)
+        rt.run(ms=300)
+        check(hk[ARRMENU] == 0 and state()["open"] == 1 and state()["showwin"] == 0,
+              f"open: [ARR] does nothing (stock's ARRANGER menu entered {hk[ARRMENU]}x), Clyps stays")
+        key(FUNC, 1); tap(ARR); key(FUNC, 0)
+        rt.run(ms=300)
+        check(hk[ARRTOG] == 0 and rd(0x460D1AEC, 4) == 0 and state()["open"] == 1,
+              f"open: [FUNC]+[ARR] does nothing (stock's toggle entered {hk[ARRTOG]}x, arranger {rd(0x460D1AEC, 4)})")
+        key(FUNC, 1); tap(PTN); tap(BANK); key(FUNC, 0)
+        rt.run(ms=300)
+        check(hk[0x40083450] == 0 and hk[0x4007C0D0] == 0 and state()["open"] == 1,
+              f"open: [FUNC]+[PTN] / [FUNC]+[BANK] stay Clyps' (MKII PATTERN SETTINGS {hk[0x40083450]}x, "
+              f"TRACK TRIG EDIT {hk[0x4007C0D0]}x)")
+        for h_ in hs_:
+            u.hook_del(h_)
+        tap(NO)
+        closed_ok("[NO]")
+        u.mem_write(base_l + 4, (0x400BFC10).to_bytes(4, "big"))    # back to the MKI's
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        main_call_r(0x4003146C, args=(0,))
+
     print(f"\nscreens: {shots}")
     print("VERDICT:", "PASS" if not fails else f"FAIL ({len(fails)}): " + "; ".join(fails))
     return 0 if not fails else 1

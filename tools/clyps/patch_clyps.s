@@ -10800,6 +10800,8 @@ cl_keys:
     KREC 0x2d, cl_k_func, cl_k_func, 0, 0, 0, cl_fsub
     KREC 0x1b, cl_k_page, 0, 0, 0, 0     | [PAGE]: the original back ([FUNC]+[PAGE]: every track's)
     KREC 0x2a, cl_k_cue, cl_k_cue, 0, 0, 0, cl_csub    | [CUE]: the group (scope §1.9); delay 0 as T1's
+    KREC 0x1f, cl_k_nop, 0, 0, 0, 0      | MKII [ARR] (T2 only, delay 0): nothing in Clyps -- its ARRANGER menu is the
+                                        | MKI's [FUNC]+[BANK] with the arranger on, which never reaches stock in here
     .byte 0xff, 0
     .align 2
 | [CUE]'s sub-map: chained after stock's 0x400bf2a0 (TRACK = cue, [YES], [TEMPO] = metronome, the
@@ -10835,6 +10837,9 @@ cl_fkeys:
     KREC 0x21, cl_k_lr, 0, 0, 15, 5
     KREC 0x2e, cl_k_chord, cl_k_chord, 0, 0, 0
     KREC 0x2f, cl_k_chord, cl_k_chord, 0, 0, 0
+    KREC 0x1f, cl_k_nop, 0, 0, 0, 0      | MKII [FUNC]+[ARR] (0x400bfa32 only): nothing in Clyps -- stock's ARRANGEMENT
+                                        | mode toggle 0x40061010 = the MKI's [FUNC]+[PTN], ours above (cl_gate checks the
+                                        | arranger only at the open; the user, 2026-11-30)
 |   no TRACK keys here: [FUNC]+TRACK is stock's mute (0x40083dfc, its FUNC sub-map), in Clyps too
 |   (the user, 2026-10-29). Same delays (0), so a TRACK held across [FUNC] leaves no stale timer.
 |   no [MIDI] (0x35) either: [FUNC]+[MIDI] = stock's Parts menu (0x4002e7c8), opening over Clyps
