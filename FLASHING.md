@@ -144,40 +144,6 @@ quick check for each:
   as `KY18 RLC2` (mainos `fb40d210…`, the final's byte for byte; the name is applied at the wrap), [PTN] / [BANK] + TRACK
   toasts, MIDI side, several TRACKs in one hold. The standalone RELOAD image (`140C_RL`, `.bin` `7c465cdb…`, mainos
   `92f7f2d1…`) carries the same RELOAD code and was not flashed as such.
-- **CLYPS 2 `C2-2` walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md` rev 3;
-  KYOTI V1.8BC form `out/c2/OCTATRACK_OS1.40C_KYOTI_V1.8BC.syx`, OS VERSION `KY18BCC2-2`). Everything else as CL47c;
-  in Clyps, on a saved project with several patterns:
-  1. Edit pattern A02 (a trig), go back to A01. Hold `[FUNC]`, then `[PTN]`: header `PTN LOAD: ORIG PTN`, the grid =
-     bank A's patterns as loaded. Press trig 2: A02's slot flashes, its text blinks until the change lands (CHAIN
-     AFTER); A02 plays as loaded (your edit gone).
-  2. The same with `[PTN]` first, then `[FUNC]`; and after a `[PTN]` tap (SELECT PATTERN latched): still the original.
-  3. Direct Jump Kyoti on (`[PTN]` + `[YES]`): `[FUNC]` + `[PTN]` + trig = an instant jump to the original.
-  4. On the pattern you are on: `[FUNC]` + `[PTN]` + its trig, or + `[YES]` = ORIG PTN (in place, flash, no message).
-     `[PTN]` + `[YES]` alone still toggles Direct Jump Kyoti.
-  5. `[PTN]` + `[BANK]` held: header `PTN LOAD: PROJ PTN`. + `[YES]`: the pattern you are on as saved on the card
-     (message `PATTERN A01` / `RELOADED FROM PROJ`). + trig: as before.
-  7. From outside Clyps: hold `[PTN]` + `[BANK]` (Clyps opens), press a trig or `[YES]`: it reloads as in 5, and Clyps
-     stays open (no more close after the quick gesture).
-  6. Page to another bank (`[BANK]` + arrows), `[FUNC]` + `[PTN]` + trig: a bank change to that pattern as loaded.
-- **CLYPS 2 `C2-7` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
-  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2/OCTATRACK_OS1.40C_KYOTI_V1.8BC.syx`
-  (`KY18BCC2-7`); image B (part K only) = RELOAD_FROM_PROJECT `out/c2/OCTATRACK_OS1.40C_RELOAD_FROM_PROJECT.syx`
-  (`140C_RL`). A saved project with several patterns in bank A, named sequences, T1-T4 with different sequences.
-- **CLYPS 2 `C2-H` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
-  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2/OCTATRACK_KYOTI_V1.8BC.bin`
-  (`KY18BCC2-H`, sha256 `05e231c5…`); image B (part K only) = RELOAD_FROM_PROJECT
-- **CLYPS 2 `C2-I` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
-  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2i/OCTATRACK_KYOTI_V1.8BC.bin`
-  (`KY18BCC2-I`, sha256 `e9c1286a…`; A-G passed on `KY18BCC2-H`); image B (part K only) = RELOAD_FROM_PROJECT
-- **CLYPS 2 `C2-K` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
-  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2k/OCTATRACK_KYOTI_V1.8BC.bin`
-  (`KY18BCC2-K`, sha256 `40f571f5…`; A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`: re-check B, C, H3, H4); image B (part K only) = RELOAD_FROM_PROJECT
-- **CLYPS 2 `C2-M` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
-  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2m/OCTATRACK_KYOTI_V1.8BC.bin`
-  (`KY18BCC2-M`, sha256 `19de9918…`; A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`); image B (part K only) = RELOAD_FROM_PROJECT
-- **CLYPS 2 `C2-Q` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
-  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2q/OCTATRACK_KYOTI_V1.8BC.bin`
-  (`KY18BCC2-Q`, sha256 `b8befcce…`; A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`; since then: C2-N timing fixed
 - **CLYPS 2 `C2-AC` full walk-through** (WIP, NOT promoted; branch `clyps2`, scope `reference/handoffs/CLYPS_2_SCOPE.md`).
   Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin`
   (`KY18BCC2AC`, sha256 `a58141c9…`; part N = C2-AB / C2-AC, passed on `KY18BCC2AB` 2026-11-30 bar N9-N12 (C2-AC); the
