@@ -15,7 +15,7 @@ what the payload needs, rounded up to whole 6 KB arena pages. That is a few page
 KYOTI, i.e. kilobytes, not megabytes, of the sample/recorder pool.
 
 What it does to the image:
-  * 24 operands that hold the arena base move up by the reserve (+ 4 geometry words:
+  * 23 operands that hold the arena base move up by the reserve (+ 4 geometry words:
     page count, free-list fill limit, clear length, recorder page cap). Every one is
     asserted stock first.
   * the boot site 0x4000050c `jsr 0x40001e50` -> `jsr 0x4010fdf0` (the loader). The loader
@@ -25,7 +25,7 @@ What it does to the image:
     hash-gated, depacked by the firmware's own aPLib routine (0x400e0aca) into the reserve,
     and hash-gated again.
 Facts and addresses: octabam docs/contributing/PLACEMENT.md and tools/remix/arena.py
-@ 36a056c5 (MIT). Each one is re-checked here against the image being patched.
+@ 36a056c5 (MIT), with its a49a38de fix (PURGE SAMPLES' bank-walk end stays stock). Each one is re-checked here against the image being patched.
 """
 import hashlib, pathlib, subprocess, sys
 
@@ -42,17 +42,25 @@ STAGE_ALIGN = 0x1000
 SIGNATURE = b"OCTA"
 MAX_CANDIDATES = 4096
 
-# The audio page arena (octabam tools/remix/arena.py @ 36a056c5).
+# The audio page arena (octabam tools/remix/arena.py @ a49a38de).
 ARENA_BASE = 0x40A955E0
 PAGE = 6144
 PAGES = 14602
 BASE_SITES = (
     0x4000045C, 0x4000046A, 0x400004C6, 0x400072A6, 0x40007642, 0x4000D5C0,
-    0x400254F8, 0x4006C106, 0x40093432, 0x40094A0A, 0x40094A3C, 0x40094A9C,
+    0x4006C106, 0x40093432, 0x40094A0A, 0x40094A3C, 0x40094A9C,
     0x40095B28, 0x40095BBA, 0x40095C18, 0x40095C78, 0x40095CC2, 0x4009618C,
     0x400963C4, 0x4009700C, 0x4009761E, 0x40097748, 0x40098650,
 )
 DERIVED_SITES = ((0x40094A62, PAGE),)          # lea base+6144
+# NOT the arena: `cmpal #0x40a955e0,%a2` at 0x400254f8 ends PURGE SAMPLES' walk over the 16 sample
+# banks (0x400253d4: from 0x400e21e0 in steps of 635,712; it leaves only on a2 == that value). The banks
+# end where the arena starts, so the literal is the same; moved with the base, the walk never meets it,
+# reads off the end of RAM and the unit freezes on PURGE SAMPLES. octabam a49a38de (15 Oct 2026, after a
+# tester's unit froze) and Modwerk #802 (22 Oct) keep it stock; until 2026-12-01 we moved it in every
+# DRAM build (NOTES 2026-12-01 purge-fix). It stays stock; seal() refuses an image that changes it.
+BANKS_END_SITE = 0x400254F8
+assert BANKS_END_SITE not in BASE_SITES, "0x400254f8 is the banks' end, not the arena base"
 COUNT_SITE = (0x40096F82, PAGES, "page count")
 FILL_SITE = (0x40096FAC, PAGES + 1, "free-list fill limit")
 CLEAR_SITE = (0x40097008, (PAGES + 1) * PAGE, "arena clear length")
@@ -93,6 +101,9 @@ def build(raw, work, img, bss=0):
     `bss` = bytes reserved right after `raw`, uninitialised (never depacked, never hashed): the
     boot stage goes above them, so nothing the loader writes lands in them. 0 = as before.
     Returns (append bytes, report dict). The caller appends the bytes to `img`."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "refs"))
+    import vendored                                   # tools/refs/vendored.py: our copies of octabam are current
+    vendored.refuse_on_drift("tools/dram/dram.py")
     work = pathlib.Path(work)
     work.mkdir(parents=True, exist_ok=True)
     base = ARENA_BASE
