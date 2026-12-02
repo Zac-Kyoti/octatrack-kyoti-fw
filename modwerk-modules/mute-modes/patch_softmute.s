@@ -1360,7 +1360,7 @@ mm_in_use:
     .ifndef ALWAYS_ON
     tst.l   GATE
     bne.s   iu_on
-    clr.w   (UNHELD).l                  | `pre`'s OT path: every track held, SHADOW 0
+    clr.l   (UNHELD).l                  | `pre`'s OT path: every track held, SHADOW, VSIL, KEYMASK 0 (0.2.5)
     moveq   #0,%d0
     rts
 iu_on:

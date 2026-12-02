@@ -7,5 +7,5 @@
   {"event": "ev_in_use", "fn": "mm_in_use", "order": 50}
  ],
  "raise": ["ev_mute_keep"],
- "rests": ["0x40004dc6", "0x40006844", "0x4000f4dc", "0x4000d498", "0x40004c72"]
+ "rests": ["0x40004dc6", "0x40006844", "0x4000f4dc", "0x4000d498", "0x40004c72", "0x400a2d7c"]
 }
