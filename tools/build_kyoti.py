@@ -621,7 +621,7 @@ def apply_bp():
     FEATURES["ERASE_EMPTY_TRIGLESS_LOCKS"] = (builder, img, base, dict(keys, patch_triglock_bp="patch_triglock_bp.bin"))
     SIZING["ERASE_EMPTY_TRIGLESS_LOCKS"] = {"patch_triglock_bp": 0x400d7400}   # zero in stock, past ERASE's own cave
     SHARED_OK.add(frozenset({"SIDECHAIN_COMPRESSOR", "BLACKPYRAMIDS_303"}))
-    VERSTR, TAG = BC_VERSTR, BC_TAG
+    VERSTR, TAG = os.environ.get("KYOTI_VERSTR") or BC_VERSTR, BC_TAG   # a WIP image may name itself
     from kyoti_status import FINAL
     if f"mainos_{TAG.lower()}.bin" not in FINAL.get("build_kyoti.py", {}):
         wip_variant("--clyps-bp")
