@@ -70,3 +70,4 @@ reference/handoffs/CLYPS_*
 docs/clyps/*
 tools/*clyps*
 tools/clyps/*
+octabam-modules/clyps/*
