@@ -163,7 +163,7 @@ def link_split(src, work, cpu, at, ui_at, tag, asdefs=()):
 # the UI section (checked for every split link, VARISPEED and VARISPEED_EMUS)
 FRAME_PATH = ("vem_frame", "vf_win", "rp_swap", "rp_swap_m", "rp_gate_m", "rp_gate_blk", "rp_sync",
               "rp_forget", "part_base", "db_mach", "caption_m", "rp_apply1", "rp_apply2", "rp_offs",
-              "rp_xfer", "rp_unent", "rp_bpt", "rp_sig", "rp_migrate", "rk_bucket")
+              "rp_xfer", "rp_unent", "rp_bpt", "rp_bpm", "rp_sig", "rp_migrate", "rk_bucket")
 
 
 def pc_targets(img, a):

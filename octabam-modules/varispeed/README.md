@@ -50,7 +50,10 @@ PTCH, and the QUAN it remembers off VARI, in four bytes of the same track that s
 edits or shows: THRU page 1 slots 2 and 5, and THRU's and NEIGHBOR's slot bytes (claimed in
 the Part window). An older build's park in NEIGHBOR's `---` bytes is moved in at first sight.
 A machine's track (FLEX signed in those bytes: BLKPYRAMD, OCTA-303, WAVE, CX OSC, DRUMMER, ANALOG BD)
-is never touched.
+is never touched while the remix has that machine (HOOKS' `mc_all_sigs`; without the table, every
+signature counts as present). With the machine missing the track plays as FLEX and VARI works on it,
+but its signature is always kept. A machine byte that FLEX reads as TSTR (WAVE's COMP, OCTA-303's DRIV)
+set to 4 then reads as VARI, and entering VARI swaps the PTCH byte (the machine's first knob).
 
 PLACE: DRAM (default) or CAVE (where the standalone image puts it). The ledger refuses this
 module beside VARISPEED_EMUS or anything else that writes the TSTR words or the same sites.

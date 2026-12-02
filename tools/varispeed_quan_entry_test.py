@@ -62,6 +62,13 @@ octabam#1337 (2026-12-01: rp_migrate wrote 0x50 over every octabam machine's sig
               FLEX's knobs; unsigning clears the signature only): FLEX on VARI (PTCH +12) -> WAVE: VARISPEED writes
               nothing (WAVE's knobs, VP / VM as they were) -> FLEX again: the exit, PTCH +12 back, QUAN 1/1 remembered
   mc_trip4    the same with WAVE's COMP 4 left in FLEX's TSTR byte: FLEX comes back on VARI, PTCH +12 still parked
+rp_bpm (2026-12-02, Sam's PR #7: VARI's gate keeps off only the machines the remix carries, octabam HOOKS'
+mc_all_sigs). Our builds have no table, so these poke one (the cave's last bytes) and point rp_bpm's weak
+reference at it. T1 (OTDEMO part 1) FLEX signed 'W','V',1 with WAVE's knobs, knob 1 (FLEX's PTCH byte) 90:
+  orphan_keep   table TB only (WAVE absent), COMP 0: nothing written, the signature stays
+  present_vari  table TB, WV, COMP 4 (= TSTR VARI): nothing written (WAVE is the remix's)
+  orphan_vari   table TB only, COMP 4: VARI engages (plain FLEX, as intended): knob 1 -> QUAN 1/1 (64), 90 parked;
+                then the table gains WV (the project back on a remix with WAVE): what stays (reported)
 """
 import argparse, concurrent.futures as cf, json, os, pathlib, shutil, subprocess, sys
 
@@ -163,6 +170,27 @@ def part_pokes(part, t, m, ptch=None, park=None, tstr=None, live=True, old=None)
             out += [b(pb + off, v), b(sh + off, v)]
     if live and ptch is not None:
         out += [b(LIVE_P1 + 72 * t, ptch), b(BASE_W + 64 * t, ptch), b(BASE_W + 64 * t + 1, 0)]
+    return out
+
+
+TBL = 0x400d7c1c                     # a mc_all_sigs stand-in: the classic cave's last 32 bytes (zero in our builds)
+
+
+def table_pokes(img, sigs, live=False):
+    """octabam HOOKS' mc_all_sigs (one long per signature, a 0 long ends it), and rp_bpm's weak reference
+    (move.l #mc_all_sigs,%d0: 0 in our builds) pointed at it"""
+    d, o = img.read_bytes(), 0x400d6500 - 0x40000400
+    pat = b"\x20\x3c\x00\x00\x00\x00\x67"
+    i = d.find(pat, o, o + 0x2000)
+    if i < 0 or d.find(pat, i + 1, o + 0x2000) >= 0:
+        sys.exit(f"{img}: rp_bpm's table reference not found once")
+    if any(d[TBL - 0x40000400:TBL - 0x40000400 + 32]):
+        sys.exit(f"{img}: the cave's last 32 bytes are not free")
+    out = []
+    for k, v in enumerate(list(sigs) + [0]):
+        out += [b(TBL + 4 * k + j, v >> (24 - 8 * j)) for j in range(4)]
+    if not live:
+        out += [b(0x40000400 + i + 2 + j, TBL >> (24 - 8 * j)) for j in range(4)]
     return out
 
 
@@ -384,7 +412,8 @@ def case_run(name, img, rpp, vem, outd):
         x, pa = t1(parts, 1), parts[1]
         r.eq("as WAVE: FLEX's 12 bytes are WAVE's, untouched", {o: pa[o] for o in wave}, wave)
         r.eq("as WAVE: signature kept", list(pa[nb:nb + 3]), [0x57, 0x56, 1])
-        r.eq("as WAVE: VP (PTCH +12 parked) / VM untouched", (x["park"], x["vm"]), (76, 0))
+        # VM on VARI: 0 (VARISPEED); VARISPEED_EMUS keeps the TSNS there (OTDEMO T1's 64)
+        r.eq("as WAVE: VP (PTCH +12 parked) / VM untouched", (x["park"], x["vm"]), (76, 64 if vem else 0))
         f.poke(unsign); f.wait(1500); f.tap("T2"); f.tap("T1"); f.wait(1500)
         parts, live, prev, rows = run(name + "_b", img, rpp, d / "b", "otdemo", f, part_pokes(1, 0, 1, ptch=76, park=0))
         x, pa = t1(parts, 1), parts[1]
@@ -393,8 +422,43 @@ def case_run(name, img, rpp, vem, outd):
                  (x["tstr"], x["slot"], x["park"], x["vm"] & 15), (0, 76, 0, mem(4)))
         else:
             r.eq("FLEX again (COMP 4 = TSTR VARI): TSTR / slot / VP (still parked)", (x["tstr"], x["slot"], x["park"]), (4, 64, 76))
+        # VARISPEED_EMUS's exit puts FLEX's TSNS (64) back in page 2 slot 5 (WAVE's MODE byte while signed)
         r.eq("FLEX again: WAVE's other knob bytes left as WAVE left them",
-             [pa[O_P1 + 6 + k] for k in range(1, 6)] + [pa[O_P2 + 6 + k] for k in (0, 1, 2, 3, 5)], [0, 3, 2, 0, 0, 0, 40, 1, 0, 0])
+             [pa[O_P1 + 6 + k] for k in range(1, 6)] + [pa[O_P2 + 6 + k] for k in (0, 1, 2, 3, 5)],
+             [0, 3, 2, 0, 0, 0, 40, 1, 0, 64 if vem and comp == 0 else 0])
+    elif name in ("orphan_keep", "present_vari", "orphan_vari"):
+        nb, pb, sh = O_P1 + 18, DB + 0x8ed80 + PSTRIDE, SHADOW + PSTRIDE
+        comp = 0 if name == "orphan_keep" else 4
+        wave = {O_P1 + 6 + k: v for k, v in enumerate([90, 0, 3, 2, 0, 0])}
+        wave.update({O_P2 + 6 + k: v for k, v in enumerate([0, 40, 1, 0, comp, 0])})
+        wave.update({nb: 0x57, nb + 1: 0x56, nb + 2: 1, O_P1 + VP[1]: 0, O_SLOT5 + VM[1]: 0})
+        pokes = [b(base + o, v) for o, v in wave.items() for base in (pb, sh)]
+        tb, wv = 0x54420100, 0x57560100
+        pokes += table_pokes(img, [tb, wv] if name == "present_vari" else [tb])
+        f = Flow()
+        f.wait(1000)
+        f.poke([b(rpp, 0xff), b(rpp + 1, 0xff)])                         # T1 forgotten: first sight again
+        f.tap("T2"); f.tap("T1"); f.tap("SRC"); f.wait(1500)
+        parts, live, prev, rows = run(name + "_a", img, rpp, d / "a", "otdemo", f, pokes)
+        x, pa = t1(parts, 1), parts[1]
+        r.eq("signature", list(pa[nb:nb + 3]), [0x57, 0x56, 1])
+        if name == "orphan_vari":
+            r.eq("orphan, COMP 4: TSTR / knob 1 (PTCH slot) / VP (VARI engaged, 90 parked)", (x["tstr"], x["slot"], x["park"]), (4, 64, 90))
+            f.poke(table_pokes(img, [tb, wv], live=True))
+            f.poke([b(rpp, 0xff), b(rpp + 1, 0xff)])
+            f.tap("T2"); f.tap("T1"); f.wait(1500)
+            parts, live, prev, rows = run(name + "_b", img, rpp, d / "b", "otdemo", f, pokes)
+            x, pa = t1(parts, 1), parts[1]
+            r.notes.append(f"REPORT back with WAVE present: TSTR / knob 1 / VP / VM = {(x['tstr'], x['slot'], x['park'], x['vm'])}")
+            r.eq("back with WAVE: signature", list(pa[nb:nb + 3]), [0x57, 0x56, 1])
+        else:
+            r.eq("TSTR / knob 1 / VP / VM untouched", (x["tstr"], x["slot"], x["park"], x["vm"]), (comp, 90, 0, 0))
+        other = [pa[O_P1 + 6 + k] for k in range(1, 6)] + [pa[O_P2 + 6 + k] for k in (0, 1, 2, 3)]
+        r.eq("WAVE's other knob bytes", other, [0, 3, 2, 0, 0, 0, 40, 1, 0])
+        if vem and name == "orphan_vari":       # VARISPEED_EMUS on VARI: the EMUS stop in FLEX's TSNS byte (WAVE's MODE)
+            r.notes.append(f"REPORT TSNS byte (WAVE's MODE) after VARI: {pa[O_P2 + 6 + 5]}")
+        else:
+            r.eq("TSNS byte (WAVE's MODE)", pa[O_P2 + 6 + 5], 0)
     elif name == "sig_static":
         nb = O_P1 + 18
         six = [0x57, 0x56, 1, 0, 0, 0]
@@ -450,7 +514,8 @@ def case_run(name, img, rpp, vem, outd):
 
 
 CASES = ["ptch0", "p12", "m5", "mem32", "legacy", "forgot", "stale", "auto", "partsw", "st_p12", "st_mem32",
-         "reload", "power", "midi", "mem_reload", "mem_power", "final_vari", "final_off", "sig_keep", "bc_mark", "sig_static", "mc_trip", "mc_trip4"]
+         "reload", "power", "midi", "mem_reload", "mem_power", "final_vari", "final_off", "sig_keep", "bc_mark", "sig_static", "mc_trip", "mc_trip4",
+         "orphan_keep", "present_vari", "orphan_vari"]
 # the FINAL builds a project of the migration cases is saved by (the main checkout's out/, read only)
 FINAL_IMG = {False: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED/mainos_varispeed.bin",
              True: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED_EMUS/mainos_varispeed_emus.bin"}
