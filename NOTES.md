@@ -41345,3 +41345,44 @@ MUTE_MODES `a37072c6…` (syx 3b7b134d…), V1.8 `a41d9975…` (syx 8a8f95a2…)
   re-import). host_check.py compiles record.c with the define under OT303_BASE=1. Checks: the standalone builds and
   matches the promoted FINAL (643335062928...); bp_runtime.s / bp_dsp_data.py / manifest / README unchanged from
   22cc375 (526decd5..., 46,772 B); host_check BIT-EXACT ALL GOOD, card form and OT303_BASE=1.
+## 2026-12-01 (`clyps-port`, CLYPS) — octabam / Modwerk forms of CLYPS: §0 checks and §3 research (no code, no build)
+
+Handoff `reference/handoffs/CLYPS_OCTABAM_MODWERK_HANDOFF.md` (b39bf0c). Nothing built; the §2 questions went to the
+author with this research.
+
+**Record corrected (§0.5).** octabam #1304 (RELOAD pin `f5458a6`) is MERGED (2026-11-30 04:13 UTC), not open; #1202
+(VARISPEED) and #1195 (BlackPyramids) MERGED the same day. START_HERE §6 fixed.
+
+**Site inventory, octabam main `7a41c3cd`** (registry write spans + keeps of all 139 modules against CLYPS' 53 detours
+and the two TRACK sub-map records; scratch clone `out/octabam-clyps`, private `.venv`, no emu build):
+- RELOAD_FROM_PROJECT: 8 shared sites (0x4005a044, 0x4007b3e0, 0x40085864, 0x40023c62, 0x400a43a0, 0x400a539c,
+  0x40056c28, phase D's neighbour) -> conflict, as the 2026-11-07 rule says.
+- DIRECT_JUMP_KYOTI: 0x400a1f72 (jsr dj_land). octabam resolves a unit's defsyms only from other units' GLOBALS; DJK's
+  `dj_state` / `dj_mode` are local labels -> the chain needs a byte-neutral `.global` in DJK's source (a DJK pin move).
+- BLACKPYRAMIDS_303: 0x40062d1c (UI tail). No HOOKS bridge; an Override needs a bridge module of its own.
+- STORE owns 0x4004a9c4 (partsaved), 0x400905d4 (loadmask_post), 0x40025808 (fromcs1), 0x400909d8.. (newproj, covers
+  cl_rstall's 0x400909dc) -> CLYPS must be a STORE client there. Its side-file detours (bank writer exit, SAVE/RELOAD
+  PROJECT/BANK) duplicate bankw_post / pstore / preload / bankcopy; DELETE PROJECT and EXPORT TO SET have no event.
+- HOOKS: ui_tick 0x40056c28 (FREE LOOP + RELOAD bridge; CLYPS would be a third participant); track_key: the TRACK-held
+  layer 0x400d164e -- FREE LOOP and MORPH repoint it at their own copies, so CLYPS' in-place YES/NO record pokes would
+  be dropped silently (the ledger sees no overlap); the bridge already carried REC_TRIG_MUTE's YES/NO replacement.
+- EVENTS (copy family, steps): no site within 8 B of a CLYPS span. KITS 0x40056b2c / 0x4002b9b0 and BP 0x4002b988 sit
+  in routines CLYPS also hooks, no byte overlap.
+**DRAM at this size.** octabam ran a fixed 1,707-page reserve in every DRAM remix until 11 Oct 2026, so ~1,736 pages is
+not new for its loader; the reserve is sized from claims (MEMORY, floor 2,048 pages left). But CLYPS' buffers are not a
+section (`cl_bss` + CL_BSS_SIZE assumed free: KYOTI links Clyps last). As `.bss` they would sit under ANALOG BD's
+(0x40b00000) and REMIX SWITCH's (0x41200000) fixed claims -> platform_build refuses ("cannot share a remix"). As a
+`DramRegion` they stack above the fixed claims. Both need a flag-guarded octabam form of patch_clyps.s.
+**Found (pre-existing, outside this thread):** our vendored `tools/dram/dram.py` (octabam 36a056c5) and
+`tools/ot303/dram.py` move the arena literal at 0x400254f8 too. That compare is the END of PURGE SAMPLES' bank walk
+(0x400e21e0 + 16 x 0x9b340 = 0x40a955e0; disassembled on our stock image; one caller, 0x40063a68, PURGE SAMPLES'
+confirm). octabam a49a38de (15 Oct 2026): "in every remix with a DRAM reservation the walk stepped past it, read off
+the end of RAM, and the unit froze" (a user's MKII, PURGE SAMPLES). Moved in our FINALs: KYOTI V1.8 / V1.8C / V1.8BC,
+CLYPS, RELOAD_FROM_PROJECT, VARISPEED_EMUS, BLACKPYRAMIDS_303. Not run on our unit or emulator. Reported to the author;
+not fixed (every affected FINAL would change).
+**Modwerk (origin/main c9915458f, read-only).** Base owns 0x4004a9c4 (ev_part_saved), 0x400905d4 (ev_bank_load/ed),
+0x400909d8 (ev_project_new); DJK's port owns 0x400a1f72 (byte overlap refused in USB sets, conflict flag or not).
+No base event for phase D, the UI-loop tail, copy/paste, TRACK-held YES/NO. Module RAM: `ot_sample_memory` at most 400
+pages (2.4 MB, sample_memory.c MOST), one module at a time (Kits holds it, 331 pages); a module's image+bss <= 512 KiB;
+the base already holds 0x40a955e0..0x411dade0 (1,241 pages). CLYPS' 1,736 pages are impossible without a base change.
+No RELOAD module and no Tim DIRECT JUMP on Modwerk; DJK 0.2.0-experimental (conflicts []).

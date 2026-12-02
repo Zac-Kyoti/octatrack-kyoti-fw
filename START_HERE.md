@@ -185,8 +185,9 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   passed on the unit, an MKI). Pins (mainos): V1.8BC `d11cc242…` (= the flashed `KY18BCC2AE`, byte for byte), V1.8C
   `fbe224bc…`, CLYPS `9a2aa761…` (= `KY18CC2-AE` / `CLYPSC2-AE`, emulator-gated, the same Clyps code, not flashed as
   such). README entries back, with the manual link. Every Clyps form blocks the MKII-only [ARR] / [FUNC]+[ARR]
-  (emulator only). Next: octabam / Modwerk Clyps forms, if any, need the same [ARR] records; octabam RELOAD pin PR
-  #1304 (open). DJ's self-hook is dead code in the Clyps images (`reference/handoffs/DJ_POP_SCOPE.md`, last section;
+  (emulator only). Next: octabam / Modwerk Clyps forms, if any, need the same [ARR] records (handoff
+  `reference/handoffs/CLYPS_OCTABAM_MODWERK_HANDOFF.md`, worktree `clyps-port`). octabam RELOAD pin PR #1304 was
+  MERGED 2026-11-30 (checked 2026-12-01), as were #1202 (VARISPEED) and #1195 (BlackPyramids). DJ's self-hook is dead code in the Clyps images (`reference/handoffs/DJ_POP_SCOPE.md`, last section;
   DJ parked). NOTES 2026-12-01 (`clyps2`).
 - **2026-11-28 (ended 2026-12-01, above): CLYPS, KYOTI V1.8C and V1.8BC are WIP until CLYPS 2** (the author's word): their pins are out of
   `kyoti_status.FINAL` and their README entries are gone; `build_kyoti.py --clyps` / `--clyps-bp` /
