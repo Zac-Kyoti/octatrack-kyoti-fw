@@ -117,6 +117,8 @@ MODULE = Module(
                "fresh voice bind, gated at its single entry", pad_to=8),
         Detour(0x40004c72, stock_guard(0x40004c72, 6, "6314eb6bf2fc2b8a735ece556af833c4937e3c2added6668f6015e33455866d0"), "mm_softmute", "trigflag",
                "per-trig flag bits in the DSP frame word"),
+        Detour(0x400a2d7c, stock_guard(0x400a2d7c, 6, "c92811859c0dbfe5431ac82481eafa2f2d5c7a9b29c06857556f264d3c813ecf"), "mm_softmute", "lockgate",
+               "per-step lock apply: a silenced track's step keeps its locks out (0.2.5)"),
     ),
     tables=(
         TableGrow("PERSONALIZE labels", LABELS, 16, (("mm_menu", "lbl_mutemode"),),

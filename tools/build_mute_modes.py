@@ -50,7 +50,9 @@ VERSTR = sys.argv[1] if len(sys.argv) > 1 else "140C_KYOTI"
 # Session 116: with SC_KEY (combined image only) patch_softmute outgrows 0x400d7800, so the
 # default spots after it move 0x80 out. Only build_kyoti.py's sizing pass ever builds at the
 # defaults with SC_KEY set; it then places every piece itself. Standalone: SC_SHIFT = 0.
-SC_SHIFT = 0x80 if kyoti_place.at("mutemode_sc_key", False) else 0
+# 0.2.5 (2026-12-02): p1_nb, dry_cut and hook 16 take the plain unit to 1,114 B and the SC_KEY one
+# to 1,198 B, so the spots after it move 0x80 (standalone) / 0x100 (SC_KEY) out.
+SC_SHIFT = 0x100 if kyoti_place.at("mutemode_sc_key", False) else 0x80
 
 # --- code stubs: (source, load addr, defsym, [(detour site, symbol, expected bytes, len)]) ---
 PATCHES = [
@@ -150,6 +152,9 @@ PATCHES = [
       # built with no mute test at all and still go out on every post-mute trig step -- the
       # only trig-aligned host-port word left once hook 14 cleared the nibble. See hook 15.
       (0x40004c72, "trigflag", "7003c0816738", 6),
+      # 0.2.5 (2026-12-02): hook 16, the per-step lock apply: a silenced track's step is not
+      # handed to 0x4009d1e8 in OTFX-T / DT-T (Modwerk #2502). See patch_softmute.s hook 16.
+      (0x400a2d7c, "lockgate", "2f054ebaa468", 6),
       # part 18 addendum 12: the FOURTH mode, OTFX (GATE == 3) -- hard cut + FX tails with
       # the sequencer left completely alone. It adds NO detour of its own: hooks 2/3/9/10/15
       # simply PASS for GATE 3 (so trigs fire and voices restart as on stock, and the

@@ -113,6 +113,10 @@
 | SHADOW (last frame's "silenced" set, 8 bits) is a byte at the end of this unit -- see the
 | note there. It used to be SRAM 0x80006c66, inside the stock timestretch task's work area.
     .equ F_NOTEOFF,   0x40008f84     | FUN_40008f84(t) -- per-track note-off
+    .equ CUR_PART,    0x80000003     | 0.2.5: the current Part (byte; mirror of 0x100b14cf)
+    .equ DBPTR,       0x46c82456     | -> the current bank's blob; Part p's machine types at
+    .equ MACH_OFF,    0x8eda2        |    [DBPTR] + p*0x18b2 + MACH_OFF + t: 0 STATIC, 1 FLEX,
+                                     |    2 THRU, 3 NEIGHBOR, 4 PICKUP (reference/kb/memory-map.md)
     .equ BACK,        0x40004dcc     | FUN_40004dbc, after the displaced `move.l 0x80000008,D5`
 
     .text
@@ -136,7 +140,8 @@ pre:
                                          | `cmpi #3 / beq` here (two per frame) was on its own
                                          | enough to break OT's bit-identity.
     .endif
-    clr.w   (UNHELD).l                      | OT (or unknown): stock. UNHELD = 0 (every track held)
+    clr.l   (UNHELD).l                      | OT (or unknown): stock. UNHELD = 0 (every track held)
+                                         | 0.2.5: clr.l, so VSIL and KEYMASK (or its pad) go to 0 too
                                          | and SHADOW = 0, one word (2026-11-03, octabam#1013):
                                          | stock plays a muted track's trigs under its post-FX
                                          | cut, so a track still muted when MUTE MODE leaves OT
@@ -180,11 +185,7 @@ p1_ns_clear:
     | part.  The CUE bits (16..23) are deliberately left alone -- stock's own cue-send word
     | at 0x40004e6e..78 keys off them, and cueing is not ours to change.
     andi.l  #0xffff0000,%d5
-    .ifdef SC_KEY
-    bra     p1_key
-    .else
-    bra     p1_hold
-    .endif
+    bra     p1_nb
 
 p1_solo:
     | Solo engaged.  BOTH of stock's solo-branch silencing paths are post-FX HARD cuts that
@@ -222,6 +223,104 @@ p1_solo_fold:
     |  -> every track: solo bit clear + mute bit clear -> the "& D1" keep path
     |  -> D1 = (D5.b == 0) ? -1 : 0  becomes -1 -> words pass through unchanged
     andi.l  #0xffff0000,%d5
+    bra     p1_nb
+
+| ==== 0.2.5 (2026-12-02): NEIGHBOR chains, THRU / PICKUP, and one silenced set for the hooks ====
+| %d2 holds the silenced set as stock's mute and solo bits give it. Three things change here:
+|
+| NEIGHBOR (Modwerk #2002). A NEIGHBOR track takes the track before it as its input, so a chain
+| T(s), T(s+1) NEIGHBOR, ... is heard through its LAST track. Stock mutes the chain from that last
+| track, and a mute on any earlier track of the chain does nothing you hear. A NEIGHBOR track has
+| no voice of its own, so the soft modes (note-off, trig drop, dry cut) did nothing there. Now:
+|   F = tracks that feed a NEIGHBOR: out of the set, their own mute bit back to stock;
+|   a silenced chain end silences its chain's SOURCE voice (the first track left of it that is
+|   not a NEIGHBOR), so the source's and every NEIGHBOR's inserts ring as on any track.
+| Solo follows: soloing a NEIGHBOR no longer silences its source (the source is in F).
+|
+| VSIL. Every trig hook (mt_trig, mt_rebind, dt_trig, fresh_bind, trigflag, lockgate, and the
+| Modwerk form's mm_trig_muted) used to work out "silenced" from MUTE_STATE on its own. They now
+| test this one byte: the silenced tracks less F, plus the chain sources, less the SIDE-CHAIN key
+| tracks (p1_key). So they agree with `pre` and with each other, and a NEIGHBOR's own trigs drop
+| with its chain. It lags MUTE_STATE by at most one frame (0.36 ms), as `pre` itself does.
+|
+| CMASK: tracks whose machine is THRU or PICKUP (Modwerk #2537). Neither stops by itself, so DT-T
+| (ride the envelope) never silenced a THRU, and OTFX-T's note-off left it silent after an unmute
+| until its next trig. p1_edge gives them OTFX's dry cut in OTFX-T and DT-T: the input or loop
+| keeps running under a zero dry gain, the inserts ring, and an unmute is heard at once.
+|
+| Out: %d2 = the voice set (what p1_edge acts on), VSIL, CMASK, %d5's F mute bits. %d4/%d6/%a0 are
+| the caller's: saved here. The machine-type read is the recorder arm's (0x40005ff0).
+p1_nb:
+    lea     (-12,%sp),%sp
+    movem.l %d4/%d6/%a0,(%sp)
+    moveq   #0,%d0
+    move.b  CUR_PART,%d0
+    mulu.w  #0x18b2,%d0
+    movea.l DBPTR,%a0
+    adda.l  %d0,%a0
+    adda.l  #MACH_OFF,%a0               | the current Part's 8 machine-type bytes
+    moveq   #0,%d3                      | N: NEIGHBOR tracks
+    moveq   #0,%d4                      | C: THRU / PICKUP tracks
+    moveq   #7,%d1
+nb_type:
+    move.b  (0,%a0,%d1.l),%d0
+    cmpi.b  #3,%d0
+    bne.s   nb_nn
+    bset    %d1,%d3
+nb_nn:
+    cmpi.b  #2,%d0
+    beq.s   nb_c
+    cmpi.b  #4,%d0
+    bne.s   nb_nx
+nb_c:
+    bset    %d1,%d4
+nb_nx:
+    subq.l  #1,%d1
+    bpl.s   nb_type
+    move.b  %d4,CMASK
+    tst.l   %d3
+    bne.s   nb_chains
+    move.b  %d2,VSIL                    | no NEIGHBOR: the silenced set is the voice set
+    bra.s   nb_out
+nb_chains:
+    move.l  %d3,%d0
+    lsr.l   #1,%d0                      | F: bit t when track t+1 is a NEIGHBOR
+    move.l  MUTE_STATE,%d1
+    lsr.l   #8,%d1
+    and.l   %d0,%d1
+    andi.l  #0xff,%d1
+    lsl.l   #8,%d1
+    or.l    %d1,%d5                     | a muted F track: stock's own mute bit (heard: nothing)
+    move.l  %d0,%d1
+    or.l    %d3,%d1
+    not.l   %d1
+    and.l   %d2,%d1                     | V: silenced tracks with a voice of their own
+    not.l   %d0
+    and.l   %d0,%d2                     | T: silenced, less F (so NEIGHBORs only as chain ends)
+    move.l  %d3,%d4
+    and.l   %d2,%d4                     | the silenced chain ends
+    beq.s   nb_vsil
+    moveq   #7,%d0
+nb_end:
+    btst    %d0,%d4
+    beq.s   nb_next
+    move.l  %d0,%d6
+nb_src:
+    subq.l  #1,%d6
+    bmi.s   nb_next                     | nothing left of it
+    btst    %d6,%d3
+    bne.s   nb_src                      | another NEIGHBOR: keep walking left
+    bset    %d6,%d1                     | the chain's source voice is silenced
+nb_next:
+    subq.l  #1,%d0
+    bpl.s   nb_end
+nb_vsil:
+    or.l    %d1,%d2
+    move.b  %d2,VSIL                    | the hooks' set: T plus the chain sources
+    move.l  %d1,%d2                     | the voice set, for the rest of `pre`
+nb_out:
+    movem.l (%sp),%d4/%d6/%a0
+    lea     (12,%sp),%sp
     .ifdef SC_KEY
     bra     p1_key
     .else
@@ -287,7 +386,8 @@ pk_next:
     move.b  UNHELD,%d3                  | low byte; %d3's upper bytes go below
     not.l   %d3                         | -> held
     or.l    %d3,%d1                     | key tracks + held ones ...
-    and.l   %d2,%d1                     | ... that are silenced (8 bits) ...
+    mvz.b   VSIL,%d3                    | 0.2.5: the hooks' set, so a held NEIGHBOR (a chain
+    and.l   %d3,%d1                     | ... that are silenced (8 bits) ... end) stays held
     not.l   %d1
     move.b  %d1,UNHELD                  | (a held track stays held only while silenced)
     not.l   %d1                         | upper bytes back to 0
@@ -295,6 +395,9 @@ pk_next:
     or.l    %d1,%d5                     | ... get stock's own post-FX mute cut (OT's behaviour)
     not.l   %d0
     and.l   %d0,%d2                     | and the soft modes never see them
+    mvz.b   VSIL,%d3
+    and.l   %d0,%d3
+    move.b  %d3,VSIL                    | nor the trig hooks: a key track keeps its trigs
     bra     p1_edge
     .endif
 
@@ -306,7 +409,8 @@ pk_next:
 p1_hold:
     move.b  UNHELD,%d1
     not.l   %d1                         | -> held (low byte); the and.l clears the upper bytes
-    and.l   %d2,%d1                     | held tracks that are still silenced ...
+    mvz.b   VSIL,%d3                    | 0.2.5: the hooks' set (a held NEIGHBOR chain end)
+    and.l   %d3,%d1                     | held tracks that are still silenced ...
     not.l   %d1
     move.b  %d1,UNHELD                  | (a held track stays held only while silenced)
     not.l   %d1                         | upper bytes back to 0
@@ -336,7 +440,9 @@ p1_edge:
 |      hand, and it also explains v4's DT-T divergence, which this session first wrote off as
 |      alignment sensitivity.  Measure the BEHAVIOUR, not just the equality.
     clr.b   (SHADOW).l                      | DT-T: no note-off state to carry
-    bra     p1_done
+    mvz.b   CMASK,%d0                       | 0.2.5: a silenced THRU / PICKUP never ends on its
+    and.l   %d0,%d2                         | own: OTFX's dry cut (p1_nb, Modwerk #2537)
+    bra     p1_drycut
                                          | ⚠ THIS IS THE ONE INSTRUCTION THAT IS NOT FREE.
                                          | DT-T executes it (not taken) once per frame, and
                                          | one instruction per frame is enough to move this
@@ -439,6 +545,7 @@ p1_otfx:
 | a proxy for it.
 |
     clr.b   (SHADOW).l                      | like DT-T: no note-off state to carry
+p1_drycut:                                  | 0.2.5: DT-T and OTFX-T come here for THRU / PICKUP
     tst.l   %d2
     beq     p1_done
     .ifdef OTFX_PROBE
@@ -501,6 +608,16 @@ p1_oc_next:
     .endif
 
 p1_edge_ot:
+| 0.2.5: OTFX-T's note-off stops a THRU / PICKUP for good (no trig restarts it while silenced,
+| and after an unmute not until its next trig): those get OTFX's dry cut instead, every frame,
+| and leave the note-off path. dry_cut keeps every register.
+    mvz.b   CMASK,%d0
+    and.l   %d2,%d0
+    beq.s   p1_eo_notes
+    bsr     dry_cut
+    not.l   %d0
+    and.l   %d0,%d2
+p1_eo_notes:
     .endif
 | ---- shadow edge (always update the shadow) ----
     moveq   #0,%d1
@@ -547,6 +664,33 @@ p1_done:
     movem.l (%sp),%d0-%d3
     lea     (0x10,%sp),%sp
     jmp     BACK
+
+    .ifdef DT_MODE
+| 0.2.5: OTFX's dry cut (p1_otfx) for the tracks in %d0, for OTFX-T's THRU / PICKUP voices.
+| Zeroes +6/+10 of both ping-pong halves, as p1_otfx; every register kept.
+dry_cut:
+    lea     (-12,%sp),%sp
+    movem.l %d1/%a0-%a1,(%sp)
+    lea     0x80000110,%a0
+    lea     0x80000310,%a1
+    moveq   #0,%d1
+dc_loop:
+    btst    %d1,%d0
+    beq.s   dc_next
+    clr.w   (6,%a0)
+    clr.w   (10,%a0)
+    clr.w   (6,%a1)
+    clr.w   (10,%a1)
+dc_next:
+    lea     (64,%a0),%a0
+    lea     (64,%a1),%a1
+    addq.l  #1,%d1
+    cmpi.l  #8,%d1
+    bne.s   dc_loop
+    movem.l (%sp),%d1/%a0-%a1
+    lea     (12,%sp),%sp
+    rts
+    .endif
 
 | ============================ hook 2: FUN_40006844 (the real per-trig voice starter) ==========
 | Session ?? part 1 (HW-reported: DT did nothing at all; OT+FX's trig blip, believed fixed, was
@@ -610,24 +754,9 @@ mt_trig:
     .endif
 
 | ---- drop iff this track (d1, 0-7 -- FUN_40006820's own fan-out guarantees this) is silenced ----
-    move.l  %d1,%d0
-    addi.l  #8,%d0
-    move.l  MUTE_STATE,%d3
-    btst    %d0,%d3                     | muted (bit 8+track) ?
-    bne     mt_silenced
-    tst.b   SOLO_BYTE                   | anything soloed at all ?
+    btst    %d1,VSIL                    | 0.2.5: `pre`'s set (p1_nb): mute, solo, NEIGHBOR chain, less SIDE-CHAIN key
     beq     mt_pass
-    move.l  %d3,%d0
-    andi.l  #0xff,%d0
-    beq     mt_pass                     | nothing soloed -> let it through
-    btst    %d1,%d3                     | this track soloed (bit track) ?
-    bne     mt_pass                     | soloed -> let it through
-| fallthrough: solo active + this track not soloed -> silence it
 mt_silenced:
-    .ifdef SC_KEY
-    btst    %d1,KEYMASK                 | Session 116: a SIDE-CHAIN KEY track keeps its trigs (see p1_key)
-    bne.s   mt_pass
-    .endif
     move.l  (%sp)+,%d3                  | restore our own scratch
     move.l  (%sp)+,%d2                  | restore FUN_40006820's saved D2 (its loop counter)
     movea.l (%sp)+,%a2                  | restore FUN_40006820's saved A2 (its self-address)
@@ -701,25 +830,9 @@ mt_rebind:
     .endif
 
     move.l  (0x40,%sp),%d0               | track (same stack slot the caller already used)
-    addi.l  #8,%d0
-    move.l  MUTE_STATE,%d1
-    btst    %d0,%d1                      | muted (bit 8+track) ?
-    bne     mr_silence
-    tst.b   SOLO_BYTE                   | anything soloed at all ?
+    btst    %d0,VSIL                     | 0.2.5: `pre`'s set (p1_nb): mute, solo, NEIGHBOR chain, less SIDE-CHAIN key
     beq     mr_pass
-    move.l  %d1,%d0
-    andi.l  #0xff,%d0
-    beq     mr_pass                      | nothing soloed -> let it through
-    move.l  (0x40,%sp),%d0
-    btst    %d0,%d1                      | this track soloed (bit track) ?
-    bne     mr_pass                      | soloed -> let it through
-| fallthrough: solo active + this track not soloed -> silence it
 mr_silence:
-    .ifdef SC_KEY
-    move.l  (0x40,%sp),%d0               | Session 116: a SIDE-CHAIN KEY track keeps its trigs (see p1_key)
-    btst    %d0,KEYMASK
-    bne.s   mr_pass
-    .endif
     jmp     MR_BACK                      | skip BOTH arena-pointer writes for a silenced track
 
 mr_pass:
@@ -1065,24 +1178,9 @@ dt_trig:
                                          | -- see below).
     .endif
 
-    move.l  %d3,%d2
-    addi.l  #8,%d2
-    move.l  MUTE_STATE,%d1
-    btst    %d2,%d1                     | muted (bit 8+track) ?
-    bne     dt_silence
-    tst.b   SOLO_BYTE                   | anything soloed at all ?
+    btst    %d3,VSIL                    | 0.2.5: `pre`'s set (p1_nb): mute, solo, NEIGHBOR chain, less SIDE-CHAIN key
     beq     dt_pass
-    move.l  %d1,%d2
-    andi.l  #0xff,%d2
-    beq     dt_pass                     | nothing soloed -> let it through
-    btst    %d3,%d1                     | this track soloed (bit track) ?
-    bne     dt_pass                     | soloed -> let it through
-| fallthrough: solo active + this track not soloed -> silence it
 dt_silence:
-    .ifdef SC_KEY
-    btst    %d3,KEYMASK                 | Session 116: a SIDE-CHAIN KEY track keeps its trigs (see p1_key)
-    bne.s   dt_pass
-    .endif
     moveq   #0,%d0                      | what the handler would have returned, doing nothing
     jmp     DT_BACK                     | DROP THE TRIG: the handler never runs
 
@@ -1166,24 +1264,9 @@ fresh_bind:
     bhi     fb_pass                     | likewise -- it never masks a trig.
     .endif
 
-    move.l  %d1,%d0
-    addi.l  #8,%d0
-    move.l  MUTE_STATE,%d2
-    btst    %d0,%d2                     | muted (bit 8+track) ?
-    bne     fb_silence
-    tst.b   SOLO_BYTE                   | anything soloed at all ?
+    btst    %d1,VSIL                    | 0.2.5: `pre`'s set (p1_nb): mute, solo, NEIGHBOR chain, less SIDE-CHAIN key
     beq     fb_pass
-    move.l  %d2,%d0
-    andi.l  #0xff,%d0
-    beq     fb_pass                     | nothing soloed -> normal dispatch
-    btst    %d1,%d2                     | this track soloed (bit track) ?
-    bne     fb_pass                     | soloed -> normal dispatch
-| fallthrough: solo active + this track not soloed -> silence it
 fb_silence:
-    .ifdef SC_KEY
-    btst    %d1,KEYMASK                 | Session 116: a SIDE-CHAIN KEY track keeps its trigs (see p1_key)
-    bne.s   fb_pass
-    .endif
     jmp     FB_EPILOGUE                 | skip the fresh bind + FUN_4000672c entirely
 
 fb_pass:
@@ -1379,41 +1462,72 @@ trigflag:
     subq.l  #1,%d0                    | part 18 addendum 12: act only for { OT+FX, DT }.
     cmpi.l  #1,%d0                    | MUTE MODE == OT (or unset) -> byte-for-byte stock;
     bhi     tf_pass                   | OTFX (3) too -- its trigs must reach the DSP normally.
-    move.l  MUTE_STATE,%d0
-    lsr.l   #8,%d0                    | mute bits 8..15 -> 0..7, so %d4 indexes them directly
-    btst    %d4,%d0                   | this track muted ?
-    bne     tf_sil 
-    tst.b   SOLO_BYTE                   | anything soloed at all ?
-    beq     tf_pass
-    move.l  MUTE_STATE,%d0
-    andi.l  #0xff,%d0
-    beq     tf_pass                   | nothing soloed -> normal
-    btst    %d4,%d0                   | this track soloed ?
-    beq     tf_sil                    | not soloed while something is -> silenced
+    btst    %d4,VSIL                  | 0.2.5: `pre`'s set (p1_nb): mute, solo, NEIGHBOR chain, less SIDE-CHAIN key
+    bne     tf_skip                   | silenced: stock's own "no trig this frame" exit
     .endif
 tf_pass:
     jmp     TF_BACK
 tf_skip:
     jmp     TF_SKIP
+
+| ==== hook 16 (0.2.5, 2026-12-02): 0x400a2d7c (A SILENCED TRACK'S STEP LEAVES ITS LOCKS ALONE) ====
+| Modwerk #2502: in DT-T a muted track's sounding note changed pitch at each later trig. The
+| sequencer's tick calls the per-step handler 0x4009d1e8 (track, bank, pattern, step, part) for
+| every due step of every audio track, with no mute check (NOTES Session 58 part 18 /
+| Session 78): it copies the step's 32 lock bytes -- or the Part's value where a byte is 0xFF --
+| into the track's live set, and the voice DT-T lets ring follows them. The trig hooks drop the
+| new note but never this. So in OTFX-T and DT-T a silenced track's step is not handed to the
+| handler at all: what the track plays keeps the values of the last step it played, and the
+| first step after an unmute applies its own locks as stock does. OTFX (3) keeps stock's
+| behaviour, as for every other trig.
+|
+|     0x400a2d7c  move.l %d5,-(%sp)          <- the 5th argument push, displaced (%d5 = track)
+|     0x400a2d7e  jsr    %pc@(0x4009d1e8)    <- displaced
+|     0x400a2d82  mvz.b  0x8000668d,%d0      <- back here; `lea (20,%sp),%sp` follows at 0x400a2d88
+|
+| Detour 6 B. The stack is stock's on both paths (the push is replayed before the test), and the
+| handler is a C function (d0/d1/a0/a1 scratch, d0 reloaded at 0x400a2d82), so the skip leaves
+| nothing the caller reads. The 50 ms arm after it (0x400a2d8c..) still runs, as stock.
+| Neighbours: Modwerk's Play Modes detours 0x400a2d6a..70, octabam's Drummer 0x400a2d82: neither
+| overlaps. %d5 is checked against 8 (a track 8+ would read VSIL's bit modulo 8).
+    .equ LG_HANDLER, 0x4009d1e8
+    .equ LG_BACK,    0x400a2d82
+    .global lockgate
+lockgate:
+    move.l  %d5,-(%sp)                  | displaced 1: the handler's first argument (track)
+    .ifndef ALWAYS_ON
+    move.l  GATE,%d0
+    subq.l  #1,%d0
+    cmpi.l  #1,%d0
+    bhi.s   lg_run                      | not OTFX-T / DT-T: stock
+    .endif
+    cmpi.l  #8,%d5
+    bcc.s   lg_run
+    btst    %d5,VSIL                    | silenced (p1_nb's set, less SIDE-CHAIN key tracks)?
+    bne.s   lg_skip
+lg_run:
+    jsr     LG_HANDLER                  | displaced 2
+lg_skip:
+    jmp     LG_BACK
     .ifdef SC_KEY
-tf_sil:
-    btst    %d4,KEYMASK                 | Session 116: a SIDE-CHAIN KEY track keeps its trigs (see p1_key)
-    bne.s   tf_pass
-    bra.s   tf_skip
 
 | Session 116: SIDE-CHAIN KEY tracks, rebuilt every frame by p1_key (RAM: the cave is loaded to
 | SDRAM with the image, like DIRECT JUMP's DJ_MODE). 0 until the first active-mode frame.
 | UNHELD is word-aligned with SHADOW right after it: `pre`'s OT branch clears both with one
 | clr.w (2026-11-03), the instruction count OT had.
-    .balign 2
+    .balign 4
 UNHELD: .byte 0xff                      | NOT held (inverted): held tracks keep the post-FX cut (p1_key / p1_hold)
 SHADOW: .byte 0                         | see the note below
-KEYMASK: .byte 0
+VSIL:   .byte 0                         | 0.2.5: the trig hooks' silenced set (p1_nb)
+KEYMASK: .byte 0                        | `pre`'s OT branch clears these four with one clr.l
+CMASK:  .byte 0                         | 0.2.5: THRU / PICKUP tracks (p1_nb)
     .else
-    .set    tf_sil, tf_skip             | no SIDE-CHAIN: the silenced branches are stock's skip, as before
-    .balign 2
+    .balign 4
 UNHELD: .byte 0xff                      | as above, without key tracks (p1_hold; 2026-11-03)
 SHADOW: .byte 0                         | see the note below
+VSIL:   .byte 0                         | 0.2.5 (p1_nb)
+        .byte 0                         | KEYMASK's place: the OT branch's clr.l covers it
+CMASK:  .byte 0                         | 0.2.5 (p1_nb)
     .endif
 
 | SHADOW: `pre`'s per-frame "silenced" set, here in the unit (RAM, like KEYMASK) since
