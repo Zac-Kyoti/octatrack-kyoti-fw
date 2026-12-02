@@ -41120,7 +41120,12 @@ bus error = a frozen OS. Not run on the unit.
 **Fix.** `0x400254F8` dropped from both BASE_SITES (23 operands now), `BANKS_END_SITE` asserted out of the list;
 `seal()` (kyoti_status.py STOCK_TABLES) refuses any image that changes `0x400254f8..0x400254fe`. Rebuilt all 7
 (`KYOTI_ALLOW_WIP=1`): against each FINAL only bytes inside the operand `0x400254fa..fd` differ (length, payload,
-everything else identical); every one leaves the walk after 16 banks. **WIP, not flashed, not promoted.**
+everything else identical); every one leaves the walk after 16 banks.
+
+**PROMOTED FINAL (the author's word, same day)** after KYOTI V1.8BC (`.bin` `72036b32…`, mainos `f265cfb3…`) ran PURGE
+SAMPLES on the unit with no crash or stall. Pins (mainos): V1.8 `66a17548…`, V1.8C `946e34d2…`, V1.8BC `f265cfb3…`,
+CLYPS `c3d70c41…`; RELOAD unit `0c799ca6…` / feature image `086c7ee9…`; VARISPEED_EMUS `b6d534f3…` / `0f98552c…`;
+BLACKPYRAMIDS_303 `06fc1d3f…` / `950b77b0…`. All seven re-sealed without `KYOTI_ALLOW_WIP`.
 
 **Copied-code drift.** `tools/refs/vendored.py`: each file we copied from octabam (loader.S, pack.py, depack.py, the
 arena facts in both dram.py, ot303's loader) with the upstream path and the commit it was last reviewed at (now octabam

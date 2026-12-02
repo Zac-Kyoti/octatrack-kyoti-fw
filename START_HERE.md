@@ -158,6 +158,14 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-01: PURGE SAMPLES fix PROMOTED FINAL** (the author's word, after KYOTI V1.8BC ran PURGE SAMPLES on the
+  unit): our DRAM loader (`tools/dram/dram.py`, `tools/ot303/dram.py`) no longer moves `0x400254f8`, the end of
+  PURGE SAMPLES' bank walk (octabam a49a38de); `seal()` refuses any image that does. Re-pinned, each only that operand
+  changed: V1.8 `66a17548…`, V1.8C `946e34d2…`, V1.8BC `f265cfb3…`, CLYPS `c3d70c41…`, RELOAD unit `0c799ca6…` / image
+  `086c7ee9…`, VARISPEED_EMUS unit `b6d534f3…` / image `0f98552c…`, BLACKPYRAMIDS_303 unit `06fc1d3f…` / image
+  `950b77b0…`. The pins quoted in older entries below are the previous finals. `tools/refs/vendored.py` now tracks every
+  file copied from octabam (builds refuse on unreviewed upstream changes; `refresh.sh` runs it daily). NOTES 2026-12-01
+  (`purge-fix`).
 - **2026-12-01: CLYPS 2 PROMOTED FINAL: CLYPS, KYOTI V1.8C and V1.8BC** (the author's word, after `KY18BCC2AE`
   passed on the unit, an MKI). Pins (mainos): V1.8BC `d11cc242…` (= the flashed `KY18BCC2AE`, byte for byte), V1.8C
   `fbe224bc…`, CLYPS `9a2aa761…` (= `KY18CC2-AE` / `CLYPSC2-AE`, emulator-gated, the same Clyps code, not flashed as

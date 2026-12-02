@@ -140,6 +140,12 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-01, PURGE SAMPLES fix (the author's word):** KYOTI V1.8 / V1.8C / V1.8BC, CLYPS,
+  RELOAD_FROM_PROJECT, VARISPEED_EMUS, BLACKPYRAMIDS_303. Each differs from its previous final only in the 4 bytes of
+  PURGE SAMPLES' bank-walk end (`0x400254fa`), which the DRAM loader had moved: PURGE SAMPLES walked off the end of RAM
+  and froze. What was confirmed on the unit (an MKI): KYOTI V1.8BC (`.bin` `72036b32…`, mainos `f265cfb3…`), PURGE
+  SAMPLES ran on a project and the unit kept working. The other six were checked in the emulator (the walk ends after
+  16 banks), not flashed as such. **Check after any build with DRAM code: PURGE SAMPLES on a copy of a project.**
 - **PROMOTED FINAL 2026-12-01 (the author's word, after `KY18BCC2AE` passed on the unit):** CLYPS 2 -- CLYPS, KYOTI
   V1.8C and V1.8BC. What was confirmed on the unit (an MKI): KYOTI V1.8BC as `KY18BCC2AE` (mainos `d11cc242…`, the
   final's byte for byte; the name is applied at the wrap): the walk-through below, parts A-P (P emulator only). KYOTI
