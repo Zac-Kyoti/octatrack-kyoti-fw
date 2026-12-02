@@ -9,6 +9,13 @@ Choose what muting an audio track does, in **PERSONALIZE → MUTE MODE**:
 | **OTFX-T** | as OTFX, and new trigs are suppressed |
 | **DT-T** | a Digitakt-style mute: the sounding note plays out on its own amp envelope, only new trigs are suppressed |
 
+In OTFX-T and DT-T a muted track's trigs are ignored completely: they neither play nor change
+the sound that is still ringing (no pitch or other parameter lock reaches it). A THRU or PICKUP
+track, which never stops by itself, gets OTFX's cut in OTFX-T and DT-T too: the dry sound drops, its
+effects ring out, and unmuting brings it straight back. A NEIGHBOR chain mutes as on stock:
+mute it from its last track (the whole chain follows the MUTE MODE), and muting an earlier track
+of the chain does nothing.
+
 Default **OT**, so a freshly flashed unit behaves as stock. The setting survives
 power-off; an OS upgrade resets it with the rest of PERSONALIZE.
 
@@ -16,7 +23,7 @@ power-off; an OS upgrade resets it with the rest of PERSONALIZE.
 
 | file | what it is |
 |---|---|
-| `manifest.py` | the octabam module declaration — two linked units, six `jmp` detours, three grown tables, four pokes |
+| `manifest.py` | the octabam module declaration — two linked units, seven `jmp` detours, three grown tables, four pokes |
 | `patch_softmute.s` | the mute behaviour (unit `mm_softmute`) |
 | `patch_mutemode.s` | the PERSONALIZE row: label, getter, setter (unit `mm_menu`) |
 
@@ -33,6 +40,11 @@ with no symbols defined (`DT_MODE`, the four-mode build, is the source default).
 | `0x4000d498` | `move.l %d0,-(%sp); move.l %d3,-(%sp); jsr (%a0)` — trig dispatch | `dt_trig` |
 | `0x40006820` | the fresh-voice bind's prologue (8 B) | `fresh_bind` |
 | `0x40004c72` | `moveq #3,%d0; and.l %d1,%d0; beq` — per-trig flag bits | `trigflag` |
+| `0x400a2d7c` | `move.l %d5,-(%sp); jsr 0x4009d1e8` — the sequencer's per-step lock apply | `lockgate` |
+
+`pre` works out, once a frame, which tracks are silenced for the trig hooks (`VSIL`: mute and
+solo, NEIGHBOR chains, less SIDE-CHAIN key tracks) and which are THRU or PICKUP (`CMASK`, from
+the current Part's machine types); every hook tests `VSIL`.
 
 **State:** `0x800000dc` (0 = OT), a free PERSONALIZE word. To survive power-off, the boot
 `ANDY` battery restore is widened from `pea 0x64` to `pea 0x70` at `0x4001f322`,
@@ -58,7 +70,7 @@ A build setting, store `kyoti.mute-modes`, picks where octabam links the two uni
 | PLACE | units |
 |---|---|
 | `CAVE` (default) | the ColdFire free region, as before; the image is bit-identical to the build without the setting (`test/mute-modes`) |
-| `DRAM` | octabam's platform runtime, as `rl3` and `dj7`; each unit is still re-linked at `0x400d7400` / `0x400d7800` and compared with the author's bytes |
+| `DRAM` | octabam's platform runtime, as `rl3` and `dj7`; each unit is still re-linked at `0x400d7400` / `0x400d7880` and compared with the author's bytes |
 
 A remix pins it: `settings={("kyoti.mute-modes", "PLACE"): Pin("DRAM")}`. The three
 PERSONALIZE tables are placed by the build either way. `tools/build_mute_modes.py`
@@ -74,3 +86,8 @@ image and the KYOTI V1.0 combined image.
 DIRECT_JUMP_KYOTI): both units re-linked at their octabam addresses match the author's
 build at `0x400d7400` / `0x400d7800`, and the image changes the same stock sites as the
 standalone build. It has not been flashed in an octabam image.
+
+**0.2.5 (NEIGHBOR chains, THRU / PICKUP, muted trigs' locks):** emulator only so far. Route A
+(`tools/emu_mm_chains.py`): the chain, solo and THRU cases per mode. The DSP port
+(`tools/emu_mm_dtt_renders.py`, the factory OT DEMO): a DT-T tail keeps the pitch of the step it
+played, where the previous version followed every later step's PTCH lock.

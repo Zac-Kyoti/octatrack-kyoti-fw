@@ -53,7 +53,9 @@ def stage():
     sys.path.insert(0, str(OCTABAM / "tools"))
     import toolpath  # noqa: F401
     import emu_rtos as er
-    audio = [f"{p}:AUDIO/ELEKTRON/{p.name}" for p in sorted((KYOTI / "AUDIO" / "ELEKTRON").glob("*.WAV"))]
+    audio = [f"{p}:AUDIO/ELEKTRON/{p.name}" for p in sorted((KYOTI / "AUDIO" / "ELEKTRON").iterdir())
+             if p.suffix.lower() == ".wav" and not p.name.startswith("._")]
+    assert len(audio) == 25, f"expected the demo's 25 samples, found {len(audio)}"
     img, _ = er.stage_project(str(DEMO), "OCTABAM", "RIG", tree=str(OUT / "_tree"), audio=audio)
     OUT.mkdir(parents=True, exist_ok=True)
     card.write_bytes(img)
@@ -120,7 +122,7 @@ def main():
             gone = next((i for i, v in enumerate(lev) if i > 5 and v < -80), None)
             late = [round(v) for v in lev[gone:]] if gone is not None else []
             print(f"  T3's level every 100 ms (dBFS): {[round(v) for v in lev[:gone + 5 if gone else 60]]}")
-            check(gone is not None, "tail: the muted DT-T tail rings to its end")
+            check(gone is not None and max(lev[:gone]) > -40, "tail: the muted DT-T tail is heard, then rings to its end")
             check(gone is not None and max(late) < -60, "tail: no later trig sounds once it has ended")
     print(f"\n{'ALL PASS' if not fails else f'{len(fails)} FAIL'}")
     sys.exit(1 if fails else 0)

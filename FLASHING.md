@@ -520,6 +520,20 @@ quick check for each:
 
 - **MUTE_MODES** — PERSONALIZE → MUTE MODE → `OTFX`. Mute a track playing through a
   reverb: the dry sound cuts, the tail rings out, and unmuting picks up in time.
+  **0.2.5 (WIP, 2026-12-02: NEIGHBOR chains, THRU / PICKUP, a muted trig's locks).** One project,
+  playing: T1 a long sample (a pad, or AMP HOLD long) with different PTCH locks on its trigs; T3 a
+  THRU with a synth on its inputs and a DELAY; T5 a sample, T6 a NEIGHBOR with a DELAY.
+  1. DT-T, mute T1 right after a trig: what rings keeps its pitch to the end (0.2.4 stepped through
+     the later trigs' PTCH locks). Unmute: the next trig plays with its own lock.
+  2. DT-T, mute T3 (THRU): the dry input cuts at once and the DELAY rings out; unmute: the input is
+     back at once. The same in OTFX-T (0.2.4: silent until T3's next trig). A PICKUP loop, likewise.
+  3. Each of OTFX, OTFX-T, DT-T: mute T6 (the NEIGHBOR): T5's sound follows the mode (OTFX: dry cut,
+     both DELAYs ring; OTFX-T: it fades, no new trigs; DT-T: it rides out, no new trigs). Mute T5
+     alone: nothing changes, as on stock. Solo T6: the chain plays.
+  4. Nothing else moved: a plain sample track in each mode as before; OT exactly as stock; with
+     SIDE-CHAIN, a muted KEY track keeps ducking in every mode.
+  5. Modwerk #2504 (not reproduced in the emulator): DT-T, a long-tail sample muted after a trig and
+     left to end; the later trigs stay silent. If one plays, note the sample and its AMP settings.
 - **DIRECT_JUMP_KYOTI** — hold `[PTN]`, tap `[YES]` → toast `ON`. While playing, cue
   another pattern: it takes over on the next step, in time with the metronome.
 - **SIDECHAIN_COMPRESSOR** — COMPRESSOR on a track, page 2 (`RMS MON KEY KGN KBAS KWID`) →

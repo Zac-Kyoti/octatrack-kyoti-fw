@@ -41238,3 +41238,42 @@ changed since 4be0188, so the seven images that carry it were rebuilt and re-pin
 those builders write (CLYPS), seal without `KYOTI_ALLOW_WIP`: VARISPEED unit `979725b5…` / image `194c93e0…`,
 VARISPEED_EMUS unit `afc1c602…` / image `d6fa4542…`, KYOTI V1.8 `0205e101…`, V1.8C `f11f6248…`, V1.8BC `236eda34…`
 (syx VARISPEED `8678f352…`, VARISPEED_EMUS `a8880e15…`, V1.8 `f62fe0b6…`, V1.8C `9b669cde…`, V1.8BC `bb73a8a8…`).
+
+## 2026-12-02 (`mm-025`, MUTE_MODES) — 0.2.5: NEIGHBOR chains, THRU / PICKUP, a muted trig's locks (WIP, not flashed); PR #5 reviewed
+
+**PR #5 (Jannik, 0.2.4: rest while MUTE MODE is OT, Modwerk form only) reviewed OK** and merged into this branch
+(72d115f; the GitHub PR stays open until the author's MKI listen). Plain/SC_KEY units byte-identical; `mm_restore`
+runs on module_tick, which never rests and runs before rest_poll, so a saved mode survives a power cycle. Already on
+Modwerk as 0.2.4-experimental (#2172, package 7542f10c = this commit's build). Resting cannot apply to the flashed
+forms (no loader); their OT paths cost +253 instr/frame p99 (cf-hotpath audit). SC's `sc_norm` (+0.4 at rest on
+Modwerk) is exempt there as an effect: parked.
+
+**0.2.5, every form.** (1) Modwerk #2002: `pre`'s new p1_nb reads the current Part's machine types
+([0x46c82456] + [0x80000003]*0x18b2 + 0x8eda2 + t): a track feeding a NEIGHBOR keeps stock's mute bit (heard:
+nothing); a silenced chain end (a NEIGHBOR not feeding another) silences its chain's source voice; solo follows.
+(2) VSIL: the trig hooks' silenced set, one byte, published by `pre` (less SIDE-CHAIN keys); mt_trig, mt_rebind,
+dt_trig, fresh_bind, trigflag and mm_trig_muted test it instead of re-deriving MUTE_STATE (they agree now, and
+each call is cheaper; ≤1 frame lag). (3) Modwerk #2537: CMASK = THRU / PICKUP; OTFX-T and DT-T give them OTFX's dry
+cut (dry_cut), as neither ends by itself: DT-T never silenced a THRU, OTFX-T's note-off left it silent after an
+unmute until its next trig. (4) Modwerk #2502: hook 16 `lockgate` at 0x400a2d7c (`move.l %d5,-(%sp); jsr
+0x4009d1e8`): in OTFX-T / DT-T a silenced track's step is not handed to the per-step lock apply, which runs for
+EVERY step of every track (not only trig steps) and copied locks into the riding voice (Session 58 part 18 had
+found it unconditional; the hook-15 fix had covered the re-attack, not this). Free site: Play Modes detours
+0x400a2d6a, octabam's Drummer 0x400a2d82. Units: plain 996 → 1114 B (standalone mm_menu → 0x400d7880), SC_KEY
+1106 → 1198 B; KYOTI cave 436-444 B left.
+
+**Emulator.** tools/emu_mm_chains.py (route A, OT DEMO's THRU T8 + a NEIGHBOR made in RAM): ALL PASS.
+tools/emu_mm_dtt_renders.py (ot_emu --dsp, the DEMO staged with its 25 samples; T8 is the DEMO's master track, so
+never muted): **#2502 reproduced on the FINAL** (a muted DT-T tail cycles 953/474/668/581 Hz with T2's PTCH locks
+on A12) **and fixed** (holds 947 Hz). **#2504 NOT reproduced** on either (A05 T3, HEAVEN: rings ~4 s, then
+silent through later trigs): candidates the Modwerk form's ev_voice_bind path or Repitch (in the reporter's set).
+Traps met: ot_emu `--step` poke values need `0x` (base-0 parse: "fb" = 0); route A leaves the sequencer on an
+empty pattern record until `seq_select_live`; route A loads no samples, so increments never move; muting T8 in
+the DEMO silences everything (master track); `stage_project` wipes the shared clone's out/_emu_rtos_tree (give it
+a tree of your own).
+
+**Builds (WIP, not flashed):** MUTE_MODES mainos 93e992ab… (syx ee88e550…), KYOTI V1.8 f18b99cb… (syx
+2a3e8e00…), V1.8C 34fcb5ac… (syx 710012de…), V1.8BC 13f2b178… (syx 645f2678…). Octabam references re-pinned
+(plain 137ff1fe… @0x400d7400, menu 0b11eb9b… @0x400d7880, SC_KEY 8f32976b… @0x400d6d38). Follow-up for the BP
+session: read VSIL in control.c's mm_drops (reference/handoffs/MM025_BP_VSIL_HANDOFF.md). Hardware checklist:
+FLASHING §4 MUTE_MODES "0.2.5".
