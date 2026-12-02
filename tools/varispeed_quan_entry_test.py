@@ -53,6 +53,9 @@ slot 2 / 5, VM_m = THRU's / NEIGHBOR's slot byte; "park" below is VP, the rememb
   final_vari  a project saved by FINAL VARISPEED (VARISPEED_EMUS for an EMUS image) on VARI, QUAN 3/2: loaded
               here its NEIGHBOR park moves into VP (NEIGHBOR cleared); BEAT: PTCH +12; VARI again: 3/2
   final_off   the same saved off VARI (FINAL leaves a value in its park): VARI enters at 1/1
+octabam#1337 (2026-12-01: rp_migrate wrote 0x50 over every octabam machine's signature but BLACKPYRAMIDS_303's):
+  sig_keep    T1 signed 'W','V',1 (WAVE's) in NEIGHBOR page 1, first sight: all six bytes kept
+  bc_mark     a V1.8BC FINAL park over BLACKPYRAMIDS_303's mark (byte 0 20, parked knobs behind): 0x50 back
 """
 import argparse, concurrent.futures as cf, json, os, pathlib, shutil, subprocess, sys
 
@@ -361,6 +364,24 @@ def case_run(name, img, rpp, vem, outd):
             x = t1(parts, 1)
             r.eq("VARI: TSTR / QUAN / VP / old park", (x["tstr"], x["slot"], x["park"], x["old"]), (4, 64, 76, 0))
             r.eq("QUAN reads", LAB[bucket(x["slot"])], "1/1")
+    elif name in ("sig_keep", "bc_mark"):
+        # octabam#1337: every octabam machine signs a FLEX track in NEIGHBOR page 1 bytes 0..2 (WAVE 'W','V',1),
+        # which rp_migrate's STATIC pass read as BLACKPYRAMIDS_303's bytes with a V1.8BC park in byte 0 and
+        # overwrote with the voice's mark 0x50 (the track then FLEX). sig_keep: a signature stays, all six
+        # bytes as poked. bc_mark: a real V1.8BC park over the mark (byte 0 not printable, the parked knobs
+        # behind it) still gets the mark back.
+        nb = O_P1 + 18
+        six = [0x57, 0x56, 1, 0, 0, 0] if name == "sig_keep" else [20, 70, 40, 10, 5, 3]
+        pb, sh = DB + 0x8ed80 + PSTRIDE, SHADOW + PSTRIDE
+        pokes = [b(base + nb + i, v) for i, v in enumerate(six) for base in (pb, sh)]
+        f = Flow()
+        f.wait(1000)
+        f.poke([b(rpp, 0xff), b(rpp + 1, 0xff)])                         # T1 forgotten: first sight again
+        f.tap("T2"); f.tap("T1"); f.tap("SRC"); f.wait(1500)
+        parts, live, prev, rows = run(name, img, rpp, d, "otdemo", f, pokes)
+        got = list(parts[1][nb:nb + 6])
+        want = six if name == "sig_keep" else [0x50] + six[1:]
+        r.eq("T1 NEIGHBOR page-1 bytes 0..5", got, want)
     elif name in ("reload", "power"):
         f = Flow()
         f.vari(); f.quan(3); f.beat(); f.vari()
@@ -387,7 +408,7 @@ def case_run(name, img, rpp, vem, outd):
 
 
 CASES = ["ptch0", "p12", "m5", "mem32", "legacy", "forgot", "stale", "auto", "partsw", "st_p12", "st_mem32",
-         "reload", "power", "midi", "mem_reload", "mem_power", "final_vari", "final_off"]
+         "reload", "power", "midi", "mem_reload", "mem_power", "final_vari", "final_off", "sig_keep", "bc_mark"]
 # the FINAL builds a project of the migration cases is saved by (the main checkout's out/, read only)
 FINAL_IMG = {False: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED/mainos_varispeed.bin",
              True: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED_EMUS/mainos_varispeed_emus.bin"}

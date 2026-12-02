@@ -41144,3 +41144,34 @@ Baseline on the current copy: `port_pattern_led.py` 17 s and `emu_pattern_led.py
 The author's rule: fetch and build current octabam/Modwerk tooling when a task needs it, not as a standing sync
 (CLAUDE.md, the sync bullet). `~/Documents/octabam` (module PR work) is 1,488 commits behind (29 Oct); its PRs are cut
 from origin/main worktrees, but its shared `vendor/` and `.venv/` date from then. Trial clone removed.
+
+## 2026-12-01 (`vs-sig-guard`, varispeed) — octabam#1337: VARISPEED wrote 0x50 over octabam machines' signatures; Sam's fix (#6) landed
+
+**Report (Sam, sambanks/octabam#1337, v0.6.2 = VARISPEED pin e525f92):** a WAVE track became FLEX at the end of the first
+pattern cycle. **Cause:** `rp_swap_m` runs `rp_migrate` at a track's first sight for both machine views. `rp_bpt` kept
+VARISPEED off BLKPYRAMD's `'O','T',1` only, and every octabam machine signs the same NEIGHBOR page-1 bytes 0..2 (OCTA-303
+`TB`, CX OSC `CX`, WAVE `WV`, DRUMMER `DR`, ANALOG BD `AB`, version 1). On the STATIC pass the non-zero bytes 1..2 sent
+`rp_migrate` into its BLACKPYRAMIDS_303 branch (the V1.8BC repair: "byte 0 is neither the mark nor 'O','T',1, so it is a park
+written over the mark"), which wrote 0x50 over byte 0: `'W','V',1` -> `'P','V',1`, no signature, plain FLEX. Standalone
+images were never hit (BLKPYRAMD is their only signed machine), the octabam remixes (`octabam`, `-verbs`, `-bus`) were.
+Octabam reverted the pin to 9b2e35a (#1336).
+
+**Fix = Sam's PR Zac-Kyoti/octatrack-kyoti-fw#6 (ae577ec, 38a8dc7), fast-forwarded onto main:** `rp_bpt` matches any
+machine's signature by shape (FLEX; byte 2 = 1; byte 0 'A'..'Z' but not 'P' = BLKPYRAMD's park mark; byte 1 'A'..'Z'),
+so `rp_swap_m` / `rp_gate_m` / `pgx` / `vh_srcpaste` keep off every machine's track (also no VARI on WAVE's COMP, which
+sits in FLEX's TSTR byte). Octabam enforces the same shape for new machines (sambanks/octabam#1338). Residual (Sam's): a
+V1.8BC FINAL park 65..90 over the mark with parked PTCH 65..90 and parked CUT 1 matches the shape and is left alone.
+An alternative guard inside `rp_migrate` only (octabam's older printable-ASCII rule) was written first and dropped for it:
+it left the VARI gate on machine tracks and disabled most of the V1.8BC repair (out/own-migrate-guard.patch, not kept).
+
+**Follow-up commit (ours):** `octabam-modules/varispeed-emus/manifest.py` reference 25de0d63… -> 82091d3c… (Sam could not
+build VARISPEED_EMUS: it needs refs/octabam's dsp_modmap); `tools/varispeed_quan_entry_test.py` cases `sig_keep` (T1
+FLEX + `'W','V',1`, first sight forced: all six bytes kept) and `bc_mark` (byte 0 = 20 over parked knobs: 0x50 back);
+module README line.
+
+**Checked (emulator, ot_emu from the emus-guard worktree, OTDEMO):** FINAL VARISPEED fe4e7f50 `sig_keep` FAIL
+`[80,86,1,0,0,0]` (the bug reproduced), `bc_mark` pass. PR build (VARISPEED edad417b…): 9/9 (sig_keep, bc_mark, ptch0,
+p12, mem32, legacy, partsw, st_p12, switch); VARISPEED_EMUS (b3a2a648…): 4/4 (sig_keep, bc_mark, legacy, p12). Octabam
+references: plain b9a6bf09…, vem_bp 6d184e74… (Sam's, matched by build_varispeed.py), EMUS 82091d3c…. **Not checked:**
+a unit; the KYOTI forms (V1.8 / V1.8C / V1.8BC and VARISPEED / VARISPEED_EMUS are WIP builders again until the author
+re-promotes; their behaviour only differs on signed non-BLKPYRAMD tracks, which standalone images never make).
