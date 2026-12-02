@@ -2676,8 +2676,8 @@ db_mach:
 
 | d1 = track, d2 = machine (0 ST / 1 FL) -> d0 = 1 when that machine's own Part bytes
 | put the track on VARI: TSTR 4, or AUTO with the bound sample's TSMODE 4, and that
-| sample's BPM x 24 in 720..7200; never on a BLKPYRAMD track (rp_bpt: its FLEX TSTR byte
-| is the voice's VOL). Keeps everything but d0.
+| sample's BPM x 24 in 720..7200; never on a machine's track (rp_bpt: a BLKPYRAMD track's FLEX
+| TSTR byte is the voice's VOL, a WAVE track's its COMP). Keeps everything but d0.
 rp_gate_m:
         lea     -16(%sp),%sp
         movem.l %d1/%d3/%a0-%a1,(%sp)
@@ -2691,7 +2691,7 @@ rp_gate_m:
 rp_gate_blk:                            | rp_gate_a's landing (VEM11, VRG3): a0 = the Part given
         bsr     rp_bpt
         tst.l   %d0
-        bne     .gm_no                  | a BLKPYRAMD track (VRG3): never VARI
+        bne     .gm_no                  | a machine's track: never VARI
         move.l  %d1,%d3
         lsl.l   #2,%d3
         add.l   %d1,%d3                 | 5t
@@ -2859,8 +2859,8 @@ rp_swap_ui:
 |   gate off: PTCH parked -> the exit is made now (also on first sight: a gate that went off
 |             while nothing polled the track); nothing kept under a QUAN stop on a transition
 |             from on (that pasted VARI page) -> the exit, PTCH 0; else nothing moves.
-| First sight also moves an older build's NEIGHBOR park in (rp_migrate). A BLKPYRAMD track
-| (FLEX + 'O','T',1) is never touched, on either machine (rp_bpt: rp_gate_m reads 0, nothing
+| First sight also moves an older build's NEIGHBOR park in (rp_migrate). A machine's track
+| (FLEX + a machine's signature, rp_bpt) is never touched, on either machine (rp_bpt: rp_gate_m reads 0, nothing
 | moves, rp_prev stays). HOLD (a RELOAD or bulk write in progress) touches nothing. Returns
 | d0 = domain<<1 | swapped. Keeps everything else.
 rp_swap_m:
@@ -2888,7 +2888,7 @@ rp_swap_m:
         bsr     part_base               | a0 = the part's block
         bsr     rp_bpt
         tst.l   %d0
-        bne     .sm_same                | a BLKPYRAMD track: VARISPEED keeps off it
+        bne     .sm_same                | a machine's track: VARISPEED keeps off it
         move.b  %d4,(%a1)
         moveq   #0,%d0
         move.b  (PART_B).l,%d0
@@ -3129,8 +3129,10 @@ rp_unent:
 3:      moveq   #0,%d0
         rts
 
-| rp_bpt: d1 = track, a0 = a Part block -> d0 = 1 on a BLKPYRAMD track (BLACKPYRAMIDS_303: FLEX
-| with 'O','T',1 in NEIGHBOR's page-1 bytes 0..2), else 0. Keeps everything else.
+| rp_bpt: d1 = track, a0 = a Part block -> d0 = 1 on a machine's track (FLEX with a machine's
+| signature in NEIGHBOR's page-1 bytes 0..2: two letters from rp_sigs, then 1), else 0. BLKPYRAMD
+| (BLACKPYRAMIDS_303) signs 'O','T'; octabam's machines sign the same three bytes: OCTA-303 'T','B',
+| CX OSC 'C','X', WAVE 'W','V', DRUMMER 'D','R', ANALOG BD 'A','B'. Keeps everything else.
 rp_bpt:
         lea     -8(%sp),%sp
         movem.l %d1/%a0,(%sp)
@@ -3140,21 +3142,26 @@ rp_bpt:
         bne.s   1f                      | not FLEX
         mulu.w  #30,%d1
         adda.l  %d1,%a0                 | + 30t: NEIGHBOR page 1 at OFF_P1 - OFF_MACH + 18
-        mvz.b   OFF_P1-OFF_MACH+OLD_P1(%a0),%d0
-        cmpi.l  #0x4f,%d0                | 'O'
-        bne.s   1f
-        mvz.b   OFF_P1-OFF_MACH+OLD_P1+1(%a0),%d0
-        cmpi.l  #0x54,%d0                | 'T'
-        bne.s   1f
         mvz.b   OFF_P1-OFF_MACH+OLD_P1+2(%a0),%d0
         subq.l  #1,%d0
-        bne.s   1f
+        bne.s   1f                      | the version byte
+        mvz.b   OFF_P1-OFF_MACH+OLD_P1(%a0),%d0
+        lsl.l   #8,%d0
+        mvz.b   OFF_P1-OFF_MACH+OLD_P1+1(%a0),%d1
+        or.l    %d1,%d0                 | d0 = the two letters
+        lea     rp_sigs(%pc),%a0
+3:      mvz.w   (%a0)+,%d1
+        beq.s   1f                      | the list's end: not a machine's
+        cmp.l   %d1,%d0
+        bne.s   3b
         moveq   #1,%d0
         bra.s   2f
 1:      moveq   #0,%d0
 2:      movem.l (%sp),%d1/%a0
         lea     8(%sp),%sp
         rts
+rp_sigs:
+        .short  0x4f54, 0x5442, 0x4358, 0x5756, 0x4452, 0x4142, 0      | OT TB CX WV DR AB
 
 | rp_migrate: a0 / a1 = the Part block and its second copy, d1 = track, d2 = machine, d4 = its gate,
 | d5 / d7 = rp_offs. The park an older build left in NEIGHBOR's page bytes (VARISPEED / VARISPEED_EMUS up
