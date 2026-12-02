@@ -28,7 +28,13 @@ PART's exit, loadmask_pre / post = the masked bank load, fromcs1 = the power-on 
 newproj fires before the new project's bank reset, so CLYPS takes the next call instead (0x400909e2):
 the reset, then the originals, then that call -- the order of the author's images. The [TRACK]-held
 layer's YES / NO records are CLYPS' (HOOKS track_key beside MORPH). RELOAD_FROM_PROJECT shares eight
-sites and CLYPS reloads from the card itself; BLACKPYRAMIDS_303 and FREE LOOP share one site each.
+sites and CLYPS reloads from the card itself; FREE LOOP shares the UI task's tick.
+
+BESIDE BLACKPYRAMIDS_303 (select): as in KYOTI V1.8BC. The unit is assembled with CL_BP: CLYPS asks
+BLACKPYRAMIDS_303's bp_refuse_load before every load with sound (one BLKPYRAMD per DSP core: a load that
+would put a second one on a core is refused whole, with that module's toast), and the UI loop's tail
+(0x40062d1c), which both hook, is CLYPS' (an Override): cl_uitail calls BLACKPYRAMIDS_303's net bp_uitail
+first. Both entries are weak references the runtime link binds; REFERENCE_BP is that unit's oracle.
 
 The standalone image is tools/build_clyps.py (CLYPS with DIRECT JUMP KYOTI built in), and KYOTI
 V1.8C / V1.8BC carry the same code. reference.py prints this unit's reference and checks REFERENCE.
@@ -62,21 +68,39 @@ STORE_SITES = {
 }
 NEWPROJ_NEXT = (0x400909E2, "4eb940025848")   # jsr 0x40025848, after the reset: cl_np
 DJ_LAND_SITE = 0x400A1F72                      # phase D: DIRECT JUMP KYOTI's detour too (Override)
+UI_TAIL_SITE = 0x40062D1C                      # the UI loop's tail: BLACKPYRAMIDS_303's net too (Override)
+BP = "BLACKPYRAMIDS_303"
 
 _DETOURS = [d for d in _table("DETOURS") if d[0] not in STORE_SITES]
 _SUBMAP = _table("SUBMAP")
 
 DEFSYMS = (("CL_OCTABAM", 1), ("CLYPS_ALLDRAM", 1))
+DEFSYMS_BP = DEFSYMS + (("CL_BP", 1),)          # with BLACKPYRAMIDS_303 (select)
 
 # ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
 # clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
 REFERENCE = (0x40A955E0, "fe95c2597c8ceb0142d5b5a18a106a891091b87dfc3885f5587b4a9d34c7a476")
+REFERENCE_BP = (0x40A955E0, "789a3ec67b115fc9fae37215f5194899dd683023184a694475d203b5082db007")
 BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
 
 
 def _remix_inc(modules, remix):
     with open(_INC) as f:
         return f.read()
+
+
+def _unit(defsyms, reference):
+    return Linked("clyps", _SRC, dram=True, defsyms=defsyms, include=_remix_inc, reference=reference)
+
+
+_OVERRIDES = (Override(DJ_LAND_SITE, "DIRECT_JUMP_KYOTI"),)
+
+
+def _select(keys):
+    if BP not in keys:
+        return {}
+    return {"linked": (_unit(DEFSYMS_BP, REFERENCE_BP),),
+            "overrides": _OVERRIDES + (Override(UI_TAIL_SITE, BP),)}
 
 
 MODULE = Module(
@@ -89,7 +113,7 @@ MODULE = Module(
     doc="A clip launcher: load any pattern's sequence for one track (with its sound or alone) while "
         "the pattern plays, and put back originals, temp saves, the card's copy or the last load. "
         "[PTN]+[BANK] opens it; DIRECT JUMP KYOTI comes with it.",
-    linked=(Linked("clyps", _SRC, dram=True, defsyms=DEFSYMS, include=_remix_inc, reference=REFERENCE),),
+    linked=(_unit(DEFSYMS, REFERENCE),),
     dram_regions=(DramRegion("cl_bss", BSS_SIZE),),
     detours=tuple(
         Detour(site, bytes.fromhex(stock), "clyps", sym, f"{sym} (tools/build_clyps.py)",
@@ -104,13 +128,13 @@ MODULE = Module(
                   f"[TRACK]-held layer, key 0x{code:02x} {'press' if off == 2 else 'release'}: {sym}")
         for rec, code, fields, sym in _SUBMAP for off, stock_h in sorted(fields.items())
     ),
-    overrides=(Override(DJ_LAND_SITE, "DIRECT_JUMP_KYOTI"),),
+    overrides=_OVERRIDES,
+    select=_select,
     requires=("STORE", "DIRECT_JUMP_KYOTI"),
     conflicts=(
         ("RELOAD_FROM_PROJECT", "eight shared sites; CLYPS reloads tracks and patterns from the card itself"),
         ("DIRECT JUMP", "a second DIRECT JUMP: CLYPS carries DIRECT JUMP KYOTI, and both change when a "
                         "cued pattern lands"),
-        ("BLACKPYRAMIDS_303", "both end the UI loop at 0x40062d1c; never run together in octabam"),
         ("FREE LOOP", "both hold the UI task's 1/60 s tick 0x40056c28, and FREE LOOP replaces the "
                       "[TRACK]-held key table"),
     ),

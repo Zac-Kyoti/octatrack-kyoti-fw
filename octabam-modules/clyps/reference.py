@@ -4,8 +4,8 @@
 """The author's reference for CLYPS' octabam unit: tools/clyps/patch_clyps.s linked as octabam's oracle
 links a DRAM unit (tools/build/build_bus.py `_link`): m68k-elf-as -mcpu=54455 with the unit's declared
 defsyms and its remix.inc (clyps_reload.s's text) on the include path, m68k-elf-ld -Ttext=REF_AT with the
-same defsyms, objcopy -O binary. Prints the size, the sha256 and CL_BSS_SIZE (the DramRegion's size), and
-checks them against manifest.py's REFERENCE / BSS_SIZE.
+same defsyms, objcopy -O binary. Prints the size, the sha256 and CL_BSS_SIZE (the DramRegion's size) of both
+forms (alone, and with BLACKPYRAMIDS_303: DEFSYMS_BP), and checks them against REFERENCE / REFERENCE_BP / BSS_SIZE.
 
     python3 octabam-modules/clyps/reference.py
 """
@@ -39,20 +39,21 @@ def link(at, defsyms):
 
 def main():
     m = runpy.run_path(str(HERE / "manifest.py"), run_name="clyps_reference")
-    at, want = m["REFERENCE"]
-    raw, syms = link(at, m["DEFSYMS"])
-    got = hashlib.sha256(raw).hexdigest()
-    bss = syms["CL_BSS_SIZE"]
-    print(f"CLYPS octabam unit: {len(raw)} B linked at 0x{at:08x}, sha256 {got}; CL_BSS_SIZE {bss} (0x{bss:x})")
     bad = []
-    if got != want:
-        bad.append(f"REFERENCE sha256 is {want}")
-    if bss != m["BSS_SIZE"]:
-        bad.append(f"BSS_SIZE is {m['BSS_SIZE']}")
+    for label, defs, (at, want) in (("REFERENCE", m["DEFSYMS"], m["REFERENCE"]),
+                                    ("REFERENCE_BP", m["DEFSYMS_BP"], m["REFERENCE_BP"])):
+        raw, syms = link(at, defs)
+        got = hashlib.sha256(raw).hexdigest()
+        bss = syms["CL_BSS_SIZE"]
+        print(f"CLYPS octabam unit ({label}): {len(raw)} B linked at 0x{at:08x}, sha256 {got}; "
+              f"CL_BSS_SIZE {bss} (0x{bss:x})")
+        if got != want:
+            bad.append(f"{label} sha256 is {want}")
+        if bss != m["BSS_SIZE"]:
+            bad.append(f"BSS_SIZE is {m['BSS_SIZE']}")
     if bad:
         sys.exit("manifest.py is stale: " + "; ".join(bad))
     print("manifest.py matches")
-
 
 if __name__ == "__main__":
     main()

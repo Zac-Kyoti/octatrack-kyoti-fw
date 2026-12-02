@@ -258,8 +258,9 @@
 | with every other module's (`-Ttext`): `.dram` is `.text` there. DIRECT JUMP KYOTI is another unit of that link
 | (CLYPS requires it): its entries are weak references the link binds (unbound, 0, only in the author's
 | reference link). The buffers are octabam's DramRegion `cl_bss`. STORE (a required module) holds Part save,
-| the masked bank load and the power-on bank restore: Clyps is its client there (cl_st_*). Nothing here
-| changes a byte of the standalone or KYOTI images.
+| the masked bank load and the power-on bank restore: Clyps is its client there (cl_st_*). With
+| BLACKPYRAMIDS_303 in the remix (CL_BP) Clyps makes V1.8BC's two calls into it, weak references as DIRECT
+| JUMP's. Nothing here changes a byte of the standalone or KYOTI images.
     .macro DRAMSEC
     .ifdef CL_OCTABAM
     .text
@@ -274,6 +275,11 @@
     .equ    DJ_STATE, dj_state
     .equ    CL_DJMODE, 1
     .global cl_st_partsaved, cl_st_loadmask_pre, cl_st_loadmask_post, cl_st_fromcs1, cl_tsy, cl_tsn
+    .ifdef CL_BP                        | BLACKPYRAMIDS_303 in the remix (its manifest's select): V1.8BC's two calls
+    .weak   bp_refuse_load, bp_uitail   | one BLKPYRAMD per core on FULL loads; its UI-tail net (an Override there)
+    .equ    BP_CLASH, bp_refuse_load
+    .equ    BP_UITAIL, bp_uitail
+    .endif
     .else
     .ifdef DJ_MODE
     .equ    CL_DJMODE, 1                | DIRECT JUMP's mode word, when the image has it
