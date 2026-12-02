@@ -170,8 +170,8 @@ def main(argv):
           "T2 AND T5 unchanged (T5 alone would land: refused whole)")
     check(rd(cl["cl_cue"] + 2, 2) == 0xFFFF and rd(cl["cl_cue"] + 8, 2) == 0xFFFF, "nothing cued")
     check(t1[0] - t0[0] == 1 and ours() - n0 == 1, f"exactly one toast for the group (toasts {t0}->{t1})")
-    tap(NO)                                       # the group goes, Clyps stays
-    check(rd(cl["cl_grp"], 2) == 0 and rd(cl["cl_open"], 1) == 1, "[NO]: the group dismissed")
+    tap(CUE)                                      # CLYPS 2: a [CUE] tap hides the Multi, Clyps stays ([NO] closes Clyps)
+    check(rd(cl["cl_grp"], 2) == 0 and rd(cl["cl_open"], 1) == 1, "[CUE] tap: the group hidden, Clyps open")
     # ---- lands
     print("lands: T5, [FUNC] + trig q")
     tap(0x14)
