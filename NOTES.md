@@ -41386,3 +41386,42 @@ No base event for phase D, the UI-loop tail, copy/paste, TRACK-held YES/NO. Modu
 pages (2.4 MB, sample_memory.c MOST), one module at a time (Kits holds it, 331 pages); a module's image+bss <= 512 KiB;
 the base already holds 0x40a955e0..0x411dade0 (1,241 pages). CLYPS' 1,736 pages are impossible without a base change.
 No RELOAD module and no Tim DIRECT JUMP on Modwerk; DJK 0.2.0-experimental (conflicts []).
+
+## 2026-12-01 (`clyps-port`, CLYPS) — the octabam form: built, emulator-gated, test image OBCLYPS1 (NOT flashed, nothing posted)
+
+**The author's answers (§2):** Q1a (CLYPS requires DIRECT_JUMP_KYOTI and calls it; DJK's `.global dj_state, DJ_MODE`
+OK); the rule restated: every CLYPS build has exactly one DIRECT JUMP (DJK), a second one (Tim's, another DJK) and
+RELOAD_FROM_PROJECT are refused, DJ alone stays available everywhere. Q2: conflicts RELOAD / Tim's DJ / BP303 / FREE
+LOOP, STORE events where they exist, the track_key bridge. Q3 all-DRAM + DramRegion. Q4 Modwerk parked.
+
+**Our repo (local, unpushed):** f91c681 DJK `.global dj_state` / `DJ_MODE` (symbol table only); ef50ff7
+`patch_clyps.s` `CL_OCTABAM`: `DRAMSEC` (`.dram` -> `.text`), weak `dj_land` / `dj_toggle` / `dj_state` / `DJ_MODE` /
+`cl_bss` (`CL_DJMODE` replaces the three `.ifdef DJ_MODE`), `remix.inc` for clyps_reload.s, STORE handlers
+`cl_st_partsaved` / `loadmask_pre` / `loadmask_post` / `fromcs1`, `cl_np` at 0x400909e2 (STORE's newproj fires BEFORE
+the reset `jsr 0x4000fd34`, whose span it holds; the next call is free); `octabam-modules/clyps/` (manifest reads
+build_clyps.py's DETOURS / SUBMAP by ast: 50 detours, 4 record refs; `reference.py`: 39,616 B at 0x40a955e0
+`fe95c259…`, BSS 10,592,648 B); 657c1cf the 0x400909e2 detour is a `jsr` (as `jmp`, 0x40025848 returned past the
+new-project routine's tail: LOAD PROJECT hung on the port; the standalone FINAL loaded). Every FINAL rebuilt
+byte-identical without the opt-in: CLYPS `c3d70c41…`, V1.8 `66a17548…`, V1.8C `946e34d2…`, V1.8BC `f265cfb3…`, DJK
+feature `79b422fd…`.
+
+**octabam (scratch `out/octabam-clyps`, branch `clyps`, local commit 722c38ad, base 47e69fea; tooling built fresh at
+the current vendor pins — the shared clone's dsp56300 was 8ccdd843, the pin 8b731966):** `modules/clyps` (submodule +
+wrapper + README), STORE CLIENTS `("CLYPS", "cl", loadmask_pre/post, fromcs1, partsaved)` last, HOOKS TRACK_KEY
+`("CLYPS", YES/NO -> cl_tsy/cl_tsn)`, verify_hooks (its REC_TRIG_MUTE stand-in leaves CLYPS out; new CLYPS+MORPH
+selection and table checks; `installed` decodes hk_track_keys), test remixes `clyps` and `hooks-clyps` (+ selftest
+rows), usage page + two port screenshots (`capture_manual.py clyps`). Conflicts are refused both ways from CLYPS'
+side alone: no other manifest or pin changes. DJK's pin moves only for the two `.global`s.
+- `make bus` test/clyps: CLYPS and DJK match their references; reserve 1,737 pages (75 MB left); `cl_bss` at
+  0x40aa8c50; dj_* bound to DJK's globals, 66 words point into cl_bss, none unbound; STORE's tables call all four
+  handlers. verify_hooks hooks-clyps: 81 PASS. make docs / verify-docs: 0 problems; mkdocs --strict OK.
+- Port (ot_emu): OT DEMO loads on the octabam image (after 657c1cf) as on the standalone FINAL; CLYPS opens and loads.
+- `diag_clyps_ui.py` (route A, OT DEMO; CLYPS_SYMS from the runtime ELF, the cl_bss equates and DJ aliases added,
+  `cl_projload` = `cl_st_loadmask_pre`): A B C D Y E T in one run 0 FAIL; S alone 10/10 (SAVE PROJECT, CARD SYNC,
+  LOAD / RELOAD PROJECT, SAVE / RELOAD BANK names); P alone 7/7 (the load through STORE's loadmask: every bank
+  snapshotted 0xffff, temp saves = originals). The standalone FINAL gives the same. **Harness trap:** S run after T
+  in one process never gets back to MAIN_SPIN (worker()'s unbounded wait) -- on the FINAL too: run S on its own.
+- **Test image OBCLYPS1** (remix test/clyps: CLYPS + DIRECT_JUMP_KYOTI + BATCH_BUGFIXES + STORE, the stock effects;
+  the unit shows CLYPS 1): `out/OBCLYPS1/OCTATRACK_OBCLYPS1.bin` sha256 `b4366686…`, syx `44f9df03…`, mainos
+  `3a6fe395…`. NOT flashed. The octabam PR waits for it to pass on the unit and the author's OK; our repo push
+  (needed before octabam pins the commit) waits too.

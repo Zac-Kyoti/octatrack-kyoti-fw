@@ -173,6 +173,12 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   signature on any type. Re-pinned (mainos): VARISPEED unit `fb1a94e5…` / image `a28b9cc1…`, VARISPEED_EMUS unit
   `3bf41783…` / image `a98e3b2c…`, V1.8 `05ae7b9e…`, V1.8C `0787f702…`, V1.8BC `35c054cc…`; every other final rebuilt
   byte-identical. Octabam re-pin to main 56e5816 waits on Sam (#1337). NOTES 2026-12-01 (`vs-sig-guard`).
+- **2026-12-01: CLYPS octabam form BUILT, emulator-gated, test image OBCLYPS1 waiting for the unit** (worktree
+  `clyps-port`; our commits local and unpushed: DJK `.global dj_state` / `DJ_MODE`, `patch_clyps.s` CL_OCTABAM,
+  `octabam-modules/clyps/`; every FINAL byte-identical). octabam scratch `out/octabam-clyps` branch `clyps`
+  (local commit, nothing posted). Flash `out/OBCLYPS1/OCTATRACK_OBCLYPS1.bin` (`b4366686…`); after it passes and
+  the author says so: push, re-pin, THIRD_PARTY row, the draft PR. Modwerk parked. NOTES 2026-12-01 (`clyps-port`,
+  the octabam form).
 - **2026-12-01: PURGE SAMPLES fix PROMOTED FINAL** (the author's word, after KYOTI V1.8BC ran PURGE SAMPLES on the
   unit): our DRAM loader (`tools/dram/dram.py`, `tools/ot303/dram.py`) no longer moves `0x400254f8`, the end of
   PURGE SAMPLES' bank walk (octabam a49a38de); `seal()` refuses any image that does. Re-pinned, each only that operand
