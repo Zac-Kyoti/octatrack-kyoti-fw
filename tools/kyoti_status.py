@@ -225,7 +225,12 @@ def _check_stock_sram(builder, image):
 #   filter open. KYOTI V1.1-V1.6 kept ~2 KB of code there ("SAFE"): every DELAY with BASE+WDTH >= 127
 #   (the default included) read a code word as its LP pole -> darker repeats (NOTES 2026-11-01,
 #   reference/kb/caves.md §5).
-STOCK_TABLES = [(0x400d24d0, 0x400d2ce0, "DELAY's coefficient table, entries 508..1023 (0x400d1ce0)")]
+#   0x400254f8..0x400254fe = `cmpal #0x40a955e0,%a2`, the end of PURGE SAMPLES' walk over the 16 sample
+#   banks. It holds the arena's base literal by coincidence; a DRAM loader that moved it with the base
+#   made the walk run off the end of RAM and freeze (every DRAM FINAL until 2026-12-01; octabam a49a38de,
+#   Modwerk #802; tools/dram/dram.py BANKS_END_SITE).
+STOCK_TABLES = [(0x400d24d0, 0x400d2ce0, "DELAY's coefficient table, entries 508..1023 (0x400d1ce0)"),
+                (0x400254f8, 0x400254fe, "PURGE SAMPLES' bank-walk end (cmpal #0x40a955e0,%a2)")]
 
 
 def _check_stock_tables(builder, image):
@@ -240,10 +245,10 @@ def _check_stock_tables(builder, image):
         a, b = lo - 0x40000400, hi - 0x40000400
         if img[a:b] != stock[a:b]:
             first = next(i for i in range(a, b) if img[i] != stock[i])
-            _banner([f"{os.path.basename(builder)}  --  writes into a live stock table",
+            _banner([f"{os.path.basename(builder)}  --  changes live stock bytes",
                      f"0x{lo:08x}..0x{hi:08x}: {what}",
                      f"first changed byte 0x{0x40000400 + first:08x}"], sys.stderr)
-            print("\n  Refusing to build: that range looks free but stock reads it at runtime.\n",
+            print("\n  Refusing to build: stock reads that range at runtime (it may look free or look like the arena base).\n",
                   file=sys.stderr)
             sys.exit(2)
 

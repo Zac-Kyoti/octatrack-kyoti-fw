@@ -43,3 +43,14 @@ if grep -q "new commit(s) since last sync" "$report"; then
 else
   echo "kb is current with upstream (fetched $(date '+%H:%M'))"
 fi
+
+# Files we COPIED from upstream (tools/refs/vendored.py): a change there is not "new commits to
+# distil", it is a fix we may be missing (octabam a49a38de, PURGE SAMPLES, went unseen for 7 weeks).
+vend=$(python3 tools/refs/vendored.py 2>&1) || {
+  printf '\n## Copied files with upstream changes\n\n```\n%s\n```\n' "$vend" >> "$report"
+  echo "$vend"
+  if command -v osascript >/dev/null 2>&1; then
+    osascript -e 'display notification "An upstream file we copied has changed — tools/refs/vendored.py" with title "OT Kyoti FW — copied code drift"' >/dev/null 2>&1 || true
+  fi
+}
+case "$vend" in *BEHIND*) printf '\n%s\n' "$vend" | grep BEHIND >> "$report" ;; esac

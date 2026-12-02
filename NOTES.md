@@ -41098,3 +41098,34 @@ RAM: V1.8C and CLYPS 1,736 arena pages, V1.8BC 1,749. README entries restored (C
 without the opt-in, FLASHING §4 parts O / P, START_HERE §6. DIRECT JUMP's DJ_SELFHOOK blocks are dead code in the Clyps
 images (Clyps no longer writes dj_selfvec): noted in DJ_POP_SCOPE.md, not changed (DJ parked). Follow-ups: octabam /
 Modwerk Clyps forms (none shipped yet) need the [ARR] records; octabam #1304 (RELOAD pin) open.
+
+## 2026-12-01 (`purge-fix`) — PURGE SAMPLES froze every DRAM FINAL: fixed (WIP, not flashed); copied-code drift check
+
+**The bug.** `tools/dram/dram.py` and `tools/ot303/dram.py` moved the arena base literal at 24 sites. The 7th,
+`cmpal #0x40a955e0,%a2` at `0x400254f8`, is not the arena: it ends PURGE SAMPLES' walk over the 16 sample banks
+(`0x400253d4`, from `0x400e21e0` in steps of 635,712, leaving only on `a2 ==` the literal). Moved, the walk never meets
+it. octabam fixed its copy in a49a38de (15 Oct, a tester's MKII froze on PURGE SAMPLES); Modwerk in #802 (22 Oct,
+card builds froze, #707). Our copy was taken from octabam 36a056c5 (6 Oct) and nothing checked it again.
+
+**Affected FINALs (bytes read from each image in main's out/):** KYOTI V1.8 (`40aa75e0`), V1.8C and CLYPS (`414c15e0`),
+V1.8BC (`414d4de0`), RELOAD_FROM_PROJECT (`40aa45e0`), VARISPEED_EMUS (`40a985e0`), BLACKPYRAMIDS_303 (`40aad5e0`).
+Clean: BATCH_BUGFIXES, DIRECT_JUMP_KYOTI, ERASE_EMPTY_TRIGLESS_LOCKS, MUTE_MODES, QUANTIZE_LIVE_REC_TOGGLE,
+REC_TRIG_MUTE, SIDECHAIN_COMPRESSOR, VARISPEED (no DRAM reserve). octabam and Modwerk forms of our modules are built by
+their own (fixed) loaders.
+
+**Emulator (Unicorn, the walk alone: 64 MB SDRAM mapped, entry 0x400253d4, stop at the exit 0x40025502):** stock and
+MUTE_MODES leave after 16 banks; all 7 FINALs run 104 banks and fault reading 0x44000000 (end of RAM) — on the unit a
+bus error = a frozen OS. Not run on the unit.
+
+**Fix.** `0x400254F8` dropped from both BASE_SITES (23 operands now), `BANKS_END_SITE` asserted out of the list;
+`seal()` (kyoti_status.py STOCK_TABLES) refuses any image that changes `0x400254f8..0x400254fe`. Rebuilt all 7
+(`KYOTI_ALLOW_WIP=1`): against each FINAL only bytes inside the operand `0x400254fa..fd` differ (length, payload,
+everything else identical); every one leaves the walk after 16 banks. **WIP, not flashed, not promoted.**
+
+**Copied-code drift.** `tools/refs/vendored.py`: each file we copied from octabam (loader.S, pack.py, depack.py, the
+arena facts in both dram.py, ot303's loader) with the upstream path and the commit it was last reviewed at (now octabam
+47e69fea: the only later loader change is REMIX SWITCH's early/pre-boot units, unused here). `dram.build` and ot303's
+`arena_pokes` refuse while an upstream file has unreviewed commits (`KYOTI_ALLOW_VENDOR_DRIFT=1` for diagnostics);
+`refresh.sh` runs it daily and notifies. Run against 36a056c5 it names a49a38de. It also reports local Modwerk clones
+behind origin (`~/Documents/modwerk`: 6,098 commits, checked out 23 Oct). refs/octabam (the emulator) is still pinned
+25 Sep: syncing it is its own step (shared clone; re-apply the sample-bank patch).
