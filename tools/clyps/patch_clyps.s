@@ -254,9 +254,34 @@
 | DRAM is in place before any hook can run (the loader runs from the boot site 0x4000050c, before
 | the tasks, the UI and the sequencer start; DIRECT JUMP's phase-D hook ran from DRAM on the
 | unit in OBKYOTI6-12, caves.md §5).
+| CL_OCTABAM (octabam-modules/clyps): the octabam form -- one DRAM unit in octabam's platform runtime, linked
+| with every other module's (`-Ttext`): `.dram` is `.text` there. DIRECT JUMP KYOTI is another unit of that link
+| (CLYPS requires it): its entries are weak references the link binds (unbound, 0, only in the author's
+| reference link). The buffers are octabam's DramRegion `cl_bss`. STORE (a required module) holds Part save,
+| the masked bank load and the power-on bank restore: Clyps is its client there (cl_st_*). Nothing here
+| changes a byte of the standalone or KYOTI images.
+    .macro DRAMSEC
+    .ifdef CL_OCTABAM
+    .text
+    .else
+    .section .dram,"ax"
+    .endif
+    .endm
+    .ifdef CL_OCTABAM
+    .weak   dj_land, dj_toggle, dj_state, DJ_MODE, cl_bss
+    .equ    DJ_LAND,  dj_land
+    .equ    DJ_TOGGLE, dj_toggle
+    .equ    DJ_STATE, dj_state
+    .equ    CL_DJMODE, 1
+    .global cl_st_partsaved, cl_st_loadmask_pre, cl_st_loadmask_post, cl_st_fromcs1, cl_tsy, cl_tsn
+    .else
+    .ifdef DJ_MODE
+    .equ    CL_DJMODE, 1                | DIRECT JUMP's mode word, when the image has it
+    .endif
+    .endif
     .macro ROMSEC
     .ifdef CLYPS_ALLDRAM
-    .section .dram,"ax"
+    DRAMSEC
     .else
     .text
     .endif
@@ -272,7 +297,7 @@
     .global cl_ptn, cl_bankp, cl_bankr, cl_land, cl_uitail, cl_wrap, cl_projload, cl_rstall, cl_creset, cl_psv
     .global cl_yes, cl_no
     .global cl_hwrite, cl_hstorep, cl_hstoreb, cl_hrestp, cl_hrestb, cl_hdel, cl_hexp
-    .section .dram,"ax"
+    DRAMSEC
 
 | ================================================================ detours
 | [PTN] key handler 0x4005a044 (press, release, hold). Replaces 6 B:
@@ -832,7 +857,7 @@ cl_cancel:
 cl_cxtrk:
     moveq   #0,%d1
 cx_go:
-.ifdef DJ_MODE
+.ifdef CL_DJMODE
     tst.l   DJ_MODE
     beq.b   cx_dj
     moveq   #0,%d0
@@ -2079,7 +2104,7 @@ to_midi:
     addi.l  #MIDI_BASE,%d0
     rts
 
-    .section .dram,"ax"
+    DRAMSEC
 | d0 = (bank << 8) | pattern of the sequence playing on the active track: its Clyps source
 | while the load still belongs to the playing pattern, otherwise the playing pattern itself
 | cl_srccode -> d0 = (bank << 8) | slot of the active track's sequence: where its playing sequence was
@@ -2470,6 +2495,10 @@ pt_out:
 | back as saved; the sequences' originals are untouched. Its slices kept from before Clyps (the CL29 shadow) go too,
 | the saved Part being the new baseline. d4 = the Part; the bank = the one in the SRAM mirror (UI_BANK); no originals
 | for it yet: nothing. octabam: this exit belongs to STORE (partsaved) -- a Clyps module is a STORE client there.
+    .ifdef CL_OCTABAM
+cl_st_partsaved:                        | STORE's partsaved (d0 = the Part): as cl_psv, d4 = the Part
+    move.l  %d0,%d4
+    .endif
 cl_psv:
     moveq   #0,%d0
     move.b  UI_BANK,%d0
@@ -2500,9 +2529,13 @@ cl_psv:
     jsr     MEMCPY
     lea     12(%sp),%sp
 pv3_out:
+    .ifdef CL_OCTABAM
+    rts                                 | STORE replays stock's epilogue
+    .else
     movem.l (%sp),%d2-%d4/%a2-%a3
     lea     20(%sp),%sp
     rts
+    .endif
 
 
 cl_playing:
@@ -2861,7 +2894,7 @@ lo_set:
     tst.l   %d4
     bne.b   lo_kind
     moveq   #0,%d1
-.ifdef DJ_MODE
+.ifdef CL_DJMODE
     tst.l   DJ_MODE
     beq.b   lo_kind
     moveq   #2,%d1
@@ -3764,9 +3797,16 @@ ts_none:
 | snapshot, and eight banks or more = a project load: the saved sequences, the provenance and every
 | cue go (scope §1.6). The return goes through cl_ldexit, which snapshots every bank just read: the
 | new originals. Then the loader's first two instructions, replayed.
+    .ifdef CL_OCTABAM
+cl_st_loadmask_pre:                     | STORE's loadmask_pre: d1 = the mask, d2 = the loader's return address
+    clr.b   cl_ldproj
+    move.l  %d2,cl_ldret                | (cl_ldret: the caller, compared below as stock's return slot is)
+    move.l  %d1,%d0
+    .else
 cl_projload:
     clr.b   cl_ldproj                   | CLYPS 2: a project load? (set below: names / temp saves / all 16 banks' names)
     move.l  8(%sp),%d0
+    .endif
     andi.l  #0xffff,%d0                 | d0 = the bank mask
     move.w  %d0,cl_ldmask
     moveq   #0,%d1
@@ -3814,7 +3854,11 @@ pl_cnt:
 pl_counted:
     cmpi.l  #8,%d1
     bcs.w   pl_go
+    .ifdef CL_OCTABAM
+    move.l  cl_ldret,%d0
+    .else
     move.l  (%sp),%d0                   | CLYPS 2 (the author's report, 2026-11-26): stock's job 5 (0x400256b8 -> 0x400228dc,
+    .endif
     cmpi.l  #0x40084d66,%d0             | the loader from 0x40084d60: every bank but the UI one) is the power-on resume and
     bne.b   pl_proj                     | LOAD PROJECT's second command -- but it also runs at other times (measured: a stock
     tst.b   cl_nproj                    | PATTERN PASTE, via its message 9): with a project in place already it is no
@@ -3868,13 +3912,20 @@ pl_bx:
     move.b  %d0,cl_nproj
     jsr     cl_dropall
 pl_go:
+    .ifdef CL_OCTABAM
+    rts                                 | STORE runs the loader, then loadmask_post (cl_st_loadmask_post)
+    .else
     move.l  (%sp),cl_ldret              | the loader returns through cl_ldexit
     move.l  #cl_ldexit,(%sp)
     lea     -328(%sp),%sp               | displaced
     movem.l %d2-%d7/%a2-%a6,(%sp)
     jmp     BANKS_RESUME
+    .endif
 
 | the masked loader's return: snapshot every bank it read, then back to its caller (d0 kept)
+    .ifdef CL_OCTABAM
+cl_st_loadmask_post:                    | STORE's loadmask_post (registers its own)
+    .endif
 cl_ldexit:
     lea     -12(%sp),%sp
     movem.l %d0/%d2-%d3,(%sp)
@@ -3904,12 +3955,21 @@ le_ps:
 le_nps:
     movem.l (%sp),%d0/%d2-%d3
     lea     12(%sp),%sp
+    .ifndef CL_OCTABAM
     move.l  cl_ldret,-(%sp)
+    .endif
     rts
 
 | 0x40025808 `jsr 0x4000fbb4` (the power-on resume: the current bank's unsaved edits, SRAM -> RAM)
 | -> here: the same call, then that bank's snapshot (whatever wrote the bank last, its snapshot is
 | taken last)
+    .ifdef CL_OCTABAM
+cl_st_fromcs1:                          | STORE's fromcs1 (d0 = the bank, after stock's copy): as below
+    move.l  %d0,-(%sp)
+    jsr     cl_snapbank
+    addq.l  #4,%sp
+    jmp     cl_presave
+    .endif
 cl_sramrest:
     move.l  4(%sp),-(%sp)
     jsr     SRAM_RESTORE
@@ -4876,7 +4936,11 @@ cl_snapslab:
     adda.l  %d0,%a0
     rts
 
+    .ifdef CL_OCTABAM
+    .pushsection .text
+    .else
     .pushsection .dram,"ax"          | CLYPS 2: UI-task code, the DRAM part (the cave is full)
+    .endif
 | cl_snaphas (d0 = bank, d1 = pattern) -> d0 != 0: that pattern AS ORIGINALLY LOADED has trigs -- stock's own
 | PAT_HASDATA test (0x4009a464: the 8 audio + 8 MIDI records' trig masks), run on the load snapshot's slab by
 | entering it after its address setup (0x4009a494: a0 = the slab, a1 = its MIDI records, d2 pushed -- its epilogue
@@ -5969,7 +6033,7 @@ bk_out:
     lea     20(%sp),%sp
     rts
 
-    .section .dram,"ax"                 | CL25: landing-time only (the standalone cave is full)
+    DRAMSEC                 | CL25: landing-time only (the standalone cave is full)
 | cl_cvidx -> d0 = PLAY_BANK * 16 + ACT_PAT, a0 = its conversion record in CVSAVE (6 trailer bytes +0x8e50..55,
 | then the 8 audio and 8 MIDI tracks' length / scale). Uses d0-d1/a0.
 cl_cvidx:
@@ -6052,7 +6116,7 @@ cvs_out:
     rts
 
     ROMSEC
-    .section .dram,"ax"
+    DRAMSEC
 | cl_post_ui(t): what a load owes the UI side (never from the tick) -- cl_postmask(1 << t).
 cl_post_ui:
     moveq   #1,%d0
@@ -6919,7 +6983,7 @@ la_q:
     bhi.w   la_tracks
     lea     QUANT_TBL,%a1
     move.l  (%a1,%d0.l*4),%d1           | N
-.ifdef DJ_MODE
+.ifdef CL_DJMODE
 |   DIRECT JUMP on (scope §1.5a / §1.10): a cue made while it was off lands at the end of this master
 |   step (CL25: one made while it is on is armed at the request, cl_cueload)
     tst.l   DJ_MODE
@@ -7441,7 +7505,7 @@ tr2_a:
     move.b  (%a0,%d1.l),%d0
     jmp     cl_tps
 
-    .section .dram,"ax"                 | CL25: landing-time only (the standalone cave is full)
+    DRAMSEC                 | CL25: landing-time only (the standalone cave is full)
 | cl_mreph (d7 = the boundary's t', 0 mod the new tps_M; the tick before it): the pattern's own rate changed --
 | the master goes where the new pattern would be had it played since this master cycle began: step = (t' /
 | tps_M) mod its length, its tick tps_M - 2 (phase G advances it here and wraps it on the boundary tick), the
@@ -7465,7 +7529,7 @@ mp_inf:
     rts
 
     ROMSEC
-    .section .dram,"ax"                 | (only while a publish is pending; the standalone cave is full)
+    DRAMSEC                 | (only while a publish is pending; the standalone cave is full)
 | C2-Q (the author's Multi FULL report, 2026-11-27): after Clyps publishes a track's sound itself (TRK_APPLY /
 | cl_mapply: FULL loads, ORIG FULL, temp and card FULL reloads, an undo), stock's pattern change no longer refreshes
 | that track's engine parameters -- measured (lock DM, 2026-11-28): at the landing of A03 after a Multi's FULL loads,
@@ -7702,7 +7766,7 @@ sp_m:
     jmp     cl_fdmark                   | C2-Q: a sound Clyps published itself
 
     ROMSEC
-    .section .dram,"ax"                 | (the UI task; the standalone cave is full)
+    DRAMSEC                 | (the UI task; the standalone cave is full)
 | cl_spflush (UI task, the transport stopped): every pending slice to the engine at once.
 cl_spflush:
     move.l  %d6,-(%sp)
@@ -7804,7 +7868,7 @@ lo1_nc:
 | for that boundary goes (DIRECT JUMP's primacy purge, one track), and the next tick the reload goes back to
 | what a never-switched track holds (DIRECT JUMP's dl_fixup rule).
 
-    .section .dram,"ax"                 | CL25: landing-time only (the standalone cave is full)
+    DRAMSEC                 | CL25: landing-time only (the standalone cave is full)
 | cl_ffok (d0 = t, d7 = the boundary's t') -> d0 = 1 when t may land on this tick: t' >= 0 (not inside the
 | cycle's last master step: stock's own deferred landings run there) and no stock landing pending for t
 | (CNTDN 0x800065c3[t] < 0). Uses d0-d1/a0.
@@ -8444,7 +8508,7 @@ cn_n:
     move.b  %d0,cl_nq
     rts
 
-    .section .dram,"ax"
+    DRAMSEC
 | ================================================================ the UI tail
 | The UI task's message loop, common tail 0x40062d1c (replaces `tst.l 0x46c7c72c`, 6 B; stock's
 | beq.w follows on those flags). Runs after every UI message. Does what a landing owes the UI.
@@ -8770,6 +8834,17 @@ ca_out:
     move.l  (%sp)+,%d1
     rts
 
+    .ifdef CL_OCTABAM
+| 0x400909e2 `jsr 0x40025848` (a new project, right after its reset 0x4000fd34, whose call STORE holds) -> here:
+| the originals retaken (as cl_rstall after the reset), then that call
+cl_np:
+    move.l  cl_magic,%d0
+    cmpi.l  #CL_MAGIC,%d0
+    bne.b   np_go
+    jsr     cl_snapall
+np_go:
+    jmp     0x40025848                  | returns to 0x400909e8
+    .endif
 cl_rstall:
     move.l  4(%sp),-(%sp)
     jsr     RESET_BANKS
@@ -8781,7 +8856,7 @@ cl_rstall:
 rs_skip:
     rts
 
-    .section .dram,"ax"
+    DRAMSEC
 | ================================================================ the Clyps view
 | text(x, y, str) in the small font onto the window surface (a4); keeps d2-d7/a2-a6
 cl_text:
@@ -10352,7 +10427,7 @@ pv_next:
     bra.w   cp_done
 
 | ================================================================ names on the card (worker task)
-    .section .dram,"ax"
+    DRAMSEC
 | cl_cpath(dst, n 0..15, ext): "<set>/<project>/clypsNN.ext" into dst
 cl_cpath:
     move.l  12(%sp),-(%sp)              | ext
@@ -10760,8 +10835,12 @@ he_w:
     pea     1
     jmp     0x400914e4
 
-    .section .dram,"ax"
+    DRAMSEC
+    .ifdef CL_OCTABAM
+    .include "remix.inc"                | octabam: Linked.include hands over clyps_reload.s's text
+    .else
     .include "tools/clyps/clyps_reload.s"
+    .endif
 
 | ================================================================ data (both parts run from RAM)
     .align 2
@@ -11029,7 +11108,7 @@ cl_spp:     .space 16                   | ... its Part index
 cl_spb:     .space 16                   | ... and bank (a publish whose Part no longer sounds is dropped)
             .align 2
 
-    .section .dram,"ax"
+    DRAMSEC
 
 cl_corners: .short 0,63, 1,63, 0,62, WIN_W-1,63, WIN_W-2,63, WIN_W-1,62
 cl_xpix:    .byte 0,1, 2,1, 1,2, 0,3, 2,3   | the "x": corners and centre of a 3 x 3 at rows y + 1..3
@@ -11108,7 +11187,9 @@ cl_obuf:    .space 8+PATSTRIDE-0x8e5c    | CLYPS 2: cl_origpat keeps the slab's 
 | mark. The snapshot is every bank as loaded (16 slabs + its Parts each: the Parts are there for
 | FULL restores), so every track's original is always there.
 
+    .ifndef CL_OCTABAM
 cl_bss:
+    .endif
     .equ SNAPB,       cl_bss                    | 16 x BANKSZ: the banks as loaded (the originals)
     .equ SAVED_BASE,  cl_bss + 16*BANKSZ        | 16 x TRAC_A: the saved sequences
     .equ NAMES,       SAVED_BASE + 16*TRAC_A    | 4096 x NAME_W: (bank, pattern, track) -> its name
@@ -11126,4 +11207,8 @@ cl_bss:
     .equ UNDO_B,      UNDO_A + U_SZ
     .equ UNDO_C,      UNDO_B + U_SZ             | C2-AB: the third (W)
     .equ CL_BSS_SIZE, 16*BANKSZ + 16*TRAC_A + 4096*NAME_W + 16*NAME_W + 4096*NAME_W + 16*PARTSZ + PATSTRIDE + PARTSZ + 2 + 256*CV_W + 64*PARTSZ + 3*U_SZ
+    .ifdef CL_OCTABAM
+    .global CL_BSS_SIZE                 | octabam's DramRegion("cl_bss") is this size (its manifest checks)
+    .else
     .global CL_BSS_SIZE, cl_bss
+    .endif

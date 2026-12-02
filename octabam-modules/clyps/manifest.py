@@ -1,0 +1,117 @@
+"""CLYPS -- a clip launcher and reload suite, in the spirit of Ableton Live's Session view.
+
+Every pattern in a bank holds a sequence for each track; CLYPS treats each of those as a clip. While
+the pattern plays, load any other pattern's sequence onto one track, alone or with its sound (machine,
+sample, FX and settings from that pattern's Part), and the other tracks carry on. Whatever you load
+can be put back: the track or the pattern as originally loaded, a temp save, the project as saved on
+the card, or the last load undone.
+
+[PTN] + [BANK] opens CLYPS ([NO] closes it): the screen and the trig keys show the active track's
+sequence in all 16 patterns of the bank. A trig loads that slot; [FUNC] + trig loads it with its sound;
+your own pattern's trig puts the original back. [FUNC] + [NO] cancels a waiting load, or undoes the
+last one. Inside and outside CLYPS, [TRACK] + [YES] temp-saves a track and [TRACK] + [NO] puts the
+temp save back; [PTN] / [BANK] + [TRACK] reload a track's sequence (and sound) from the card.
+
+DIRECT JUMP KYOTI comes with it (required): off, CLYPS keeps stock timing (a load is cued and lands
+where a pattern change would); on ([PTN] + [YES]), loads take over on the track's next step. CLYPS
+calls DIRECT JUMP's landing from its own phase-D hook (an Override of DIRECT JUMP's detour there), as
+the author's KYOTI images do.
+
+THE UNIT. tools/clyps/patch_clyps.s, assembled with CL_OCTABAM and CLYPS_ALLDRAM: one DRAM unit in
+the platform runtime (`.dram` is `.text` there), clyps_reload.s its remix.inc. DIRECT JUMP's entries
+(dj_land, dj_toggle, dj_state, DJ_MODE) are weak references the runtime link binds to DIRECT JUMP
+KYOTI's globals. The originals, the saved sequences, the names and the undo sets (BSS_SIZE bytes,
+about 10.1 MiB) are the DramRegion `cl_bss`: uninitialised, read only behind CLYPS' own marks.
+
+SHARED SITES. STORE holds four of the author's sites: CLYPS is its client there (partsaved = SAVE
+PART's exit, loadmask_pre / post = the masked bank load, fromcs1 = the power-on bank restore). STORE's
+newproj fires before the new project's bank reset, so CLYPS takes the next call instead (0x400909e2):
+the reset, then the originals, then that call -- the order of the author's images. The [TRACK]-held
+layer's YES / NO records are CLYPS' (HOOKS track_key beside MORPH). RELOAD_FROM_PROJECT shares eight
+sites and CLYPS reloads from the card itself; BLACKPYRAMIDS_303 and FREE LOOP share one site each.
+
+The standalone image is tools/build_clyps.py (CLYPS with DIRECT JUMP KYOTI built in), and KYOTI
+V1.8C / V1.8BC carry the same code. reference.py prints this unit's reference and checks REFERENCE.
+"""
+
+import ast
+import os
+
+from remix.schema import Category, DramRegion, Detour, Kind, Linked, Module, Override, SymbolRef
+
+_HERE = os.path.relpath(os.path.dirname(os.path.realpath(__file__)))
+_ROOT = os.path.join(_HERE, os.pardir, os.pardir)
+_SRC = os.path.join(_ROOT, "tools", "clyps", "patch_clyps.s")
+_INC = os.path.join(_ROOT, "tools", "clyps", "clyps_reload.s")
+
+# ---- the sites: tools/build_clyps.py's DETOURS and SUBMAP, read from that file (one source) --------
+def _table(name):
+    with open(os.path.join(_ROOT, "tools", "build_clyps.py")) as f:
+        tree = ast.parse(f.read())
+    node = next(n for n in tree.body if isinstance(n, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == name for t in n.targets))
+    return ast.literal_eval(node.value)
+
+
+# the author's sites STORE holds in octabam (its events call CLYPS' cl_st_* instead)
+STORE_SITES = {
+    0x4004A9C4: "partsaved",        # cl_psv: SAVE PART's exit
+    0x400905D4: "loadmask",         # cl_projload: the masked bank load
+    0x40025808: "fromcs1",          # cl_sramrest: the power-on bank restore
+    0x400909DC: "newproj",          # cl_rstall: the new project's reset (STORE spans 0x400909d8..e1)
+}
+NEWPROJ_NEXT = (0x400909E2, "4eb940025848")   # jsr 0x40025848, after the reset: cl_np
+DJ_LAND_SITE = 0x400A1F72                      # phase D: DIRECT JUMP KYOTI's detour too (Override)
+
+_DETOURS = [d for d in _table("DETOURS") if d[0] not in STORE_SITES]
+_SUBMAP = _table("SUBMAP")
+
+DEFSYMS = (("CL_OCTABAM", 1), ("CLYPS_ALLDRAM", 1))
+
+# ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
+# clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
+REFERENCE = (0x40A955E0, "fe95c2597c8ceb0142d5b5a18a106a891091b87dfc3885f5587b4a9d34c7a476")
+BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
+
+
+def _remix_inc(modules, remix):
+    with open(_INC) as f:
+        return f.read()
+
+
+MODULE = Module(
+    name="clyps",
+    key="CLYPS",
+    kind=Kind.CF_PATCH,
+    category=Category.MACHINES,
+    author="Zac Kyoti",
+    author_url="https://github.com/Zac-Kyoti",
+    doc="A clip launcher: load any pattern's sequence for one track (with its sound or alone) while "
+        "the pattern plays, and put back originals, temp saves, the card's copy or the last load. "
+        "[PTN]+[BANK] opens it; DIRECT JUMP KYOTI comes with it.",
+    linked=(Linked("clyps", _SRC, dram=True, defsyms=DEFSYMS, include=_remix_inc, reference=REFERENCE),),
+    dram_regions=(DramRegion("cl_bss", BSS_SIZE),),
+    detours=tuple(
+        Detour(site, bytes.fromhex(stock), "clyps", sym, f"{sym} (tools/build_clyps.py)",
+               kind="jsr" if (op and op[0] == "4eb9") else "jmp", pad_to=n if n > 6 else None)
+        for site, sym, stock, n, *op in _DETOURS
+    ) + (
+        Detour(NEWPROJ_NEXT[0], bytes.fromhex(NEWPROJ_NEXT[1]), "clyps", "cl_np",
+               "a new project, after its bank reset: the originals, then stock's call", kind="jmp"),
+    ),
+    symbol_refs=tuple(
+        SymbolRef(rec + off, stock_h, "clyps", sym,
+                  f"[TRACK]-held layer, key 0x{code:02x} {'press' if off == 2 else 'release'}: {sym}")
+        for rec, code, fields, sym in _SUBMAP for off, stock_h in sorted(fields.items())
+    ),
+    overrides=(Override(DJ_LAND_SITE, "DIRECT_JUMP_KYOTI"),),
+    requires=("STORE", "DIRECT_JUMP_KYOTI"),
+    conflicts=(
+        ("RELOAD_FROM_PROJECT", "eight shared sites; CLYPS reloads tracks and patterns from the card itself"),
+        ("DIRECT JUMP", "a second DIRECT JUMP: CLYPS carries DIRECT JUMP KYOTI, and both change when a "
+                        "cued pattern lands"),
+        ("BLACKPYRAMIDS_303", "both end the UI loop at 0x40062d1c; never run together in octabam"),
+        ("FREE LOOP", "both hold the UI task's 1/60 s tick 0x40056c28, and FREE LOOP replaces the "
+                      "[TRACK]-held key table"),
+    ),
+)
