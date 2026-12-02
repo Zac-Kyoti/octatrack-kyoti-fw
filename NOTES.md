@@ -41197,3 +41197,10 @@ re-promotes; their behaviour only differs on signed non-BLKPYRAMD tracks, which 
   `ot_setup_edit_row` / `ot_assign` write 0x50 into the same byte on a non-BP track (BP row edited / BP chosen on a
   signed track): reachable only with BP beside another machine -- no released octabam remix has that; KYOTI V1.8BC
   only with an imported octabam project. BP session's (hands off here).
+
+**PROMOTED FINAL (the author's word, 2026-12-02), emulator-checked, not flashed.** Every FINAL rebuilt without
+`KYOTI_ALLOW_WIP`: eleven units, nine feature images, BATCH_BUGFIXES and CLYPS byte-identical to their pins; seven
+changed and re-pinned (= the images the audit above ran): VARISPEED unit `fb1a94e5…` / image `a28b9cc1…`,
+VARISPEED_EMUS unit `3bf41783…` / image `a98e3b2c…`, KYOTI V1.8 `05ae7b9e…`, V1.8C `0787f702…`, V1.8BC `35c054cc…`
+(syx V1.8 `e476057d…`, V1.8C `ec729bba…`, V1.8BC `c0befc52…`). BP-session note (BLACKPYRAMIDS_303's own 0x50 writes)
+passed to the kyoti-bp session.

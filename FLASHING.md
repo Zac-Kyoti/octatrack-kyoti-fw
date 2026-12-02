@@ -140,6 +140,12 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-02, VARISPEED octabam#1337 fix (the author's word):** VARISPEED, VARISPEED_EMUS (units
+  and feature images), KYOTI V1.8 / V1.8C / V1.8BC. VARISPEED no longer writes over another machine's signature
+  (octabam's WAVE / OCTA-303 / CX OSC / DRUMMER / ANALOG BD tracks turned FLEX) and keeps off a signed FLEX track.
+  **Not flashed:** checked in the emulator only -- the BLKPYRAMD <-> VARI round trips, Part switch and reload on V1.8BC
+  byte-identical to the previous final; the VARISPEED / VARISPEED_EMUS suites as before. On the unit, behaviour differs
+  from the previous finals only on a track that carries another machine's signature (an imported octabam project).
 - **PROMOTED FINAL 2026-12-01, PURGE SAMPLES fix (the author's word):** KYOTI V1.8 / V1.8C / V1.8BC, CLYPS,
   RELOAD_FROM_PROJECT, VARISPEED_EMUS, BLACKPYRAMIDS_303. Each differs from its previous final only in the 4 bytes of
   PURGE SAMPLES' bank-walk end (`0x400254fa`), which the DRAM loader had moved: PURGE SAMPLES walked off the end of RAM
