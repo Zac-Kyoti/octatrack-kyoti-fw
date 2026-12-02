@@ -1795,6 +1795,7 @@ ma_dn:
     .global dj_selfvec
 dj_selfvec: .long 0                    | KYOTI: Clyps' {request?, its originals' slab, put them back}
     .endif
+    .global dj_state                    | CLYPS' octabam form reads it (a weak reference)
 dj_state:  .byte ST_IDLE               | 0 idle / 1 armed (we own LAND_CNTDN) / 2 landing / 3 fixup
 dj_pcpat:  .byte -1                    | cued pattern the PC was last sent for
 dj_zero:   .byte 0                     | constant 0 for Hook N's flag trick
@@ -1819,6 +1820,7 @@ dj_sptm:   .space 64                   | V7.2: per track (long) the clock a new-
 | DIRECT JUMP could come up ON (reference/MERGE.md B1).  Here the word is part of
 | the OS image, re-loaded from flash at every boot: power-on is 0 by construction,
 | the same guarantee the stock re-image gives the standalone build.
+    .global DJ_MODE                     | CLYPS' octabam form reads it (a weak reference)
 DJ_MODE:   .long 0                     | 0 = OFF/stock, 1 = ON
     .endif
 dj_T:      .long 0                     | V7: running clock ticks since START (0 while stopped); V7.3: since the
