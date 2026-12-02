@@ -3129,10 +3129,12 @@ rp_unent:
 3:      moveq   #0,%d0
         rts
 
-| rp_bpt: d1 = track, a0 = a Part block -> d0 = 1 on a machine's track (FLEX with a machine's
-| signature in NEIGHBOR's page-1 bytes 0..2: two letters from rp_sigs, then 1), else 0. BLKPYRAMD
-| (BLACKPYRAMIDS_303) signs 'O','T'; octabam's machines sign the same three bytes: OCTA-303 'T','B',
-| CX OSC 'C','X', WAVE 'W','V', DRUMMER 'D','R', ANALOG BD 'A','B'. Keeps everything else.
+| rp_bpt: d1 = track, a0 = a Part block -> d0 = 1 on a machine's track, else 0: FLEX with a
+| machine's signature in NEIGHBOR's page-1 bytes 0..2, two capital letters (the first not 'P') then
+| 1. BLKPYRAMD (BLACKPYRAMIDS_303) signs 'O','T',1, and octabam's machines sign the same three bytes
+| (OCTA-303 'T','B', CX OSC 'C','X', WAVE 'W','V', DRUMMER 'D','R', ANALOG BD 'A','B'; octabam
+| refuses a signature of any other shape). A track BLKPYRAMD left holds its mark 'P' (0x50) and
+| parked knobs there; a track another machine left holds 0, 0, 0. Keeps everything else.
 rp_bpt:
         lea     -8(%sp),%sp
         movem.l %d1/%a0,(%sp)
@@ -3146,22 +3148,21 @@ rp_bpt:
         subq.l  #1,%d0
         bne.s   1f                      | the version byte
         mvz.b   OFF_P1-OFF_MACH+OLD_P1(%a0),%d0
-        lsl.l   #8,%d0
-        mvz.b   OFF_P1-OFF_MACH+OLD_P1+1(%a0),%d1
-        or.l    %d1,%d0                 | d0 = the two letters
-        lea     rp_sigs(%pc),%a0
-3:      mvz.w   (%a0)+,%d1
-        beq.s   1f                      | the list's end: not a machine's
-        cmp.l   %d1,%d0
-        bne.s   3b
+        cmpi.l  #0x50,%d0
+        beq.s   1f                      | BLKPYRAMD's mark
+        subi.l  #0x41,%d0
+        cmpi.l  #25,%d0
+        bhi.s   1f                      | not 'A'..'Z'
+        mvz.b   OFF_P1-OFF_MACH+OLD_P1+1(%a0),%d0
+        subi.l  #0x41,%d0
+        cmpi.l  #25,%d0
+        bhi.s   1f
         moveq   #1,%d0
         bra.s   2f
 1:      moveq   #0,%d0
 2:      movem.l (%sp),%d1/%a0
         lea     8(%sp),%sp
         rts
-rp_sigs:
-        .short  0x4f54, 0x5442, 0x4358, 0x5756, 0x4452, 0x4142, 0      | OT TB CX WV DR AB
 
 | rp_migrate: a0 / a1 = the Part block and its second copy, d1 = track, d2 = machine, d4 = its gate,
 | d5 / d7 = rp_offs. The park an older build left in NEIGHBOR's page bytes (VARISPEED / VARISPEED_EMUS up
