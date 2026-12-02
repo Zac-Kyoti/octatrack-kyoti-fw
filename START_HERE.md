@@ -173,6 +173,9 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   signature on any type. Re-pinned (mainos): VARISPEED unit `fb1a94e5…` / image `a28b9cc1…`, VARISPEED_EMUS unit
   `3bf41783…` / image `a98e3b2c…`, V1.8 `05ae7b9e…`, V1.8C `0787f702…`, V1.8BC `35c054cc…`; every other final rebuilt
   byte-identical. Octabam re-pin to main 56e5816 waits on Sam (#1337). NOTES 2026-12-01 (`vs-sig-guard`).
+- **2026-12-02: CLYPS octabam form now runs beside BLACKPYRAMIDS_303** (as V1.8BC; `select` + CL_BP, Override at
+  0x40062d1c); test image `out/OBCLYPS2/OCTATRACK_OBCLYPS2.bin` (`8379fad7…`, CLYPS-BP 2) replaces OBCLYPS1 for the
+  unit test, NOT flashed. NOTES 2026-12-02 (`clyps-port`).
 - **2026-12-01: CLYPS octabam form BUILT, emulator-gated, test image OBCLYPS1 waiting for the unit** (worktree
   `clyps-port`; our commits local and unpushed: DJK `.global dj_state` / `DJ_MODE`, `patch_clyps.s` CL_OCTABAM,
   `octabam-modules/clyps/`; every FINAL byte-identical). octabam scratch `out/octabam-clyps` branch `clyps`

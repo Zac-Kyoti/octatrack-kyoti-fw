@@ -41425,3 +41425,25 @@ side alone: no other manifest or pin changes. DJK's pin moves only for the two `
   the unit shows CLYPS 1): `out/OBCLYPS1/OCTATRACK_OBCLYPS1.bin` sha256 `b4366686…`, syx `44f9df03…`, mainos
   `3a6fe395…`. NOT flashed. The octabam PR waits for it to pass on the unit and the author's OK; our repo push
   (needed before octabam pins the commit) waits too.
+
+## 2026-12-02 (`clyps-port`, CLYPS) — the octabam form beside BLACKPYRAMIDS_303; test image OBCLYPS2 (NOT flashed, nothing posted)
+
+The author asked why BLACKPYRAMIDS_303 was refused: it was not a real clash, only the shared UI-tail site
+0x40062d1c that KYOTI V1.8BC already resolves (Clyps owns it, calls BP's net first; BP_CLASH before FULL loads).
+"Add it now."
+- `patch_clyps.s`: under CL_OCTABAM, `CL_BP` makes `bp_refuse_load` / `bp_uitail` weak and equates BP_CLASH /
+  BP_UITAIL to them. `octabam-modules/clyps/manifest.py`: `select` -- with BLACKPYRAMIDS_303 in the remix, the unit
+  gets DEFSYMS_BP (+CL_BP) and REFERENCE_BP `789a3ec6…` (40,236 B), plus `Override(0x40062d1c, BP)`; the conflict
+  is gone. REFERENCE unchanged (`fe95c259…`). octabam's BP runtime (pin e525f92) is byte-identical to ours, so both
+  entries are V1.8BC's. CLYPS / V1.8C / V1.8BC FINALs byte-identical (built on 1ae1157, before today's VARISPEED
+  re-pin 4be0188: re-prove after the rebase).
+- octabam scratch (branch `clyps`, f1b9f024, local): mounts at c987bb1, remix test/clyps-bp (+ selftest row:
+  SPRING REV given up), usage page section. make bus: both units match their references, BP's detour at 0x40062d1c
+  bridged, `cl_uitail` → `jsr bp_uitail`, `cl_bpgate` → `jsr bp_refuse_load` (runtime ELF); 1,750 pages, 75 MB left.
+  verify_hooks hooks-clyps 81 PASS; make docs / verify-docs 0 problems; mkdocs --strict OK; verify_dram_boot PASS.
+- `tools/kyoti_bc_check_onepercore.py` was stale since CLYPS 2 ([NO] closes Clyps, so its group step left Clyps
+  closed and five later steps failed, on the V1.8BC FINAL too). Now a [CUE] tap hides the Multi: ALL GOOD on V1.8BC
+  and on the octabam clyps-bp image (map from the runtime ELF: `out/OBCLYPS2/clyps_bp_map.json`).
+- **Test image OBCLYPS2** (remix test/clyps-bp: CLYPS + DIRECT_JUMP_KYOTI + BATCH_BUGFIXES + STORE +
+  BLACKPYRAMIDS_303, stock effects without SPRING REV; the unit shows CLYPS-BP 2): `out/OBCLYPS2/OCTATRACK_OBCLYPS2.bin`
+  sha256 `8379fad7…`, syx `7b0ac99a…`, mainos `1e6123bf…`. Supersedes OBCLYPS1 for the unit test. NOT flashed.
