@@ -140,6 +140,10 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-02 (later), VARISPEED rp_bpm (Sam's PR #7, the author's word):** the same seven images.
+  On octabam, VARI's gate keeps off only the machines the remix carries; KYOTI has no machine table, so its behaviour
+  is unchanged, only its bytes. **Not flashed:** emulator only -- the V1.8BC BLKPYRAMD <-> VARI round trips, Part
+  switch and reload byte-identical to the previous final; the VARI entry suite as before on the feature images.
 - **PROMOTED FINAL 2026-12-02, VARISPEED octabam#1337 fix (the author's word):** VARISPEED, VARISPEED_EMUS (units
   and feature images), KYOTI V1.8 / V1.8C / V1.8BC. VARISPEED no longer writes over another machine's signature
   (octabam's WAVE / OCTA-303 / CX OSC / DRUMMER / ANALOG BD tracks turned FLEX) and keeps off a signed FLEX track.

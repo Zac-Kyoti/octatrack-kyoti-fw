@@ -158,6 +158,10 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-02 (later): VARISPEED rp_bpm PROMOTED FINAL** (Sam's PR #7 + ab9eb6b; the author's word; emulator-checked,
+  not flashed). Re-pinned (mainos): VARISPEED unit `979725b5…` / image `194c93e0…`, VARISPEED_EMUS unit `afc1c602…` /
+  image `d6fa4542…`, V1.8 `0205e101…`, V1.8C `f11f6248…`, V1.8BC `236eda34…`. Octabam re-pin to main 3cec1cf waits on
+  Sam (#1337). NOTES 2026-12-02 (`vari-bpm`).
 - **2026-12-02: VARISPEED octabam#1337 fix PROMOTED FINAL** (the author's word; emulator-checked, not flashed):
   `rp_bpt` keeps VARISPEED off any signed FLEX track (Sam's #6), `rp_sig` stops `rp_migrate` writing 0x50 over a
   signature on any type. Re-pinned (mainos): VARISPEED unit `fb1a94e5…` / image `a28b9cc1…`, VARISPEED_EMUS unit

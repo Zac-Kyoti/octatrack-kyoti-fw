@@ -41232,3 +41232,9 @@ VARISPEED_EMUS reference `03a79855…` (stale in #7: Sam can't run that builder)
   Run quan_entry on `out/<FEATURE>/mainos_*.bin`, not on the unit `out/mainos_*.bin`.
 - Builds (WIP, not promoted, not flashed): VARISPEED syx `8678f352…`, VARISPEED_EMUS syx `a8880e15…`, KYOTI V1.8
   `f62fe0b6…`, V1.8C `9b669cde…`, V1.8BC `bb73a8a8…`. The five FINAL pins are stale until re-promotion.
+
+**PROMOTED FINAL (the author's word, 2026-12-02, later), emulator-checked, not flashed.** Only VARISPEED's source
+changed since 4be0188, so the seven images that carry it were rebuilt and re-pinned; all seven, and every other image
+those builders write (CLYPS), seal without `KYOTI_ALLOW_WIP`: VARISPEED unit `979725b5…` / image `194c93e0…`,
+VARISPEED_EMUS unit `afc1c602…` / image `d6fa4542…`, KYOTI V1.8 `0205e101…`, V1.8C `f11f6248…`, V1.8BC `236eda34…`
+(syx VARISPEED `8678f352…`, VARISPEED_EMUS `a8880e15…`, V1.8 `f62fe0b6…`, V1.8C `9b669cde…`, V1.8BC `bb73a8a8…`).

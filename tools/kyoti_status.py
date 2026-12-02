@@ -59,20 +59,20 @@ FINAL = {
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
         "mainos_rec_trig_mute.bin":                          "f8ee2d55ac6d253699b5c4bc2a35a02c587badc3fb43353d17bfc605f47d1c10",
         "mainos_blackpyramids_303.bin":                      "950b77b06f0c8b05d9e3ca828aa235c5e0786afcd991d38341ef334cbdc2644f",
-        "mainos_varispeed.bin":                              "a28b9cc1c33ab73eeec03e0e082f75379a8b3a4500c0d4b1ea290833eed95bb7",
-        "mainos_varispeed_emus.bin":                         "a98e3b2c976edb3ce6e6b19ffc5d9eacd4f0cb458ecef1ba2437a7ed2a5ef5a7",
+        "mainos_varispeed.bin":                              "194c93e0f599d0e9898b859a2371d32220eb2e3f6db8100afeede70b61b49ca5",
+        "mainos_varispeed_emus.bin":                         "d6fa45429aaadfb97de96b3846f0e4cbd376fd03b4ff70a602034e5480f36594",
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
-    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED octabam#1337 fix, the author 2026-12-02
-        "mainos_kyoti_v1.8.bin":                             "05ae7b9e0365c247a47e48afc3723a522c76a8231df4c45e282b1ba7fda84727",
-        "mainos_kyoti_v1.8c.bin":                            "0787f702426415aa21d6741f5988881e0fcb5332a049b88aac6818266ba64ce0",
+    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED octabam#1337 fix + rp_bpm (#7), the author 2026-12-02
+        "mainos_kyoti_v1.8.bin":                             "0205e101184ba27b268a2236432b66076404c94b8909ab00fa7461246c55028d",
+        "mainos_kyoti_v1.8c.bin":                            "f11f6248b99bb98758940958f55d80aa9ac7171ac7f56ba2e3ad7de2d550dd32",
         "mainos_clyps.bin":                                  "c3d70c41f08f44b4293c6bb4f6c96e7148b854ad531c5d3f3abe132d008f0e6d",
-        "mainos_kyoti_v1.8bc.bin":                           "35c054cc20f5e0c9731a0d83952616a720df9858ed8dc3705d07a782b654bade",
+        "mainos_kyoti_v1.8bc.bin":                           "236eda3404e7d780b417e47508a43f170c58af59dea94fab2bce152baeb26b15",
     },
     "build_blackpyramids_303.py":          "06fc1d3f76640756511f15ea17481e03247d7e908b79547a0c8867707266cf74",
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
-    "build_varispeed.py":                  "fb1a94e5da784dff82999825d88ba7546cab5acd9aee5732e218e070bf25437c",
-    "build_varispeed_emus.py":             "3bf41783011f3054db38a45e8f8d90f2b739368ee326e58163f25fd6301cdb52",
+    "build_varispeed.py":                  "979725b552950531ee09972f50986c4fa37f79fab8074d3fd35eece876197e01",
+    "build_varispeed_emus.py":             "afc1c602dbf3a7d4e8a993a4d1ad85ffec3a0e350a554f0d216f109202d999c4",
 }
 
 _RULE = "  " + "-" * 72
