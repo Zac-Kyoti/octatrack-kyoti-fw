@@ -15,6 +15,10 @@ record in both ping-pong halves (0 = OTFX's dry cut), and counts FUN_40008f84 no
   B  T1 FLEX -> T2 NEIGHBOR: muting T2 acts on T1's voice (note-off / trig set / dry cut per
      mode); muting T1 alone does nothing soft; T1 -> T2 -> T3: muting the middle does nothing,
      muting T3 acts on T1; soloing T2 leaves T1 alone.
+  C  (SC_KEY images: KYOTI) T5 -> T6 NEIGHBOR with a COMPRESSOR keyed from T5 (T1's FX1 record set
+     to COMPRESSOR / KEY 5 right before `pre` reads it): the keyed chain mutes as OT mutes -- muting
+     T6 gives T6 stock's cut (its D5 mute bit), T5's voice is left alone (no note-off, no dry cut)
+     and no trig of the chain drops; KEY on T6 does the same; KEY off: the 0.2.5 rule again.
 
     python3 tools/emu_mm_chains.py [--image out/mainos_mute_modes.bin] [--elf out/patch_softmute_dt.elf]
 """
@@ -54,6 +58,7 @@ def main():
         ["m68k-elf-nm", a.elf if os.path.isabs(a.elf) else str(ROOT / a.elf)],
         capture_output=True, text=True).stdout.splitlines()) if len(f) == 3}
     VSIL, CMASK = syms["VSIL"], syms["CMASK"]
+    KEYMASK = syms.get("KEYMASK")
 
     tree = ROOT / "out" / f"_emu_tree_chains_{os.getpid()}"
     card, name = er.stage_project(str(DEMO), "OCTABAM", None, tree=str(tree))
@@ -70,8 +75,18 @@ def main():
     state = {}
     noteoffs = []
 
+    keyed = {"t": None}                 # C: T1's record says COMPRESSOR, KEY = this track (1-based)
+
+    def on_pre(u, adr, size, x):
+        if keyed["t"] is not None:
+            for h in (REC0, REC1):
+                u.mem_write(h + 55, bytes([0x18]))
+                u.mem_write(h + 38, bytes([keyed["t"]]))
+
     def on_back(u, adr, size, x):
         state["vsil"], state["cmask"] = u8(VSIL), u8(CMASK)
+        state["key"] = u8(KEYMASK) if KEYMASK else None
+        state["d5"] = u.reg_read(eb.UC_M68K_REG_D5)
         state["dry0"] = [all(u16(h + 64 * t + o) == 0 for h in (REC0, REC1) for o in (6, 10))
                          for t in range(8)]
 
@@ -80,6 +95,7 @@ def main():
         noteoffs.append(struct.unpack(">I", bytes(u.mem_read(sp + 4, 4)))[0])
 
     uc.hook_add(eb.UC_HOOK_CODE, on_back, begin=PRE_BACK, end=PRE_BACK)
+    uc.hook_add(eb.UC_HOOK_CODE, on_pre, begin=syms["pre"], end=syms["pre"])
     uc.hook_add(eb.UC_HOOK_CODE, on_noteoff, begin=F_NOTEOFF, end=F_NOTEOFF)
     uc.ctl_flush_tb()
     rt.frame = True
@@ -156,6 +172,29 @@ def main():
     print(f"  T1 -> T2, DT-T, T2 soloed: VSIL {bits(st['vsil'])}")
     check(not st["vsil"] & 0x03, "soloing the NEIGHBOR silences neither it nor its source")
     w8(mach + 1, orig[0])
+    mute([])
+    frames(5)
+
+    if KEYMASK is not None:
+        print("\nC. T5 -> T6 NEIGHBOR, a COMPRESSOR keyed from the chain")
+        o5 = u8(mach + 5)
+        w8(mach + 5, 3)
+        for kt in (5, 6):
+            keyed["t"] = kt
+            for gate, nm in ((OTFXT, "OTFX-T"), (DTT, "DT-T"), (OTFX, "OTFX")):
+                st, no = phase(gate, [5])
+                cut = bool(st["d5"] >> (8 + 5) & 1)
+                print(f"  KEY T{kt}, {nm}, T6 muted: KEYMASK {bits(st['key'])} VSIL {bits(st['vsil'])} "
+                      f"T6 stock cut {cut} dry cut {dry(st)} note-offs {no}")
+                check(bits(st["key"]) == [5, 6], f"KEY T{kt} {nm}: the key covers its chain (T5, T6)")
+                check(cut, f"KEY T{kt} {nm}: T6 gets stock's cut (the chain is silent)")
+                check(not st["vsil"] & 0x30 and 4 not in no and 5 not in dry(st),
+                      f"KEY T{kt} {nm}: T5 plays on (no note-off, no dry cut, its trigs kept)")
+        keyed["t"] = None
+        st, no = phase(OTFXT, [5])
+        print(f"  KEY off, OTFX-T, T6 muted: VSIL {bits(st['vsil'])} note-offs {no}")
+        check(bits(st["vsil"]) == [5, 6] and no == [4], "KEY off: back to the 0.2.5 rule (T5 noted off)")
+        w8(mach + 5, o5)
     mute([])
     w32(GATE, 0)
     frames(5)

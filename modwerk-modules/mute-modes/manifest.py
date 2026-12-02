@@ -63,9 +63,11 @@ stock's mute, a silenced chain end silences the chain's source voice; it publish
 hooks' silenced set, less SIDE-CHAIN keys), which every trig hook now tests, and CMASK (THRU /
 PICKUP), which get OTFX's dry cut in OTFX-T and DT-T (dry_cut). Hook 16 (`lockgate`, 0x400a2d7c)
 keeps a silenced track's step away from the per-step lock apply 0x4009d1e8 in OTFX-T and DT-T. OT's
-clear is one clr.l (UNHELD, SHADOW, VSIL, KEYMASK). The plain unit is 1114 B (mm_menu moves to
-0x400d7880 in the standalone image); the SC_KEY unit is 1198 B, its reference KYOTI V1.8's
-placement, 0x400d6d38. Emulator only (tools/emu_mm_chains.py, tools/emu_mm_dtt_renders.py); not on
+clear is one clr.l (UNHELD, SHADOW, VSIL, KEYMASK). The plain unit is 1122 B (mm_menu moves to
+0x400d7880 in the standalone image); the SC_KEY unit is 1254 B, its reference KYOTI V1.8's
+placement, 0x400d6d38. 0.2.5b (the author's MKI, same day): a SIDE-CHAIN KEY anywhere in a
+NEIGHBOR chain keys the whole chain (p1_key spreads KEYMASK over NMASK), so a keyed chain mutes as
+OT mutes: muting its end cut nothing before (the KEY rule handed the source back to stock). Emulator only (tools/emu_mm_chains.py, tools/emu_mm_dtt_renders.py); not on
 hardware yet.
 """
 
@@ -92,8 +94,8 @@ def _sc_key_inc(modules):
 def _softmute_ref(modules):
     """The variant the author ratified for this selection."""
     if SC in modules:       # tools/build_kyoti.py's placement in KYOTI V1.8 (0.2.5)
-        return (0x400d6d38, "8f32976bd69d8d9bb6d6e22e4e25cab6cd8ef20d0ebd69c0230f75caa7e86a06")
-    return (0x400d7400, "137ff1fedeaa42134bfc49a4705745e43658b4631e9afdfbb37ec318f8e5e360")
+        return (0x400d6d38, "0f9b6da266a203573025ed53149f0b1f9c797b8a91af30d89694aa938c132d58")
+    return (0x400d7400, "d438040d462491c84b00bd090dee37da6cc9e80bcc435f354edbfe9b6d9c0281")
 
 # The PERSONALIZE pointer arrays (16 u32 each in 1.40C) and the code that names them.
 LABELS, GETTERS, SETTERS = 0x400b2a34, 0x400b2a74, 0x400b2ac0

@@ -278,6 +278,7 @@ nb_nx:
     subq.l  #1,%d1
     bpl.s   nb_type
     move.b  %d4,CMASK
+    move.b  %d3,NMASK                   | for p1_key: a key anywhere in a chain keys the chain
     tst.l   %d3
     bne.s   nb_chains
     move.b  %d2,VSIL                    | no NEIGHBOR: the silenced set is the voice set
@@ -373,6 +374,37 @@ pk_next:
     subq.l  #1,%d3
     bpl.s   pk_loop
     movea.l (%sp)+,%a0
+| 0.2.5b (2026-12-02, the author's MKI): a KEY in a NEIGHBOR chain keys the whole chain. T5 the
+| KEY and the source of T5 -> T6 NEIGHBOR: muting T6 (the chain end) silenced T5's voice by p1_nb,
+| the KEY rule then gave T5 back to stock (whose cut on a chain's source is heard nowhere) and T6,
+| voiceless, kept sounding -- only its trigs dropped. A chain with a key in it now mutes as OT
+| mutes, every track of it: stock's cut on the chain end, the source plays on and keeps the key fed.
+| x |= ((x << 1) & N) | ((x & N) >> 1), seven times, spreads each key over its chain (N: NMASK, the
+| NEIGHBOR tracks). %d1/%d3 are free here (the loop above is done with %d3).
+    mvz.b   NMASK,%d3
+    tst.l   %d3
+    beq.s   pk_chained                  | no NEIGHBOR in the Part: nothing to spread
+    tst.l   %d0
+    beq.s   pk_chained
+    move.l  %d0,-(%sp)                  | the spread count, under the key mask
+    moveq   #6,%d1
+    move.l  %d1,-(%sp)
+pk_spread:
+    move.l  (4,%sp),%d0
+    move.l  %d0,%d1
+    lsl.l   #1,%d1
+    and.l   %d3,%d1                     | a NEIGHBOR right of a keyed track joins
+    or.l    %d1,%d0
+    move.l  %d0,%d1
+    and.l   %d3,%d1
+    lsr.l   #1,%d1                      | the track left of a keyed NEIGHBOR joins
+    or.l    %d1,%d0
+    move.l  %d0,(4,%sp)
+    subq.l  #1,(%sp)
+    bpl.s   pk_spread
+    addq.l  #4,%sp
+    move.l  (%sp)+,%d0
+pk_chained:
     move.b  %d0,KEYMASK                 | for mt_trig / mt_rebind / dt_trig / fresh_bind / trigflag
 | HOLD (2026-11-01): a silenced key track's trigs play (cut post-FX).  When KEY moves away
 | it rejoins the silenced set, and DT-T leaves a running voice alone -- so the voice its key
@@ -1521,6 +1553,7 @@ SHADOW: .byte 0                         | see the note below
 VSIL:   .byte 0                         | 0.2.5: the trig hooks' silenced set (p1_nb)
 KEYMASK: .byte 0                        | `pre`'s OT branch clears these four with one clr.l
 CMASK:  .byte 0                         | 0.2.5: THRU / PICKUP tracks (p1_nb)
+NMASK:  .byte 0                         | 0.2.5b: NEIGHBOR tracks (p1_nb), for p1_key's chain spread
     .else
     .balign 4
 UNHELD: .byte 0xff                      | as above, without key tracks (p1_hold; 2026-11-03)
@@ -1528,6 +1561,7 @@ SHADOW: .byte 0                         | see the note below
 VSIL:   .byte 0                         | 0.2.5 (p1_nb)
         .byte 0                         | KEYMASK's place: the OT branch's clr.l covers it
 CMASK:  .byte 0                         | 0.2.5 (p1_nb)
+NMASK:  .byte 0                         | 0.2.5b (p1_nb)
     .endif
 
 | SHADOW: `pre`'s per-frame "silenced" set, here in the unit (RAM, like KEYMASK) since

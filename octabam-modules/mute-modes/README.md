@@ -14,7 +14,8 @@ the sound that is still ringing (no pitch or other parameter lock reaches it). A
 track, which never stops by itself, gets OTFX's cut in OTFX-T and DT-T too: the dry sound drops, its
 effects ring out, and unmuting brings it straight back. A NEIGHBOR chain mutes as on stock:
 mute it from its last track (the whole chain follows the MUTE MODE), and muting an earlier track
-of the chain does nothing.
+of the chain does nothing. With SIDECHAIN_COMPRESSOR, a chain with a KEY track anywhere in it
+mutes as in OT (an instant cut on its last track), so the compressor keeps its key.
 
 Default **OT**, so a freshly flashed unit behaves as stock. The setting survives
 power-off; an OS upgrade resets it with the rest of PERSONALIZE.

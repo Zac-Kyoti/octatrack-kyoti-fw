@@ -41277,3 +41277,17 @@ a tree of your own).
 (plain 137ff1fe… @0x400d7400, menu 0b11eb9b… @0x400d7880, SC_KEY 8f32976b… @0x400d6d38). Follow-up for the BP
 session: read VSIL in control.c's mm_drops (reference/handoffs/MM025_BP_VSIL_HANDOFF.md). Hardware checklist:
 FLASHING §4 MUTE_MODES "0.2.5".
+
+**0.2.5 on the MKI (later, same day).** The author flashed MM025 BC1 (KYOTI V1.8BC + 0.2.5, .bin 1d149938…): all 17
+FLASHING checks pass. PR #5 listened first on Modwerk base ddb56b72 (0.2.4-experimental kept over USB through the
+BP session's idle `device serve` share socket, `set … --accept`): all 12 pass; #5 merged (rebase, e68fee7) and noted
+on Modwerk #2172. **New bug found there: a NEIGHBOR chain whose source is a SIDE-CHAIN KEY** (T5 -> T6, KEY = T5):
+muting T6 dropped only T6's trigs, the audio played on. p1_nb gave the silencing to T5, the KEY rule handed T5 back
+to stock, whose cut on a chain's source is heard nowhere. **0.2.5b:** p1_nb also stores NMASK; p1_key spreads the
+key mask over its chain (x |= ((x<<1)&N) | ((x&N)>>1), seven times), so a keyed chain mutes as OT mutes (stock's
+cut on the chain end, the source and its key untouched). Units: plain 1122 B, SC_KEY 1254 B (KYOTI cave 380-388 B
+left). emu_mm_chains.py case C on the KYOTI V1.8 image (T1's FX1 record set to COMPRESSOR / KEY 5 or 6 before
+`pre` reads it): ALL PASS. build_kyoti.py: V1.8BC honours KYOTI_VERSTR (a WIP image names itself, as V1.8 did).
+Builds (WIP, not flashed): MUTE_MODES ae6d8da7… (syx e2ca65c3…), V1.8 8eb6aa97…, V1.8C a54d9c9e… (syx
+0de077ad…), test image MM025 BC2 (V1.8BC, mainos 0aff9ef8…, .bin dd215080…, syx 46eb6315…). References re-pinned:
+plain d438040d… @0x400d7400, SC_KEY 0f9b6da2… @0x400d6d38, menu unchanged.

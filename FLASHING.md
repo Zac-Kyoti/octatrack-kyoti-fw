@@ -532,6 +532,9 @@ quick check for each:
      alone: nothing changes, as on stock. Solo T6: the chain plays.
   4. Nothing else moved: a plain sample track in each mode as before; OT exactly as stock; with
      SIDE-CHAIN, a muted KEY track keeps ducking in every mode.
+  5b. (0.2.5b) A COMPRESSOR somewhere with KEY = T5 (and again with KEY = T6): in each of OTFX,
+     OTFX-T and DT-T, mute T6: the T5 -> T6 chain cuts at once as in OT (no tails), the compressor
+     keeps ducking from the key; unmute: back at once. Muting T5 alone still changes nothing.
   5. Modwerk #2504 (not reproduced in the emulator): DT-T, a long-tail sample muted after a trig and
      left to end; the later trigs stay silent. If one plays, note the sample and its AMP settings.
 - **DIRECT_JUMP_KYOTI** — hold `[PTN]`, tap `[YES]` → toast `ON`. While playing, cue
