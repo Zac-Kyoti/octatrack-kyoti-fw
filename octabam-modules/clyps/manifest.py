@@ -97,7 +97,7 @@ MODULE = Module(
         for site, sym, stock, n, *op in _DETOURS
     ) + (
         Detour(NEWPROJ_NEXT[0], bytes.fromhex(NEWPROJ_NEXT[1]), "clyps", "cl_np",
-               "a new project, after its bank reset: the originals, then stock's call", kind="jmp"),
+               "a new project, after its bank reset: the originals, then stock's call", kind="jsr"),
     ),
     symbol_refs=tuple(
         SymbolRef(rec + off, stock_h, "clyps", sym,
