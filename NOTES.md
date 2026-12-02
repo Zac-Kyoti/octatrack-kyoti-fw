@@ -41204,3 +41204,31 @@ changed and re-pinned (= the images the audit above ran): VARISPEED unit `fb1a94
 VARISPEED_EMUS unit `3bf41783…` / image `a98e3b2c…`, KYOTI V1.8 `05ae7b9e…`, V1.8C `0787f702…`, V1.8BC `35c054cc…`
 (syx V1.8 `e476057d…`, V1.8C `ec729bba…`, V1.8BC `c0befc52…`). BP-session note (BLACKPYRAMIDS_303's own 0x50 writes)
 passed to the kyoti-bp session.
+
+## 2026-12-02 (`vari-bpm`, varispeed) — Sam's PR #7 (rp_bpm: VARI's gate keeps off only the machines the remix carries) landed
+
+Follow-up to octabam#1337, the split agreed there with Sam: `rp_sig` / `rp_bpt` keep guarding every write
+(`rp_migrate`, `pgx`), and the two gates (`rp_gate_m`, `rp_swap_m`) read the new `rp_bpm` -- a signed FLEX track
+whose signature is in octabam HOOKS' `mc_all_sigs` (sambanks/octabam#1343, merged; weak reference; VEM_BP counts
+`'O','T'` as present). Without the table (KYOTI, octabam remixes without HOOKS, the ROM cave) the reference links to 0
+and `rp_bpm` = `rp_bpt`: KYOTI's behaviour is unchanged, only its bytes. Landed as Sam's 84c4c2a plus ab9eb6b:
+VARISPEED_EMUS reference `03a79855…` (stale in #7: Sam can't run that builder), `rp_bpm` in FRAME_PATH, module README.
+
+- **New cases** (`varispeed_quan_entry_test.py`, a table poked into the classic cave's last 32 bytes, `rp_bpm`'s
+  `move.l #mc_all_sigs` pointed at it; T1 FLEX signed `'W','V',1`, TUNE 90): `orphan_keep` (WAVE absent, COMP 0:
+  nothing written), `present_vari` (WAVE present, COMP 4: nothing written), `orphan_vari` (WAVE absent, COMP 4 = TSTR
+  VARI: VARI engages at load, TUNE -> 64, 90 parked in VP; VARISPEED_EMUS also writes the EMUS stop 1 into FLEX's TSNS
+  byte = WAVE's MODE, CHORD -> POLY; back with WAVE present nothing moves, so TUNE stays 64). **The author accepted this
+  side effect** (2026-12-02): rare (COMP / OCTA-303 DRIV exactly 4, a project moved to a remix without the machine),
+  and such a track already plays as plain FLEX. The alternative (orphans enter VARI only on a user transition) was
+  declined: new frame-path code for an edge.
+- **Suites:** plain and EMUS quan_entry pass on the feature images but for `final_off` (stale, as on FINAL).
+  `mc_trip` / `mc_trip4` were never EMUS-aware (they FAIL on the EMUS FINAL too): fixed (VM on VARI = TSNS; the exit
+  restores TSNS). bcpark live_sc / partsw / reload / vol4 on V1.8BC: output byte-identical to V1.8BC FINAL.
+- **Trap, cost an hour:** `partsw` FAILs on every **unit** (FINAL's too) and passes on the feature images. It ends on
+  a pattern change with the transport stopped, and stock's pattern path takes the light apply (`0x40009e00`), which
+  never copies the Part into the live bytes `0x80000810+72t`: the live PTCH stays at the VARI Part's QUAN 64. That
+  is the stock carry-over bug PART_CHANGE_CARRYOVER_FIX fixes (its re-apply at `0x400d7568` calls `0x40009094`).
+  Run quan_entry on `out/<FEATURE>/mainos_*.bin`, not on the unit `out/mainos_*.bin`.
+- Builds (WIP, not promoted, not flashed): VARISPEED syx `8678f352…`, VARISPEED_EMUS syx `a8880e15…`, KYOTI V1.8
+  `f62fe0b6…`, V1.8C `9b669cde…`, V1.8BC `bb73a8a8…`. The five FINAL pins are stale until re-promotion.
