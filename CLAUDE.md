@@ -90,7 +90,12 @@ built and waiting.
 - **`sync.py --update octabam` silently changes OUR emulator.**
   `tools/emu_rtos.py` runs octabam's script from inside `refs/octabam/` against
   a Unicorn patched in that clone's `.venv`. After any octabam sync, re-run a
-  known-good scenario before trusting a new result — and **an emulator "green"
+  known-good scenario before trusting a new result. **Do not sync it wholesale:** octabam
+  retired route A (`tools/emu/emu_rtos.py`, their 60509404, 26 Sep 2026) the day after our
+  pin, and ~36 of our tools still run it; the FINAL builders also load its
+  `tools/build/dsp_modmap.py`. When a task needs current octabam tooling (the C++ port,
+  dsp_modmap, the loader), fetch and build it at that time (the author's rule, 2026-12-01),
+  and re-prove every FINAL that loads it. And **an emulator "green"
   from before a sync is not evidence for a build after it.**
   **The clone also needs a local patch to boot our images at all**:
   `tools/refs/local-patches/octabam-emu-samplebank-map.patch` (the external

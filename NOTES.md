@@ -41134,3 +41134,13 @@ arena facts in both dram.py, ot303's loader) with the upstream path and the comm
 `refresh.sh` runs it daily and notifies. Run against 36a056c5 it names a49a38de. It also reports local Modwerk clones
 behind origin (`~/Documents/modwerk`: 6,098 commits, checked out 23 Oct). refs/octabam (the emulator) is still pinned
 25 Sep: syncing it is its own step (shared clone; re-apply the sample-bank patch).
+
+**Emulator copy (`refs/octabam`), same day.** Pinned at 111fd769 + our six local patches (25 Sep); octabam main is
+fe92fbb3, 3,396 commits on. A trial clone showed a wholesale sync is not an update but a break: octabam retired route A
+(`tools/emu/emu_rtos.py`, 60509404, 26 Sep), which ~36 of our tools run; our `--steps` / poke patches no longer apply to
+the C++ port's main.cpp (it has its own `--scenario`); `tools/build/dsp_modmap.py`, which build_kyoti / SC /
+VARISPEED_EMUS load, has 4 commits (FX2 id layouts, window/demand records read from `out/dsp/*.json` in the cwd).
+Baseline on the current copy: `port_pattern_led.py` 17 s and `emu_pattern_led.py` 187 s, stock and patched, ALL GOOD.
+The author's rule: fetch and build current octabam/Modwerk tooling when a task needs it, not as a standing sync
+(CLAUDE.md, the sync bullet). `~/Documents/octabam` (module PR work) is 1,488 commits behind (29 Oct); its PRs are cut
+from origin/main worktrees, but its shared `vendor/` and `.venv/` date from then. Trial clone removed.
