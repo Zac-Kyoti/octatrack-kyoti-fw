@@ -3143,25 +3143,36 @@ rp_bpt:
         subq.l  #1,%d0
         bne.s   1f                      | not FLEX
         mulu.w  #30,%d1
-        adda.l  %d1,%a0                 | + 30t: NEIGHBOR page 1 at OFF_P1 - OFF_MACH + 18
-        mvz.b   OFF_P1-OFF_MACH+OLD_P1+2(%a0),%d0
+        adda.l  %d1,%a0
+        adda.l  #OFF_P1-OFF_MACH+OLD_P1,%a0 | + 30t: NEIGHBOR page 1, byte 0
+        bsr.s   rp_sig
+        bra.s   2f
+1:      moveq   #0,%d0
+2:      movem.l (%sp),%d1/%a0
+        lea     8(%sp),%sp
+        rts
+
+| rp_sig: a0 -> NEIGHBOR page-1 byte 0 of a track -> d0 = 1 when bytes 0..2 are a machine's signature
+| (rp_bpt's shape: two capital letters, the first not 'P', then 1), else 0. rp_bpt (on a FLEX track) and
+| rp_migrate (on any track: a signature a STATIC / other machine type keeps -- a stock chooser or a SRC
+| page paste changed the type -- is never a park either) read it. Keeps everything else.
+rp_sig:
+        mvz.b   2(%a0),%d0
         subq.l  #1,%d0
         bne.s   1f                      | the version byte
-        mvz.b   OFF_P1-OFF_MACH+OLD_P1(%a0),%d0
+        mvz.b   (%a0),%d0
         cmpi.l  #0x50,%d0
         beq.s   1f                      | BLKPYRAMD's mark
         subi.l  #0x41,%d0
         cmpi.l  #25,%d0
         bhi.s   1f                      | not 'A'..'Z'
-        mvz.b   OFF_P1-OFF_MACH+OLD_P1+1(%a0),%d0
+        mvz.b   1(%a0),%d0
         subi.l  #0x41,%d0
         cmpi.l  #25,%d0
         bhi.s   1f
         moveq   #1,%d0
-        bra.s   2f
+        rts
 1:      moveq   #0,%d0
-2:      movem.l (%sp),%d1/%a0
-        lea     8(%sp),%sp
         rts
 
 | rp_migrate: a0 / a1 = the Part block and its second copy, d1 = track, d2 = machine, d4 = its gate,
@@ -3172,8 +3183,10 @@ rp_bpt:
 | bytes 0-2 and 4 all 0. VARISPEED never wrote those eight; BLACKPYRAMIDS_303 writes all twelve (its
 | signature, its stash and mark, or its own mark and parked knobs), so a track with any of them keeps
 | NEIGHBOR's bytes as BLACKPYRAMIDS_303's -- but for byte 0 as STATIC's park when it is neither the voice's
-| mark (0x50) nor its signature: there KYOTI V1.8BC FINAL wrote STATIC's park over the mark, which comes
-| back (0x50, so the voice's parked knobs count again) as the park moves in. FLEX's byte 5 is the voice's
+| mark (0x50) nor any machine's signature (rp_sig; octabam#1337: on any machine type -- rp_bpt keeps
+| VARISPEED off signed FLEX tracks only, and a STATIC track can still carry one): there KYOTI V1.8BC FINAL
+| wrote STATIC's park over the mark, which comes back (0x50, so the voice's parked knobs count again) as
+| the park moves in. FLEX's byte 5 is the voice's
 | stash or parked DEC then: not read. Gate on:
 | a PTCH park 4..127 is the PTCH, parked (the bytes are on VARI) [EMUS: and the TSNS park]; gate off: an old
 | park is no memory (VARIG2's rule) [EMUS: a parked EMUS is remembered]. VARISPEED moves only page 1's
@@ -3211,15 +3224,13 @@ rp_migrate:
         moveq   #0x50,%d0
         cmp.l   %d0,%d3
         beq     9f                      | the voice's mark
-        cmpi.l  #0x4f,%d3
-        bne.s   2f
-        mvz.b   1(%a2),%d0
-        cmpi.l  #0x54,%d0
-        bne.s   2f
-        mvz.b   2(%a2),%d0
-        subq.l  #1,%d0
-        beq     9f                      | the voice's signature
-2:      moveq   #0x50,%d0               | V1.8BC FINAL wrote this park over the voice's mark: the mark
+        move.l  %a0,-(%sp)
+        movea.l %a2,%a0
+        bsr     rp_sig
+        movea.l (%sp)+,%a0
+        tst.l   %d0
+        bne     9f                      | a machine's signature (the voice's 'O','T',1 too): kept
+        moveq   #0x50,%d0               | V1.8BC FINAL wrote this park over the voice's mark: the mark
         move.b  %d0,(%a2)               |   back (its parked knobs follow it), the park moves in
         move.b  %d0,(%a3)
         moveq   #0,%d6

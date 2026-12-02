@@ -56,6 +56,12 @@ slot 2 / 5, VM_m = THRU's / NEIGHBOR's slot byte; "park" below is VP, the rememb
 octabam#1337 (2026-12-01: rp_migrate wrote 0x50 over every octabam machine's signature but BLACKPYRAMIDS_303's):
   sig_keep    T1 signed 'W','V',1 (WAVE's) in NEIGHBOR page 1, first sight: all six bytes kept
   bc_mark     a V1.8BC FINAL park over BLACKPYRAMIDS_303's mark (byte 0 20, parked knobs behind): 0x50 back
+  sig_static  a STATIC track (MMTESTDT T1) carrying 'W','V',1 (a stock chooser or a SRC page paste changed the
+              type and left the signature): all six bytes kept (rp_bpt keeps off FLEX tracks only)
+  mc_trip     octabam's MACHINES byte writes, poked (machines.c sign_one: the signature + WAVE's 12 defaults over
+              FLEX's knobs; unsigning clears the signature only): FLEX on VARI (PTCH +12) -> WAVE: VARISPEED writes
+              nothing (WAVE's knobs, VP / VM as they were) -> FLEX again: the exit, PTCH +12 back, QUAN 1/1 remembered
+  mc_trip4    the same with WAVE's COMP 4 left in FLEX's TSTR byte: FLEX comes back on VARI, PTCH +12 still parked
 """
 import argparse, concurrent.futures as cf, json, os, pathlib, shutil, subprocess, sys
 
@@ -364,6 +370,42 @@ def case_run(name, img, rpp, vem, outd):
             x = t1(parts, 1)
             r.eq("VARI: TSTR / QUAN / VP / old park", (x["tstr"], x["slot"], x["park"], x["old"]), (4, 64, 76, 0))
             r.eq("QUAN reads", LAB[bucket(x["slot"])], "1/1")
+    elif name in ("mc_trip", "mc_trip4"):
+        nb, pb, sh = O_P1 + 18, DB + 0x8ed80 + PSTRIDE, SHADOW + PSTRIDE
+        comp = 4 if name == "mc_trip4" else 0
+        wave = {O_P1 + 6 + k: v for k, v in enumerate([64, 0, 3, 2, 0, 0])}
+        wave.update({O_P2 + 6 + k: v for k, v in enumerate([0, 40, 1, 0, comp, 0])})
+        sign = [b(base + o, v) for o, v in list(wave.items()) + [(nb, 0x57), (nb + 1, 0x56), (nb + 2, 1)] for base in (pb, sh)]
+        unsign = [b(base + nb + i, 0) for i in range(3) for base in (pb, sh)]
+        f = Flow()
+        f.vari()                                                         # FLEX on VARI: QUAN 1/1, PTCH +12 parked
+        f.poke(sign); f.wait(1500); f.tap("T2"); f.tap("T1"); f.wait(1500)
+        parts, live, prev, rows = run(name + "_a", img, rpp, d / "a", "otdemo", f, part_pokes(1, 0, 1, ptch=76, park=0))
+        x, pa = t1(parts, 1), parts[1]
+        r.eq("as WAVE: FLEX's 12 bytes are WAVE's, untouched", {o: pa[o] for o in wave}, wave)
+        r.eq("as WAVE: signature kept", list(pa[nb:nb + 3]), [0x57, 0x56, 1])
+        r.eq("as WAVE: VP (PTCH +12 parked) / VM untouched", (x["park"], x["vm"]), (76, 0))
+        f.poke(unsign); f.wait(1500); f.tap("T2"); f.tap("T1"); f.wait(1500)
+        parts, live, prev, rows = run(name + "_b", img, rpp, d / "b", "otdemo", f, part_pokes(1, 0, 1, ptch=76, park=0))
+        x, pa = t1(parts, 1), parts[1]
+        if comp == 0:
+            r.eq("FLEX again: TSTR / PTCH / VP / VM (exit: PTCH +12 back, QUAN 1/1 remembered)",
+                 (x["tstr"], x["slot"], x["park"], x["vm"] & 15), (0, 76, 0, mem(4)))
+        else:
+            r.eq("FLEX again (COMP 4 = TSTR VARI): TSTR / slot / VP (still parked)", (x["tstr"], x["slot"], x["park"]), (4, 64, 76))
+        r.eq("FLEX again: WAVE's other knob bytes left as WAVE left them",
+             [pa[O_P1 + 6 + k] for k in range(1, 6)] + [pa[O_P2 + 6 + k] for k in (0, 1, 2, 3, 5)], [0, 3, 2, 0, 0, 0, 40, 1, 0, 0])
+    elif name == "sig_static":
+        nb = O_P1 + 18
+        six = [0x57, 0x56, 1, 0, 0, 0]
+        pb, sh = DB + 0x8ed80, SHADOW
+        pokes = [b(base + nb + i, v) for i, v in enumerate(six) for base in (pb, sh)]
+        f = Flow()
+        f.wait(1000)
+        f.poke([b(rpp, 0xff), b(rpp + 1, 0xff)])                         # T1 forgotten: first sight again
+        f.tap("T2"); f.tap("T1"); f.tap("SRC"); f.wait(1500)
+        parts, live, prev, rows = run(name, img, rpp, d, "mmtestdt", f, pokes, dump_parts=(0,))
+        r.eq("T1 (STATIC) NEIGHBOR page-1 bytes 0..5", list(parts[0][nb:nb + 6]), six)
     elif name in ("sig_keep", "bc_mark"):
         # octabam#1337: every octabam machine signs a FLEX track in NEIGHBOR page 1 bytes 0..2 (WAVE 'W','V',1),
         # which rp_migrate's STATIC pass read as BLACKPYRAMIDS_303's bytes with a V1.8BC park in byte 0 and
@@ -408,7 +450,7 @@ def case_run(name, img, rpp, vem, outd):
 
 
 CASES = ["ptch0", "p12", "m5", "mem32", "legacy", "forgot", "stale", "auto", "partsw", "st_p12", "st_mem32",
-         "reload", "power", "midi", "mem_reload", "mem_power", "final_vari", "final_off", "sig_keep", "bc_mark"]
+         "reload", "power", "midi", "mem_reload", "mem_power", "final_vari", "final_off", "sig_keep", "bc_mark", "sig_static", "mc_trip", "mc_trip4"]
 # the FINAL builds a project of the migration cases is saved by (the main checkout's out/, read only)
 FINAL_IMG = {False: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED/mainos_varispeed.bin",
              True: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED_EMUS/mainos_varispeed_emus.bin"}

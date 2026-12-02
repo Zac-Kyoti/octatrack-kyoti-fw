@@ -41175,3 +41175,25 @@ p12, mem32, legacy, partsw, st_p12, switch); VARISPEED_EMUS (b3a2a648…): 4/4 (
 references: plain b9a6bf09…, vem_bp 6d184e74… (Sam's, matched by build_varispeed.py), EMUS 82091d3c…. **Not checked:**
 a unit; the KYOTI forms (V1.8 / V1.8C / V1.8BC and VARISPEED / VARISPEED_EMUS are WIP builders again until the author
 re-promotes; their behaviour only differs on signed non-BLKPYRAMD tracks, which standalone images never make).
+
+**Cont. (same day, after the author asked for off-target implications):** a full audit of #6, then one addition.
+- **Gap in #6 (fixed here, `rp_sig`):** `rp_bpt` sees a signature only on a FLEX track. A track whose type a stock
+  chooser (KYOTI, no MACHINES) or a SRC page paste changed keeps its signature on STATIC etc., and `rp_migrate`'s STATIC
+  pass still wrote 0x50 over it. Case `sig_static` (MMTESTDT T1 STATIC + `'W','V',1`): FINAL and #6 FAIL `[80,86,1,…]`,
+  this build PASS. `rp_sig` = #6's shape test, factored out; `rp_bpt` (FLEX) and the repair (any type) both read it.
+- **MACHINES round trip** (`mc_trip` / `mc_trip4`: machines.c `sign_one`'s byte writes poked -- signature + WAVE's 12
+  defaults over FLEX's knobs; unsigning clears only the signature): FLEX on VARI (PTCH +12) -> WAVE -> FLEX. #6 and this
+  build: nothing written while WAVE; back on FLEX the exit puts PTCH +12 back, QUAN 1/1 remembered (COMP 4 left in the
+  TSTR byte: FLEX comes back on VARI, +12 still parked). **FINAL fe4e7f50 had a second bug here:** on signing it took FLEX
+  off VARI and wrote PTCH +12 into WAVE's first knob (64 -> 76).
+- **Unchanged behaviour:** bcpark live_sc / partsw / reload / vol4 (S1-S9: FLEX/STATIC VARI <-> BLKPYRAMD round trips,
+  parked knobs, Part switch, reload) on V1.8BC built from #6 and from this build: output byte-identical to V1.8BC FINAL.
+  quan_entry 21/22 (final_off FAILs the same on FINAL: its premise -- FINAL writes the NEIGHBOR park -- is stale since
+  VRG3 was promoted; not a regression), VARISPEED_EMUS cases 7/7, varispeed_emus_test 43/45 (widget, as before;
+  ref_fx_alone needs `--build-variants lowbudget`). KYOTI V1.8 / V1.8C / V1.8BC build (CAVE 620 B left).
+- **Known, not changed:** (1) a FLEX track carrying the signature of a machine the firmware lacks (an octabam project
+  on KYOTI, or on a remix without that machine) plays as FLEX but VARISPEED stays off it (as `'O','T',1` already was on
+  KYOTI V1.8); a present-machines check (octabam's `mc_sigs`, weak) would lift it -- to Sam. (2) BLACKPYRAMIDS_303's own
+  `ot_setup_edit_row` / `ot_assign` write 0x50 into the same byte on a non-BP track (BP row edited / BP chosen on a
+  signed track): reachable only with BP beside another machine -- no released octabam remix has that; KYOTI V1.8BC
+  only with an imported octabam project. BP session's (hands off here).
