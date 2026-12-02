@@ -85,6 +85,7 @@
         .global vem_depth
         .global rp_migrate
         .global rp_bpt
+        .global rp_bpm
         .ifdef  VEM_BP
         .global vh_bptake               | KYOTI V1.8BC: BLACKPYRAMIDS_303's ot_assign calls them
         .global vh_bpback
@@ -2689,9 +2690,9 @@ rp_gate_m:
         bhi     .gm_no
         bsr     part_base
 rp_gate_blk:                            | rp_gate_a's landing (VEM11, VRG3): a0 = the Part given
-        bsr     rp_bpt
+        bsr     rp_bpm
         tst.l   %d0
-        bne     .gm_no                  | a machine's track: never VARI
+        bne     .gm_no                  | a present machine's track: never VARI
         move.l  %d1,%d3
         lsl.l   #2,%d3
         add.l   %d1,%d3                 | 5t
@@ -2886,9 +2887,9 @@ rp_swap_m:
         move.l  %d0,%d3                 | d3 = the byte before
         movea.l %a0,%a1                 | a1 -> rp_prev[2t + m]
         bsr     part_base               | a0 = the part's block
-        bsr     rp_bpt
+        bsr     rp_bpm
         tst.l   %d0
-        bne     .sm_same                | a machine's track: VARISPEED keeps off it
+        bne     .sm_same                | a present machine's track: VARISPEED keeps off it
         move.b  %d4,(%a1)
         moveq   #0,%d0
         move.b  (PART_B).l,%d0
@@ -3151,6 +3152,50 @@ rp_bpt:
 2:      movem.l (%sp),%d1/%a0
         lea     8(%sp),%sp
         rts
+
+| rp_bpm: d1 = track, a0 = a Part block -> d0 = 1 on a track a machine of this build plays, else 0:
+| rp_bpt's machine's track, whose signature is one the remix carries. octabam's HOOKS exports its
+| machines' signatures as mc_all_sigs (one long each: the three bytes, then 0; a 0 long ends it), read
+| through a weak reference: a build without it (KYOTI, an octabam remix without HOOKS, a ROM cave) takes
+| every signature as present, as rp_bpt. Beside BLACKPYRAMIDS_303 (VEM_BP) 'O','T' is present. A track
+| signed by a machine the remix lacks plays as FLEX, and VARI may engage on it; rp_migrate still keeps its
+| signature (rp_sig). The gates read this (rp_gate_m, rp_swap_m); the writes keep rp_bpt. Keeps
+| everything else.
+        .weak   mc_all_sigs
+rp_bpm:
+        bsr     rp_bpt
+        tst.l   %d0
+        beq.s   9f                      | no machine's signature
+        lea     -12(%sp),%sp
+        movem.l %d1/%a0-%a1,(%sp)
+        adda.l  #OFF_P1+OLD_P1,%a0
+        mulu.w  #30,%d1
+        adda.l  %d1,%a0                 | a0 -> NEIGHBOR page 1, byte 0
+        mvz.b   (%a0),%d1
+        lsl.l   #8,%d1
+        mvz.b   1(%a0),%d0
+        or.l    %d0,%d1
+        lsl.l   #8,%d1
+        mvz.b   2(%a0),%d0
+        or.l    %d0,%d1
+        lsl.l   #8,%d1                  | d1 = the three bytes, then 0
+        .ifdef  VEM_BP
+        cmpi.l  #0x4f540100,%d1
+        beq.s   2f                      | BLKPYRAMD: beside it in this build
+        .endif
+        move.l  #mc_all_sigs,%d0
+        beq.s   2f                      | no table: every signature is present
+        movea.l %d0,%a1
+1:      move.l  (%a1)+,%d0
+        beq.s   3f                      | the table's end: a machine the remix lacks
+        cmp.l   %d1,%d0
+        bne.s   1b
+2:      moveq   #1,%d0
+        bra.s   4f
+3:      moveq   #0,%d0
+4:      movem.l (%sp),%d1/%a0-%a1
+        lea     12(%sp),%sp
+9:      rts
 
 | rp_sig: a0 -> NEIGHBOR page-1 byte 0 of a track -> d0 = 1 when bytes 0..2 are a machine's signature
 | (rp_bpt's shape: two capital letters, the first not 'P', then 1), else 0. rp_bpt (on a FLEX track) and
