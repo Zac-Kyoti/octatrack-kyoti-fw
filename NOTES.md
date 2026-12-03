@@ -41447,3 +41447,20 @@ The author asked why BLACKPYRAMIDS_303 was refused: it was not a real clash, onl
 - **Test image OBCLYPS2** (remix test/clyps-bp: CLYPS + DIRECT_JUMP_KYOTI + BATCH_BUGFIXES + STORE +
   BLACKPYRAMIDS_303, stock effects without SPRING REV; the unit shows CLYPS-BP 2): `out/OBCLYPS2/OCTATRACK_OBCLYPS2.bin`
   sha256 `8379fad7…`, syx `7b0ac99a…`, mainos `1e6123bf…`. Supersedes OBCLYPS1 for the unit test. NOT flashed.
+
+## 2026-12-02 (`clyps-port`, CLYPS) — first hit after a FULL load: stock behaviour, C2-AF withdrawn
+
+The author's report (OBCLYPS2 checklist B5, then on the V1.8BC FINAL): OT DEMO, only T3 + T8 audible, A02 on Part 2,
+CLYPS with DJ on, alternating FULL loads of slots 1 / 2 on T3 -- the first hit after a switch sounds like the slot
+just left, the second as expected.
+- Emulator (route A, `diag_clyps_lock --voicelog 2`, new option; out/fullsnd/r1-r4): over 30 alternating loads every
+  first T3 voice start re-read its Part (full resolve) and found the right slice (Part 1's original after slot 1,
+  Part 2's after slot 2), landings two ticks before a trig included. T3 differs between the Parts in its FLEX slot
+  (18 vs 4), machine and FX1 / FX2 parameters (CHORUS / PLATE REV, same types) and scene locks.
+- C2-AF (b49b8f6, test image KY18BCC2AF `002a7ca0…`): a timing theory the emulator cannot test (C2-AE's voice mark
+  landing the tick after the voice started, the sequencer ~a tick ahead of the audio) -> the audio publish window
+  half a tick -> two ticks. Flashed: **no audible difference**. Reverted (25c579e).
+- **The author then loaded factory 1.40C: the same first hit on the switch, sounding exactly like C2-AE.** CLYPS
+  matches stock here; the V1.8BC FINAL stands. What stock does on that first hit (the effects' state / parameters
+  across a Part change is the likeliest place) is not established. Lesson (CLAUDE.md's rule): with the emulator
+  clean and the unit not, compare against STOCK on the unit first, then build a diagnostic -- not a fix from theory.
