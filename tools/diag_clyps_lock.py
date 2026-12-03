@@ -94,6 +94,13 @@ def main(argv):
     ap.add_argument("--bankb", action="store_true", help="CL40: play bank B (bank A copied there in RAM)")
     ap.add_argument("--parts", type=lambda v: int(v, 0), default=0,
                     help="BANKSZ: at the end compare the playing Part with the load snapshot's")
+    ap.add_argument("--voicelog", type=int, default=None,
+                    help="audio track T (0-based): log its every voice start (stock 0x4000c060: the voice's bank / "
+                         "Part, the full-resolve flag d3, the stored bytes 0x8000182a/32+t, the fingerprint of the "
+                         "track's slice in that Part at that moment) and every cl_sppub (tick, track, cl_sptg)")
+    ap.add_argument("--voicesnap", action="store_true",
+                    help="with --voicelog: each voice start also keeps 0x80000000..0x80003fff + 0x46c76000..0x46c76fff "
+                         "(the engine's state as that trig starts)")
     a = ap.parse_args(argv)
     sp = os.environ.get("CLYPS_SYMS", str(ROOT / "out/clyps_syms.txt"))
     syms = {k: int(v, 16) for k, v in (l.split() for l in pathlib.Path(sp).read_text().splitlines())}
@@ -301,6 +308,41 @@ def main(argv):
             u.hook_add(er.eb.UC_HOOK_CODE, mk(name), begin=ad, end=ad)
     u.hook_add(er.eb.UC_HOOK_MEM_WRITE, lambda uc, acc, ad, sz, val, ud: applies.append(
         [st["tick"], "ENG_RESTART", [val & 0xFF], rd(SCLK, 4), st["q"]]), begin=0x8000184C, end=0x8000184C)
+    voices, vslices = [], {}   # --voicelog: the track's voice starts and Clyps' publishes, in order
+    if a.voicelog is not None:
+        import hashlib
+        VSLA = [(0x000, 1, 1, 1, 0), (0x008, 1, 1, 1, 0), (0x012, 2, 2, 1, 0), (0x022, 1, 1, 1, 0),
+                (0x02A, 30, 30, 1, 0), (0x1DA, 30, 30, 1, 0), (0x11A, 24, 24, 1, 0), (0x2F2, 30, 30, 1, 0),
+                (0x2CA, 5, 5, 1, 0), (0x602, 12, 12, 1, 0), (0x662, 32, 32, 16, 0x100), (0x1662, 1, 1, 16, 10),
+                (0x1702, 16, 16, 1, 0), (0x1782, 2, 2, 1, 0)]     # the track's slice of a Part (cl_partslice's layout)
+
+        def vfp(base, t):
+            out_ = b""
+            for off, stride, size, count, step in VSLA:
+                o = off + stride * t
+                for _ in range(count):
+                    out_ += bytes(u.mem_read(base + o, size))
+                    o += step
+            return hashlib.sha1(out_).hexdigest()[:8]
+
+        def on_vstart(uc, ad, sz, ud):
+            s_ = uc.reg_read(er.eb.UC_M68K_REG_A7)
+            t = rd(s_ + 114, 4)
+            if t != a.voicelog:
+                return
+            b_, p_ = uc.reg_read(er.eb.UC_M68K_REG_D6), uc.reg_read(er.eb.UC_M68K_REG_D7)
+            base = BLOB + b_ * BANKSTRIDE + 0x8ED80 + p_ * 0x18B2
+            voices.append(["voice", st["tick"], rd(SCLK, 4), b_, p_, int(uc.reg_read(er.eb.UC_M68K_REG_D3) != 0),
+                           rd(0x8000182A + t, 1), rd(0x80001832 + t, 1), vfp(base, t)])
+            if a.voicesnap:      # the engine's state as this trig starts (what the trigs before it left)
+                voices[-1].append(bytes(u.mem_read(0x80000000, 0x4000)).hex() + bytes(u.mem_read(0x46C76000, 0x1000)).hex())
+        u.hook_add(er.eb.UC_HOOK_CODE, on_vstart, begin=0x4000C060, end=0x4000C060)
+        if "cl_sppub" in syms:
+            def on_sppub(uc, ad, sz, ud):
+                t = uc.reg_read(er.eb.UC_M68K_REG_D6)
+                if t == a.voicelog:
+                    voices.append(["sppub", st["tick"], rd(SCLK, 4), rd(syms["cl_sptg"], 1) if "cl_sptg" in syms else -1])
+            u.hook_add(er.eb.UC_HOOK_CODE, on_sppub, begin=syms["cl_sppub"], end=syms["cl_sppub"])
     preads = {}          # CL34 study: (pc, Part offset) -> [count, first tick, last tick, first sample clock]
     if a.partreads:
         def on_pread(uc, acc, ad, sz, val, ud):
@@ -728,6 +770,10 @@ def main(argv):
         qsettled(label, code, "on", "the off phase's cell inverted: the full highlight, unblinking")
 
 
+    if a.voicelog is not None:   # the track's slice in each Part of the playing bank, before the ops
+        vslices["start"] = [vfp(bb + 0x8ED80 + p_ * 0x18B2, a.voicelog) for p_ in range(4)]
+        print(f"--voicelog T{a.voicelog + 1}: slice fingerprints Parts 1-4 {vslices['start']}; playing pattern "
+              f"{act + 1} Part {(rd(slab_ad + 0x8E57, 1) & 3) + 1}", flush=True)
     if a.partreads:     # the playing pattern's Part, from here on (after the start: the stock start's own reads stay out)
         pr_base[0] = bb + 0x8ED80 + (rd(slab_ad + 0x8E57, 1) & 3) * 0x18B2
         u.hook_add(er.eb.UC_HOOK_MEM_READ, on_pread, begin=pr_base[0], end=pr_base[0] + 0x18B1)
@@ -1864,7 +1910,8 @@ def main(argv):
                                              track=a.track, pattern=act, bank=bank),
                                    states=states, builds=builds, fires=fires, lands=lands, reqs=reqs, snaps=snaps,
                                    purges=purges, applies=applies, parts=parts, windows=wins,
-                                   preads=[[pc, off] + v for (pc, off), v in sorted(preads.items())])))
+                                   preads=[[pc, off] + v for (pc, off), v in sorted(preads.items())],
+                                   voices=voices, vslices=vslices)))
     print(f"wrote {out}: ticks {st['tick']}, landings {len(lands)}", flush=True)
     print(f"CL39b: cl_draw entered inside the UI tick (cl_uitick), in its own task, {tkst['draws']} time(s) -- on the "
           f"unit the UI task (prio 3) drawing over the sys task; meanwhile in another task {tkst['other']}", flush=True)
