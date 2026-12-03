@@ -41296,8 +41296,8 @@ plain d438040d… @0x400d7400, SC_KEY 0f9b6da2… @0x400d6d38, menu unchanged.
 COMPRESSOR on T4 and on T7 keyed from the T5 -> T6 chain (emu_mm_chains.py --comp 4:1,7:2 / 4:2,7:1: ALL PASS
 too). Pins: build_mute_modes.py `3257b7f1…`, feature_image MUTE_MODES `ae6d8da7…` (syx e2ca65c3…), KYOTI V1.8
 `8eb6aa97…` (syx 1f295ad3…), V1.8C `a54d9c9e…` (syx 0de077ad…), V1.8BC `0aff9ef8…` (syx 1792e87c…; the mainos
-flashed as MM025 BC2). All four rebuild FINAL without KYOTI_ALLOW_WIP (one V1.8C run exited 2 once with nothing on
-stderr kept; reruns clean). CLYPS standalone has no MUTE_MODES: unchanged. Keyed tracks and chains mute the OT way
+flashed as MM025 BC2). All four rebuild FINAL without KYOTI_ALLOW_WIP (a V1.8C / V1.8BC "exit 2" in that check was my shell loop passing
+`build_kyoti.py --clyps` as one file name, not the build). CLYPS standalone has no MUTE_MODES: unchanged. Keyed tracks and chains mute the OT way
 (no tails) by design; a KEY tap before VOL is parked as a possible SC update.
 
 **0.2.5c (same evening, WIP, not flashed): the lock gate moved to the trig.** Found preparing the octabam PR (octabam
@@ -41319,3 +41319,9 @@ locks pass, unmute FAIL (947 Hz stale), edge FAIL; 0.2.5c ALL PASS. Units: plain
 (b4484d1c… @0x400d6d38). Builds (WIP): MUTE_MODES a37072c6…, V1.8 a41d9975…, V1.8C fac3281f…, test image MM025 BC3
 (V1.8BC, mainos d8ad7ef8…, .bin b70faad7…, syx aca4fc23…). The octabam PR (branch kyoti-mute-modes-d4ab198) is held
 until 0.2.5c is on main.
+
+**0.2.5c PROMOTED FINAL (the author's word, same evening).** MM025 BC3 flashed: A-E pass (a muted DT-T tail holds
+its pitch; unmuted in the sixteenth before step 9, step 9 has its own pitch lock; muted there, the ringing note keeps
+its pitch; the same in OTFX-T; THRU, NEIGHBOR, keyed chain). Pins: build_mute_modes.py `2ab1d82c…`, feature_image
+MUTE_MODES `a37072c6…` (syx 3b7b134d…), V1.8 `a41d9975…` (syx 8a8f95a2…), V1.8C `fac3281f…` (syx bd602626…), V1.8BC
+`d8ad7ef8…` (syx 106b6502…; the mainos flashed as MM025 BC3). All four seal without KYOTI_ALLOW_WIP.

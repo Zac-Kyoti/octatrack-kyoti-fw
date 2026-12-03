@@ -158,10 +158,10 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
-- **2026-12-02 (evening): MUTE_MODES 0.2.5b PROMOTED FINAL** (the author's word; V1.8BC flashed as MM025 BC2, all
-  checks pass): NEIGHBOR chains (Modwerk #2002), THRU / PICKUP dry cut (#2537), a muted trig's locks (#2502), keyed
-  chains. Re-pinned (mainos): MUTE_MODES unit `3257b7f1…` / image `ae6d8da7…`, V1.8 `8eb6aa97…`, V1.8C `a54d9c9e…`,
-  V1.8BC `0aff9ef8…`. Open: octabam pin PR, Modwerk 0.2.5 package (on 0.2.4 = PR #5, merged e68fee7), BP's
+- **2026-12-02 (evening): MUTE_MODES 0.2.5c PROMOTED FINAL** (the author's word; V1.8BC flashed as MM025 BC3, all
+  checks pass): NEIGHBOR chains (Modwerk #2002), THRU / PICKUP dry cut (#2537), a muted trig's locks (#2502, gated
+  where the trig sounds: `lockflags` 0x4000c42c), keyed chains. Re-pinned (mainos): MUTE_MODES unit `2ab1d82c…` /
+  image `a37072c6…`, V1.8 `a41d9975…`, V1.8C `fac3281f…`, V1.8BC `d8ad7ef8…`. Open: octabam pin PR, Modwerk 0.2.5 package (on 0.2.4 = PR #5, merged e68fee7), BP's
   mm_drops -> VSIL (reference/handoffs/MM025_BP_VSIL_HANDOFF.md), #2504 not reproduced. NOTES 2026-12-02 (`mm-025`).
 
 - **2026-12-02 (later): VARISPEED rp_bpm PROMOTED FINAL** (Sam's PR #7 + ab9eb6b; the author's word; emulator-checked,

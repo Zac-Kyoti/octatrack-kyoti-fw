@@ -41,7 +41,7 @@ ALLOW_ENV = "KYOTI_ALLOW_WIP"
 # builder -> sha256 of the image it built when the author promoted it.  A builder that
 # writes several images maps to {image file name: sha256}, one per promoted image.
 FINAL = {
-    "build_mute_modes.py":                 "3257b7f18d7c7ec42de203aa84d2eddd5786b87dc95c67b7fbb33108f658dbb9",
+    "build_mute_modes.py":                 "2ab1d82c7454d07d86b6156c63e91e31bb9a855b159cc817d319a2d51a63ce4f",
     "build_direct_jump_kyoti.py":          "7b48fdd6b6144f78e4f4966c8e6ef8c6912b3d83f0fd5f1f01730c1a9f4cd093",
     "build_sidechain_compressor.py":       "44465569a6118a9a7936c83d0f728a5f8c81122c42433a7cdaf267206e99f2fc",
     "build_reload_from_project.py":        "0c799ca6dab99a6fedec26ea61ae3edb99bc610f75d2f22b2502555b0954c9c2",
@@ -51,7 +51,7 @@ FINAL = {
     "build_empty_pattern_led_fix.py":      "074315c20d4c1c2073fc9ee324cf31dcd92f6c639a664d661cf88e542ef5e1a5",
     "build_rec_trig_mute.py":              "60e97fb35e255f2a1f19eac84dd463058788b7fcdb481110459aa8b9f8f1cffc",
     "feature_image.py": {                         # each feature + the three bug fixes (out/<FEATURE>/)
-        "mainos_mute_modes.bin":                             "ae6d8da71e9ac2e2bedc84d81048b7437bf7a5fc89ea10d27389bcd265434119",
+        "mainos_mute_modes.bin":                             "a37072c6b0feef0d50312b3267470ad493cf96d1b374900082f38b6f50dcb7e5",
         "mainos_quantize_live_rec_toggle.bin":               "9b51ad03846acd3f3be2d286ce6f33eea948b2e37dd6c037dbe3bdda6466fa57",
         "mainos_sidechain_compressor.bin":                   "2d5a401692894c50996201db525a177f19bb4f19d4a9f258a79ce52c6db604c2",
         "mainos_erase_empty_trigless_locks.bin":               "0f9f1f6f1b34b87ecf7f5fba74c23af2b734932540d968b1095554dc8eb61d4a",
@@ -63,11 +63,11 @@ FINAL = {
         "mainos_varispeed_emus.bin":                         "d6fa45429aaadfb97de96b3846f0e4cbd376fd03b4ff70a602034e5480f36594",
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
-    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5b, the author 2026-12-02
-        "mainos_kyoti_v1.8.bin":                             "8eb6aa97f7895a8fd9aedd34bfd94052b859955e545a00f12b7c6e914711a05e",
-        "mainos_kyoti_v1.8c.bin":                            "a54d9c9e83ec6efbb54877ae33d895fd32682ef7097d55f96c2d50b1e3b74658",
+    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c, the author 2026-12-02
+        "mainos_kyoti_v1.8.bin":                             "a41d9975bcb6c3d97ef63b7144460eeb90946499ac3c5f40eff75ffaefc3f111",
+        "mainos_kyoti_v1.8c.bin":                            "fac3281f4587ff93696496ffa634192b5512f4a09b57427112e0908caa7a7e9e",
         "mainos_clyps.bin":                                  "c3d70c41f08f44b4293c6bb4f6c96e7148b854ad531c5d3f3abe132d008f0e6d",
-        "mainos_kyoti_v1.8bc.bin":                           "0aff9ef8e3917247324285afe8fea855a87a8840de59310ea75aa27b780da9ae",
+        "mainos_kyoti_v1.8bc.bin":                           "d8ad7ef824de4802ec51d89e8ac6cfef3ff39b02f3f0e32663cb7df8c65de540",
     },
     "build_blackpyramids_303.py":          "06fc1d3f76640756511f15ea17481e03247d7e908b79547a0c8867707266cf74",
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
