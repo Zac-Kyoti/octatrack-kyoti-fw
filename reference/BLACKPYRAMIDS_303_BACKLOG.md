@@ -1,0 +1,99 @@
+# BLACKPYRAMIDS_303 backlog
+
+The one list of parked ideas, known issues and follow-ups for BlackPyramids (BLKPYRAMD), gathered 2026-12-02 from
+NOTES.md, the handoffs, START_HERE §6, reference/BLACKPYRAMIDS_303.md, memory and every worktree. Any session that
+parks a BlackPyramids idea adds it here (one line + where the detail lives); any session that closes one moves it
+to "Done / dropped". Nothing here is scheduled until the author says so. **Sound** = changes how BP sounds: the
+author decides by ear (A/B pack, at most 10 comparisons).
+
+## Sound / voice (all need the author's ear)
+
+1. **Clean-VOL knee**: linear to about -3 / -1 dBFS, then tanh. Clean VOL still clips 2-4 % of samples on accents
+   at RES ~0. Needs ~12-14 program words (re-roll the second half-band, ~+2 % cycles). Simulated only.
+   NOTES 2026-10-16 (round 16).
+2. **Resonance easing over CUT's top octave**: RES x1 -> x0.75 from CUT 100 to 127. Prototype in bp_render.cpp, not
+   built. OT303_VOICE_CALIBRATION.md §7; BLACKPYRAMIDS_303.md §3.
+3. **VOL 1-64 through the soft drive**: removes the faint switching residual at VOL 64/65, but rounds clean VOL's
+   loudest peaks. Not built. Same sources.
+4. **Light ladder saturation**: ~+60 cycles a sample; core 0's worst case not checked. Calibration §7.
+5. **More than +3 dB of drive without clipping**: needs a DSP input-stage change. Idea only. Calibration §7.
+6. **Low-CUT resonance vs OCTA303**: the 350 Hz loop high-pass finding predates the 2026-10-21 recalibration (loop
+   now 55 Hz); re-measure before acting. (OCTA303's fs/4 whistle is its own fault.) Memory octa303 comparison.
+
+## Behaviour / UI
+
+7. **Ties across a DIRECT JUMP landing and Clyps loads**: "possible future enhancement" (author, 2026-11-20).
+   Open: which landings carry, where Clyps hooks in. START_HERE §6; OT303_OCTABAM_HANDOFF §4.
+8. **Tie across a cued Part switch between two tracks on one core** (KY18BCCLB1): design sketch only. START_HERE §6.
+9. **SEQ = OWN / M1..M8**: a MIDI track drives the voice directly. Marked "later" in OT303_SCOPE.md §6 (2026-10-04).
+10. **OCTA303 and BP in one image** (seven-row machine list, merged seam handlers): ~3-5 days, nothing built.
+11. **Plain PTCH knob may skip detents** (ot_emu: 3 detents from rest gave +2). Never checked on the unit.
+    NOTES 2026-10-14.
+
+## Bugs / robustness
+
+12. **BP can overwrite another machine's signature**: ot_setup_edit_row and ot_assign (tools/ot303/cf/control.c)
+    write 0x50 over e.g. WAVE's 'W','V',1. Only with BP beside another signature machine (V1.8BC + a project from
+    octabam). Fix = VARISPEED's rp_sig-style guard. NOTES "2026-12-01 (vs-sig-guard, varispeed)", "Known, not
+    changed (2)".
+13. **BP's mm_drops -> MUTE_MODES' VSIL byte**: NEIGHBOR-chain mutes disagree with MUTE_MODES until then. MM 0.2.5c
+    (promoted 2026-12-02) has the symbol, so it can be done now. Mutes only, not sound.
+    MM025_BP_VSIL_HANDOFF.md.
+14. **Sequencer froze once** (step 1 lit) after TRACK COPY / PASTE of a BP track into another Part's pattern. Not
+    reproduced. NOTES 2026-11-19.
+15. **Never tested**: a project saved with two BLKPYRAMD on one core (B6; recipe in KYOTI_BC_HANDOFF.md); stock UNDO
+    bringing back a second voice (B4, RAM-driven only); the one-per-core net during a real card LOAD PROJECT; Clyps
+    ORIG TRK FULL / ORIG PTN+PART / card-reload refusals in the emulator. NOTES 2026-11-17.
+16. **VARISPEED migration edge cases** (VRG3): an old V1.8BC track whose FLEX entered VARI after a BP round trip
+    keeps the old PTCH; an all-zero parked-knob block reads as a VARISPEED park; a BP slice arriving by TRACK PASTE,
+    Clyps FULL load or project load bypasses ot_assign. NOTES 2026-11-19.
+17. **Emulator gaps**: ot_emu renders no BLKPYRAMD audio; verify_ot303's core-1 DARK REV stopwatch line always fails
+    (noisy gate).
+
+## CPU / memory
+
+18. **Square voice on core 0 under the heaviest FX stack may crackle**: estimated -75..-130 cycles a sample
+    (-115..-170 in V1.8BC with SIDECHAIN), scaled from an older build, never measured with the final voice.
+    BLACKPYRAMIDS_303.md §4. Related: the DSP LOAD GUARD scope on unpushed branch load-guard (3df5153).
+19. **Not worth doing (recorded so nobody re-derives them)**: zsqb/zsqc unrolls, the output pointer, MEGS/RC1W.
+    NOTES 2026-10-15.
+20. **The one-per-core net's repair-pass cost and the unit's real UI message rate**: never measured. NOTES 2026-11-18.
+21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
+    ot-cf-hotpath-audit.
+
+## Modwerk port
+
+22. **#2495 answered 2026-12-01**: lease prototype A = yes (Improvement PR); B = don't build yet (Jannik decides
+    after A's numbers + a note on how B refuses a changed owner); ledger bit 16 = yes (Fix PR); dispatch-table region
+    check = yes (separate Fix PR). One change per PR, each with the MKI run and build named.
+23. **T5 / medium pattern ~105-114 % (CPU FULL)** even with A and the bit-exact trims: BP's own share (~11 %) has to
+    drop further; any non-bit-exact trim is a sound change.
+24. **Housekeeping**: BP's Y claim vs Output Matrix core 0 (Y $c00+$c1) unchecked; BP's Y range not claimed on the
+    agent board; board claims expire 2026-12-13; controller trust rows tie module updates to base releases.
+25. **MKI session still owed**: Jannik's NONE-everywhere T5 stall test, device:price, soak (needs mido +
+    python-rtmidi), listening, power cycle, modules:compat to post on BP's own PR; the re-imported twin (twin-ri)
+    measured on T1.
+
+## Docs
+
+26. **BLACKPYRAMIDS_303.md is stale in places**: §1 says the ERASE skip is "not built yet" (V1.8BC has had
+    patch_triglock_bp since 2026-11-17); §6 counts 44 detours and the 21 Oct form (now 49); §4 has pre-final-voice
+    cycle estimates.
+
+## At risk of loss (not on GitHub)
+
+- **Modwerk BP port**: everything in ~/Documents/modwerk/.claude/worktrees/bp-next (base fixes 836603e85, port
+  e82ba5779 + cea9b6ba9, lease prototype A uncommitted), and branches bp-port / bp-usb / blackpyramids. No fork refs.
+- **Branch bp-spring** (3 commits, 2026-10-26: a Part saved with SPRING REV opens the NONE page in octabam). Probably
+  obsolete since Sam settled #934 (2026-10-31): keep or drop.
+- **Tie-carry design sketch + emulator matrix**: only in gitignored
+  ~/Documents/octatrack-kyoti-fw-release-1119/out/bpsilent/ties/ (copy out before that worktree goes).
+- Already lost: the OCTA303 comparison tooling and its 140C_OA303 build (findings survive in memory only).
+
+## Done / dropped
+
+- 2026-12-02: the bit-exact speed-ups (m64, idle accent skip) are Modwerk-only by the author's decision; card builds
+  keep their bytes (2a85d72).
+- 2026-12-02: Modwerk port re-imported at 2a85d72 with its own runtime (local cea9b6ba9).
+- VARISPEED_EMUS octabam form / VEM_BP wiring: closed (no varispeed-emus octabam module, author's rule).
+- octabam #1195, #1202 (and #814, #855, #972, #1028): merged.
