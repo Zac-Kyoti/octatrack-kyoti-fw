@@ -71,8 +71,8 @@ clear is one clr.l (UNHELD, SHADOW, VSIL, KEYMASK). The plain unit is 1122 B (mm
 0x400d7880 in the standalone image); the SC_KEY unit is 1254 B, its reference KYOTI V1.8's
 placement, 0x400d6d38. 0.2.5b (the author's MKI, same day): a SIDE-CHAIN KEY anywhere in a
 NEIGHBOR chain keys the whole chain (p1_key spreads KEYMASK over NMASK), so a keyed chain mutes as
-OT mutes: muting its end cut nothing before (the KEY rule handed the source back to stock). Emulator only (tools/emu_mm_chains.py, tools/emu_mm_dtt_renders.py); not on
-hardware yet.
+OT mutes: muting its end cut nothing before (the KEY rule handed the source back to stock). Emulator: tools/emu_mm_chains.py, tools/emu_mm_dtt_renders.py. Hardware: the author's MKI,
+KYOTI V1.8BC (this placement): every check passes; the octabam and Modwerk forms not flashed.
 """
 
 import dataclasses

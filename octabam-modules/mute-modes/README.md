@@ -88,7 +88,8 @@ DIRECT_JUMP_KYOTI): both units re-linked at their octabam addresses match the au
 build at `0x400d7400` / `0x400d7800`, and the image changes the same stock sites as the
 standalone build. It has not been flashed in an octabam image.
 
-**0.2.5 (NEIGHBOR chains, THRU / PICKUP, muted trigs' locks):** emulator only so far. Route A
+**0.2.5 (NEIGHBOR chains, THRU / PICKUP, muted trigs' locks, keyed chains):** confirmed on the author's
+MKI in the KYOTI V1.8BC image; this octabam form has not been flashed. Route A
 (`tools/emu_mm_chains.py`): the chain, solo and THRU cases per mode. The DSP port
 (`tools/emu_mm_dtt_renders.py`, the factory OT DEMO): a DT-T tail keeps the pitch of the step it
 played, where the previous version followed every later step's PTCH lock.
