@@ -41299,3 +41299,23 @@ too). Pins: build_mute_modes.py `3257b7f1…`, feature_image MUTE_MODES `ae6d8da
 flashed as MM025 BC2). All four rebuild FINAL without KYOTI_ALLOW_WIP (one V1.8C run exited 2 once with nothing on
 stderr kept; reruns clean). CLYPS standalone has no MUTE_MODES: unchanged. Keyed tracks and chains mute the OT way
 (no tails) by design; a KEY tap before VOL is parked as a possible SC update.
+
+**0.2.5c (same evening, WIP, not flashed): the lock gate moved to the trig.** Found preparing the octabam PR (octabam
+TRAPS "a gate at the step handler is a step early"), then measured (route A, A12 T2): the step handler 0x4009d1e8
+runs from the sequencer tick at IPL 0/2 a whole step before its trig (345 frames at 120 BPM; `pre` and the trig
+dispatch run at IPL 5). So 0.2.5b's `lockgate` (0x400a2d7c) made a track unmuted in the sixteenth before a trig play
+it with the locks from before the mute; and every version let a trig prepared before a mute reach the ringing note.
+Stock's chain: the handler fills one of three per-track pending slots (0x46c7fe44[t] = which are in use; ff1/bitrev
+pick a free one); at the trig the frame ISR copies the slot into the trig record 0x80001558+32t (0x4000bafe --
+PLOCKS P2's site), restores what the previous trig had locked (0x4000c536.., skipped by flags bit 6) and applies the
+record to the lane 0x80000810+72t / base words 0x80000a50+64t (0x4000c5a4.., skipped when flags bit 3 is set:
+`move.w %d0,%ccr / bmi` at 0x4000c59e, PLOCKS P2's other site; it reads bit 31). **Hook 16 is now `lockflags` at
+0x4000c42c** (`move.l %a4,%d0; btst #6,%d0`, free in our repo, octabam and Modwerk; Modwerk POLY8 owns 0x4000bb0e):
+for a track silenced in OTFX-T / DT-T it ORs 0x80000048 into the trig's flags, so stock neither restores nor applies
+and the slot is released as usual. The decision is taken when the trig sounds, so both edges go. Replaying the
+handler on unmute from `pre` was rejected: it would interrupt a handler call in progress (IPL 5 over 0/2).
+Renders (tools/emu_mm_dtt_renders.py, new cases `unmute` / `edge`): 0.2.4 locks FAIL, unmute pass, edge FAIL; 0.2.5b
+locks pass, unmute FAIL (947 Hz stale), edge FAIL; 0.2.5c ALL PASS. Units: plain 1134 B (a855615e…), SC_KEY 1266 B
+(b4484d1c… @0x400d6d38). Builds (WIP): MUTE_MODES a37072c6…, V1.8 a41d9975…, V1.8C fac3281f…, test image MM025 BC3
+(V1.8BC, mainos d8ad7ef8…, .bin b70faad7…, syx aca4fc23…). The octabam PR (branch kyoti-mute-modes-d4ab198) is held
+until 0.2.5c is on main.

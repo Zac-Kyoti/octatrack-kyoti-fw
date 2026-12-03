@@ -61,10 +61,12 @@ octabam bc144523 + this change): all checks pass.
 (#2502). `pre` reads the current Part's machine types (p1_nb): a track that feeds a NEIGHBOR keeps
 stock's mute, a silenced chain end silences the chain's source voice; it publishes VSIL (the trig
 hooks' silenced set, less SIDE-CHAIN keys), which every trig hook now tests, and CMASK (THRU /
-PICKUP), which get OTFX's dry cut in OTFX-T and DT-T (dry_cut). Hook 16 (`lockgate`, 0x400a2d7c)
-keeps a silenced track's step away from the per-step lock apply 0x4009d1e8 in OTFX-T and DT-T. OT's
-clear is one clr.l (UNHELD, SHADOW, VSIL, KEYMASK). The plain unit is 1122 B (mm_menu moves to
-0x400d7880 in the standalone image); the SC_KEY unit is 1254 B, its reference KYOTI V1.8's
+PICKUP), which get OTFX's dry cut in OTFX-T and DT-T (dry_cut). Hook 16 (`lockflags`, 0x4000c42c)
+sets a silenced track's trig to restore and apply no locks in OTFX-T and DT-T (0.2.5c: the first form
+skipped the step handler 0x4009d1e8, which runs a step early, so a trig right after an unmute kept the
+locks from before the mute). OT's
+clear is one clr.l (UNHELD, SHADOW, VSIL, KEYMASK). The plain unit is 1134 B (mm_menu moves to
+0x400d7880 in the standalone image); the SC_KEY unit is 1266 B, its reference KYOTI V1.8's
 placement, 0x400d6d38. 0.2.5b (the author's MKI, same day): a SIDE-CHAIN KEY anywhere in a
 NEIGHBOR chain keys the whole chain (p1_key spreads KEYMASK over NMASK), so a keyed chain mutes as
 OT mutes: muting its end cut nothing before (the KEY rule handed the source back to stock). Emulator: tools/emu_mm_chains.py, tools/emu_mm_dtt_renders.py. Hardware: the author's MKI,
@@ -94,8 +96,8 @@ def _sc_key_inc(modules):
 def _softmute_ref(modules):
     """The variant the author ratified for this selection."""
     if SC in modules:       # tools/build_kyoti.py's placement in KYOTI V1.8 (0.2.5)
-        return (0x400d6d38, "0f9b6da266a203573025ed53149f0b1f9c797b8a91af30d89694aa938c132d58")
-    return (0x400d7400, "d438040d462491c84b00bd090dee37da6cc9e80bcc435f354edbfe9b6d9c0281")
+        return (0x400d6d38, "b4484d1c0cc99eb862b290f91027cc049901178760adc41b45612eb0580226c6")
+    return (0x400d7400, "a855615e18d75b6438161eea3b0f5998d64309e13afc3dbcb68af5dce462ae37")
 
 # The PERSONALIZE pointer arrays (16 u32 each in 1.40C) and the code that names them.
 LABELS, GETTERS, SETTERS = 0x400b2a34, 0x400b2a74, 0x400b2ac0
@@ -130,8 +132,8 @@ MODULE = Module(
                "fresh voice bind, gated at its single entry", pad_to=8),
         Detour(0x40004c72, stock_guard(0x40004c72, 6, "6314eb6bf2fc2b8a735ece556af833c4937e3c2added6668f6015e33455866d0"), "mm_softmute", "trigflag",
                "per-trig flag bits in the DSP frame word"),
-        Detour(0x400a2d7c, stock_guard(0x400a2d7c, 6, "c92811859c0dbfe5431ac82481eafa2f2d5c7a9b29c06857556f264d3c813ecf"), "mm_softmute", "lockgate",
-               "per-step lock apply: a silenced track's step keeps its locks out (0.2.5)"),
+        Detour(0x4000c42c, stock_guard(0x4000c42c, 6, "8910cb31bb486466ff97f40b5131ee2c163394a1b347033b695921968b5dc0bb"), "mm_softmute", "lockflags",
+               "a trig's restore / apply flags: a silenced track's trig applies no locks"),
     ),
     tables=(
         TableGrow("PERSONALIZE labels", LABELS, 16, (("mm_menu", "lbl_mutemode"),),

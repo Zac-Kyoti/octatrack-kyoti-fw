@@ -246,7 +246,7 @@ p1_solo_fold:
 |   not a NEIGHBOR), so the source's and every NEIGHBOR's inserts ring as on any track.
 | Solo follows: soloing a NEIGHBOR no longer silences its source (the source is in F).
 |
-| VSIL. Every trig hook (mt_trig, mt_rebind, dt_trig, fresh_bind, trigflag, lockgate, and the
+| VSIL. Every trig hook (mt_trig, mt_rebind, dt_trig, fresh_bind, trigflag, lockflags, and the
 | Modwerk form's mm_trig_muted) used to work out "silenced" from MUTE_STATE on its own. They now
 | test this one byte: the silenced tracks less F, plus the chain sources, less the SIDE-CHAIN key
 | tracks (p1_key). So they agree with `pre` and with each other, and a NEIGHBOR's own trigs drop
@@ -1597,45 +1597,48 @@ tf_pass:
 tf_skip:
     jmp     TF_SKIP
 
-| ==== hook 16 (0.2.5, 2026-12-02): 0x400a2d7c (A SILENCED TRACK'S STEP LEAVES ITS LOCKS ALONE) ====
+| ==== hook 16 (0.2.5c, 2026-12-02): 0x4000c42c (A SILENCED TRACK'S TRIG APPLIES NO LOCKS) ====
 | Modwerk #2502: in DT-T a muted track's sounding note changed pitch at each later trig. The
-| sequencer's tick calls the per-step handler 0x4009d1e8 (track, bank, pattern, step, part) for
-| every due step of every audio track, with no mute check (NOTES Session 58 part 18 /
-| Session 78): it copies the step's 32 lock bytes -- or the Part's value where a byte is 0xFF --
-| into the track's live set, and the voice DT-T lets ring follows them. The trig hooks drop the
-| new note but never this. So in OTFX-T and DT-T a silenced track's step is not handed to the
-| handler at all: what the track plays keeps the values of the last step it played, and the
-| first step after an unmute applies its own locks as stock does. OTFX (3) keeps stock's
+| sequencer prepares each step one step ahead (0x4009d1e8, from the tick at IPL 0/2, a whole step
+| before the trig sounds: 345 frames at 120 BPM, measured): it fills one of the track's three pending
+| slots. When the step sounds, the frame ISR copies the slot into the track's trig record
+| (0x4000bafe), then, for the trig, RESTORES the params the previous trig had locked to the Part's
+| values (0x4000c536..) and APPLIES the record's locks to the live lane (0x4000c5a4..). Both read
+| the trig's flags in %a4: bit 6 = no restore (`btst #6` here), bit 3 = no apply (`move.w
+| %d0,%ccr / bmi` at 0x4000c59e). The trig hooks drop the note, never this. 0.2.5 first skipped
+| the step handler for a silenced track, but the handler runs a step early, so a track unmuted in
+| the step before a trig played it with the locks from before its mute. Now the decision is made
+| here, when the trig sounds: for a track silenced in OTFX-T / DT-T (VSIL), set bits 6 and 3 --
+| stock then neither restores nor applies, and the slot is released as usual -- and bit 31, which
+| PLOCKS P2 (octabam) reads as "no apply" for its page-2 locks at 0x4000c59e. OTFX keeps stock's
 | behaviour, as for every other trig.
 |
-|     0x400a2d7c  move.l %d5,-(%sp)          <- the 5th argument push, displaced (%d5 = track)
-|     0x400a2d7e  jsr    %pc@(0x4009d1e8)    <- displaced
-|     0x400a2d82  mvz.b  0x8000668d,%d0      <- back here; `lea (20,%sp),%sp` follows at 0x400a2d88
+|     0x4000c42c  move.l %a4,%d0          <- displaced 1
+|     0x4000c42e  btst   #6,%d0           <- displaced 2 (its Z feeds 0x4000c432's bne)
 |
-| Detour 6 B. The stack is stock's on both paths (the push is replayed before the test), and the
-| handler is a C function (d0/d1/a0/a1 scratch, d0 reloaded at 0x400a2d82), so the skip leaves
-| nothing the caller reads. The 50 ms arm after it (0x400a2d8c..) still runs, as stock.
-| Neighbours: Modwerk's Play Modes detours 0x400a2d6a..70, octabam's Drummer 0x400a2d82: neither
-| overlaps. %d5 is checked against 8 (a track 8+ would read VSIL's bit modulo 8).
-    .equ LG_HANDLER, 0x4009d1e8
-    .equ LG_BACK,    0x400a2d82
-    .global lockgate
-lockgate:
-    move.l  %d5,-(%sp)                  | displaced 1: the handler's first argument (track)
+| Detour 6 B, two whole instructions, both replayed last so the flags stock tests are its own.
+| %d0 is the displaced code's scratch. sp@(114) = the track (0..7, checked).
+    .equ LF_BACK,    0x4000c432
+    .global lockflags
+lockflags:
     .ifndef ALWAYS_ON
     move.l  GATE,%d0
     subq.l  #1,%d0
     cmpi.l  #1,%d0
-    bhi.s   lg_run                      | not OTFX-T / DT-T: stock
+    bhi.s   lf_run                      | not OTFX-T / DT-T: stock
     .endif
-    cmpi.l  #8,%d5
-    bcc.s   lg_run
-    btst    %d5,VSIL                    | silenced (p1_nb's set, less SIDE-CHAIN key tracks)?
-    bne.s   lg_skip
-lg_run:
-    jsr     LG_HANDLER                  | displaced 2
-lg_skip:
-    jmp     LG_BACK
+    move.l  (114,%sp),%d0
+    cmpi.l  #8,%d0
+    bcc.s   lf_run
+    btst    %d0,VSIL                    | silenced (p1_nb's set, less SIDE-CHAIN key tracks)?
+    beq.s   lf_run
+    move.l  %a4,%d0
+    ori.l   #0x80000048,%d0             | no restore (6), no apply (3), PLOCKS P2's no apply (31)
+    movea.l %d0,%a4
+lf_run:
+    move.l  %a4,%d0                     | displaced 1
+    btst    #6,%d0                      | displaced 2
+    jmp     LF_BACK
     .ifdef SC_KEY
 
 | Session 116: SIDE-CHAIN KEY tracks, rebuilt every frame by p1_key (RAM: the cave is loaded to

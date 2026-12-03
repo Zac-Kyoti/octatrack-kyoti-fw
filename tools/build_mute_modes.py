@@ -152,9 +152,9 @@ PATCHES = [
       # built with no mute test at all and still go out on every post-mute trig step -- the
       # only trig-aligned host-port word left once hook 14 cleared the nibble. See hook 15.
       (0x40004c72, "trigflag", "7003c0816738", 6),
-      # 0.2.5 (2026-12-02): hook 16, the per-step lock apply: a silenced track's step is not
-      # handed to 0x4009d1e8 in OTFX-T / DT-T (Modwerk #2502). See patch_softmute.s hook 16.
-      (0x400a2d7c, "lockgate", "2f054ebaa468", 6),
+      # 0.2.5c (2026-12-02): hook 16, the trig's restore/apply flags: a silenced track's trig
+      # applies no locks in OTFX-T / DT-T (Modwerk #2502). See patch_softmute.s hook 16.
+      (0x4000c42c, "lockflags", "200c08000006", 6),
       # part 18 addendum 12: the FOURTH mode, OTFX (GATE == 3) -- hard cut + FX tails with
       # the sequencer left completely alone. It adds NO detour of its own: hooks 2/3/9/10/15
       # simply PASS for GATE 3 (so trigs fire and voices restart as on stock, and the

@@ -41,7 +41,7 @@ with no symbols defined (`DT_MODE`, the four-mode build, is the source default).
 | `0x4000d498` | `move.l %d0,-(%sp); move.l %d3,-(%sp); jsr (%a0)` — trig dispatch | `dt_trig` |
 | `0x40006820` | the fresh-voice bind's prologue (8 B) | `fresh_bind` |
 | `0x40004c72` | `moveq #3,%d0; and.l %d1,%d0; beq` — per-trig flag bits | `trigflag` |
-| `0x400a2d7c` | `move.l %d5,-(%sp); jsr 0x4009d1e8` — the sequencer's per-step lock apply | `lockgate` |
+| `0x4000c42c` | `move.l %a4,%d0; btst #6,%d0` — a sounding trig's restore / apply flags | `lockflags` |
 
 `pre` works out, once a frame, which tracks are silenced for the trig hooks (`VSIL`: mute and
 solo, NEIGHBOR chains, less SIDE-CHAIN key tracks) and which are THRU or PICKUP (`CMASK`, from

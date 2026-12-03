@@ -536,6 +536,10 @@ quick check for each:
   5b. (0.2.5b) A COMPRESSOR somewhere with KEY = T5 (and again with KEY = T6): in each of OTFX,
      OTFX-T and DT-T, mute T6: the T5 -> T6 chain cuts at once as in OT (no tails), the compressor
      keeps ducking from the key; unmute: back at once. Muting T5 alone still changes nothing.
+  5c. (0.2.5c, the sequencer prepares a step a whole step ahead) DT-T, T1 as in 1: mute T1, then
+     unmute it in the sixteenth right before one of its trigs: that trig plays with ITS pitch lock
+     (0.2.5b: the one from before the mute). Unmuted, mute T1 in the sixteenth right before a trig:
+     the ringing note keeps its pitch through that trig (0.2.4 / 0.2.5b: it jumped once).
   5. Modwerk #2504 (not reproduced in the emulator): DT-T, a long-tail sample muted after a trig and
      left to end; the later trigs stay silent. If one plays, note the sample and its AMP settings.
 - **DIRECT_JUMP_KYOTI** — hold `[PTN]`, tap `[YES]` → toast `ON`. While playing, cue
