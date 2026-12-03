@@ -8106,14 +8106,6 @@ sw_a:
 | time at or after the landing's clock) that fires before half a tick from now: the slice is published at the
 | tick nearest its sound. Audio: the primary table vs the sample clock (a tick 0x285ff0); MIDI: its table vs
 | the MIDI clock (a tick 16800). Keeps d1-d7/a2-a6.
-| C2-AF (the author's report 2026-12-02: after a FULL load the new sequence's FIRST hit played the outgoing
-| sound, the second the right one; OT DEMO, 120 BPM, DJ on). An audio track's publish (C2-AE) only makes its
-| voice re-read the Part at its next start, and the sequencer runs ~900 samples (about a tick at 120 BPM)
-| ahead of the audio (the unit's C2-Z3 counters): with half a tick the mark came on the tick AFTER that
-| trig's voice had started. Audio now marks it while the trig is due within two ticks -- the last tick before
-| it starts at any tempo; nothing is applied early (the outgoing sample rings on untouched), and only the new
-| sequence's events are pending (the landing purged the rest). MIDI keeps half a tick (cl_mapply applies), and
-| so does a new machine's publish (cl_spr: TRK_APPLY + restart, applied, not marked).
 cl_sptrig:
     lea     -28(%sp),%sp
     movem.l %d1-%d5/%a2-%a3,(%sp)
@@ -8125,12 +8117,7 @@ cl_sptrig:
     cmpi.l  #8,%d6
     bcc.b   st_m
     move.l  SCLK,%d2                    | d2 = now
-    move.l  #0x50bfe0,%d5               | d5 = two ticks (C2-AF: was half a tick, see above)
-    move.b  cl_spr,%d0                  | ... but a new machine's publish still applies (TRK_APPLY + restart,
-    btst    %d6,%d0                     | cl_sppub's sp_a): it keeps half a tick
-    beq.b   st_a2
-    move.l  #0x142ff8,%d5
-st_a2:
+    move.l  #0x142ff8,%d5               | d5 = half a tick
     movea.l #0x46c7fe44,%a2             | a2 = slot masks, a0 = fire times, a1 = records
     movea.l #0x80001904,%a0
     movea.l #0x46c7e998,%a1
