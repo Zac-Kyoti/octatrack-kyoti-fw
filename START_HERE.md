@@ -158,6 +158,12 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-02 (evening): MUTE_MODES 0.2.5b PROMOTED FINAL** (the author's word; V1.8BC flashed as MM025 BC2, all
+  checks pass): NEIGHBOR chains (Modwerk #2002), THRU / PICKUP dry cut (#2537), a muted trig's locks (#2502), keyed
+  chains. Re-pinned (mainos): MUTE_MODES unit `3257b7f1…` / image `ae6d8da7…`, V1.8 `8eb6aa97…`, V1.8C `a54d9c9e…`,
+  V1.8BC `0aff9ef8…`. Open: octabam pin PR, Modwerk 0.2.5 package (on 0.2.4 = PR #5, merged e68fee7), BP's
+  mm_drops -> VSIL (reference/handoffs/MM025_BP_VSIL_HANDOFF.md), #2504 not reproduced. NOTES 2026-12-02 (`mm-025`).
+
 - **2026-12-02 (later): VARISPEED rp_bpm PROMOTED FINAL** (Sam's PR #7 + ab9eb6b; the author's word; emulator-checked,
   not flashed). Re-pinned (mainos): VARISPEED unit `979725b5…` / image `194c93e0…`, VARISPEED_EMUS unit `afc1c602…` /
   image `d6fa4542…`, V1.8 `0205e101…`, V1.8C `f11f6248…`, V1.8BC `236eda34…`. Octabam re-pin to main 3cec1cf waits on

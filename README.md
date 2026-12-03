@@ -74,11 +74,18 @@ Choose how an audio track's mute behaves, in **PERSONALIZE → MUTE MODE**:
 - `DT-T` — Digitakt-style: a sounding voice rides out its own amp envelope and FX, and
   only new trigs are suppressed
 
+In `OTFX-T` and `DT-T` a muted track's trigs are ignored completely, parameter locks included, so a
+note left ringing keeps its pitch. A THRU or PICKUP track, which never stops by itself, gets
+`OTFX`'s dry cut in those modes too. A NEIGHBOR chain mutes from its last track, as on stock; with
+SIDE-CHAIN, a muted KEY track (or a chain with one in it) mutes the stock way so the compressor keeps
+its key.
+
 SOLO follows the same rule as a manual mute; `CUE MUTES TRK` stays a hard cut. The
 setting survives a power cycle.
 
-**Hardware:** the feature confirmed; the bug fixes confirmed (their latest change, the `[BANK]` LEDs, in
-the KYOTI V1.8BC / V1.8C release candidates); this image not flashed as such.\
+**Hardware:** the feature confirmed, its latest version (NEIGHBOR chains, THRU / PICKUP, muted trigs'
+locks) in KYOTI V1.8BC; the bug fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI
+V1.8BC / V1.8C release candidates); this image not flashed as such.\
 **Final build:** [`tools/build_mute_modes.py`](tools/build_mute_modes.py) →
 `out/MUTE_MODES/OCTATRACK_OS1.40C_MUTE_MODES`
 

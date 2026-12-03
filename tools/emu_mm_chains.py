@@ -51,6 +51,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--image", default=str(ROOT / "out" / "mainos_mute_modes.bin"))
     ap.add_argument("--elf", default=str(ROOT / "out" / "patch_softmute_dt.elf"))
+    ap.add_argument("--comp", default="1:1", help="case C: the COMPRESSOR's track:FX slot (1-based), e.g. 4:1,7:2")
     a = ap.parse_args()
     image = pathlib.Path(a.image)
     image = image if image.is_absolute() else ROOT / image
@@ -77,11 +78,15 @@ def main():
 
     keyed = {"t": None}                 # C: T1's record says COMPRESSOR, KEY = this track (1-based)
 
+    comps = [tuple(int(v) for v in c.split(":")) for c in a.comp.split(",")]
+
     def on_pre(u, adr, size, x):
         if keyed["t"] is not None:
             for h in (REC0, REC1):
-                u.mem_write(h + 55, bytes([0x18]))
-                u.mem_write(h + 38, bytes([keyed["t"]]))
+                for ct, slot in comps:      # FX1: id +55, KEY +38; FX2: id +57, KEY +50 (p1_key)
+                    r = h + 64 * (ct - 1)
+                    u.mem_write(r + (55 if slot == 1 else 57), bytes([0x18]))
+                    u.mem_write(r + (38 if slot == 1 else 50), bytes([keyed["t"]]))
 
     def on_back(u, adr, size, x):
         state["vsil"], state["cmask"] = u8(VSIL), u8(CMASK)

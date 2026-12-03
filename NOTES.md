@@ -41291,3 +41291,11 @@ left). emu_mm_chains.py case C on the KYOTI V1.8 image (T1's FX1 record set to C
 Builds (WIP, not flashed): MUTE_MODES ae6d8da7… (syx e2ca65c3…), V1.8 8eb6aa97…, V1.8C a54d9c9e… (syx
 0de077ad…), test image MM025 BC2 (V1.8BC, mainos 0aff9ef8…, .bin dd215080…, syx 46eb6315…). References re-pinned:
 plain d438040d… @0x400d7400, SC_KEY 0f9b6da2… @0x400d6d38, menu unchanged.
+
+**PROMOTED FINAL (the author's word, 2026-12-02 evening).** MM025 BC2 flashed: all checks pass, including a
+COMPRESSOR on T4 and on T7 keyed from the T5 -> T6 chain (emu_mm_chains.py --comp 4:1,7:2 / 4:2,7:1: ALL PASS
+too). Pins: build_mute_modes.py `3257b7f1…`, feature_image MUTE_MODES `ae6d8da7…` (syx e2ca65c3…), KYOTI V1.8
+`8eb6aa97…` (syx 1f295ad3…), V1.8C `a54d9c9e…` (syx 0de077ad…), V1.8BC `0aff9ef8…` (syx 1792e87c…; the mainos
+flashed as MM025 BC2). All four rebuild FINAL without KYOTI_ALLOW_WIP (one V1.8C run exited 2 once with nothing on
+stderr kept; reruns clean). CLYPS standalone has no MUTE_MODES: unchanged. Keyed tracks and chains mute the OT way
+(no tails) by design; a KEY tap before VOL is parked as a possible SC update.

@@ -520,7 +520,8 @@ quick check for each:
 
 - **MUTE_MODES** — PERSONALIZE → MUTE MODE → `OTFX`. Mute a track playing through a
   reverb: the dry sound cuts, the tail rings out, and unmuting picks up in time.
-  **0.2.5 (WIP, 2026-12-02: NEIGHBOR chains, THRU / PICKUP, a muted trig's locks).** One project,
+  **0.2.5 / 0.2.5b (FINAL 2026-12-02; all pass on the author's MKI in KYOTI V1.8BC: 1-5 as MM025 BC1,
+  5b and a rerun of 1, 2, 3, 4 as MM025 BC2).** One project,
   playing: T1 a long sample (a pad, or AMP HOLD long) with different PTCH locks on its trigs; T3 a
   THRU with a synth on its inputs and a DELAY; T5 a sample, T6 a NEIGHBOR with a DELAY.
   1. DT-T, mute T1 right after a trig: what rings keeps its pitch to the end (0.2.4 stepped through
