@@ -979,7 +979,7 @@ cl_rqarm:
     move.b  rq_tgt,%d0                  | CL41: bank and all
     cmp.b   PLAY_BANK,%d0
     bne.w   qa_out
-.ifdef BP_CLASH
+.ifdef CL_GATE
     move.l  #0xff,%d0                   | KYOTI V1.8BC: refused whole when a core would hold two BLKPYRAMD
     move.l  #0x10000+(SRC_CARD<<8),%d1  | (cl_bpgate)
     jsr     cl_bpgate
@@ -993,13 +993,13 @@ qa_bpg:
     pea     SRC_CARD
     jsr     cl_togarm
     addq.l  #4,%sp
-.ifdef BP_CLASH
+.ifdef CL_GATE
 qa_bpp:
 .endif
     clr.b   rq_ptnr
     bra.w   qa_out
 qa_trk:
-.ifdef BP_CLASH
+.ifdef CL_GATE
     moveq   #0,%d0                      | KYOTI V1.8BC: the FULL ones, refused whole -- every track of the
     move.w  rq_fullm,%d0                | generation, its sequences too -- when a core would get a second
     move.l  #0x10000+(SRC_CARD<<8),%d1  | BLKPYRAMD (cl_bpgate)
@@ -1050,7 +1050,7 @@ qa_out:
 cl_rqarm1:
     move.l  %d2,-(%sp)
     move.l  %d0,%d2                     | d2 = t
-.ifdef BP_CLASH
+.ifdef CL_GATE
     tst.l   %d1                         | KYOTI V1.8BC: a FULL one on its own (in cl_rqarm's batch the whole
     beq.b   q1_bpok                     | generation was asked), refused when its core would get a second
     tst.b   cl_bat                      | BLKPYRAMD (cl_bpgate)

@@ -36,6 +36,14 @@ would put a second one on a core is refused whole, with that module's toast), an
 (0x40062d1c), which both hook, is CLYPS' (an Override): cl_uitail calls BLACKPYRAMIDS_303's net bp_uitail
 first. Both entries are weak references the runtime link binds; REFERENCE_BP is that unit's oracle.
 
+THE MACHINES' LIMITS (cl_mcgate). A load with its sound skips the machine list, whose limits keep a Part
+playable: OCTA303 and WAVE CF allow two machines in a Part (every kind together beside each other or CX OSC,
+HOOKS' MC_LIMIT), CX OSC its own count (ml_limits). Before every load with sound CLYPS counts the signatures
+the Part will hold (Part + 0x3c + 30 * track, HOOKS' MACHINE_SIGS) and refuses the load whole, with the
+message that machine's list shows (MAX 2 MACHINES, MAX 2 OCTA-303 with OCTA303 alone, CX OSC: N MAX), when
+its own tracks bring a machine past a limit. Which machines the remix has is read from weak references to
+their globals (o3_validate, wc_validate, fm_validate, ml_limits), so one unit serves every selection.
+
 The standalone image is tools/build_clyps.py (CLYPS with DIRECT JUMP KYOTI built in), and KYOTI
 V1.8C / V1.8BC carry the same code. reference.py prints this unit's reference and checks REFERENCE.
 """
@@ -79,8 +87,8 @@ DEFSYMS_BP = DEFSYMS + (("CL_BP", 1),)          # with BLACKPYRAMIDS_303 (select
 
 # ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
 # clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
-REFERENCE = (0x40A955E0, "1d051dc31e3ad7313054ebb3872631d0915ad0ca27609548bdf4c88ea8c37aa0")
-REFERENCE_BP = (0x40A955E0, "81564c7712b902e53d87538a5e35a852bf3631a1746079d0494d8777fb642205")
+REFERENCE = (0x40A955E0, "f909122d44fd3014ba3c3f9b5528597addc5cfc1961773caac8331042e2b0c68")
+REFERENCE_BP = (0x40A955E0, "9abfb6799b61abf63070611f4ca8a3a8790ecc1ba812fffc410cf6a8cb4ca52b")
 BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
 
 

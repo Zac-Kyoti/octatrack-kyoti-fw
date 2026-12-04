@@ -280,9 +280,14 @@
     .equ    BP_CLASH, bp_refuse_load
     .equ    BP_UITAIL, bp_uitail
     .endif
+    .weak   o3_validate, wc_validate, fm_validate, ml_limits   | the machines present (cl_mcgate; 0 when absent)
+    .equ    CL_GATE, 1                  | the load gate (cl_bpgate): the machines' limits always, BP's with CL_BP
     .else
     .ifdef DJ_MODE
     .equ    CL_DJMODE, 1                | DIRECT JUMP's mode word, when the image has it
+    .endif
+    .ifdef BP_CLASH                     | KYOTI V1.8BC: the load gate is BLACKPYRAMIDS_303's alone
+    .equ    CL_GATE, 1
     .endif
     .endif
     .macro ROMSEC
@@ -1424,7 +1429,7 @@ kp_pat:
 kp_orig:
     jsr     cl_uplay                    | CLYPS 2: for the undo
     jsr     cl_restorepat
-.ifdef BP_CLASH
+.ifdef CL_GATE
     tst.b   cl_bpno                     | refused (cl_bpgate): no flash
     bne.w   cl_refresh
 .endif
@@ -3267,7 +3272,7 @@ ex2_cx:
     jsr     cl_cxtrk
     bra.w   ex2_none
 ex2_go:
-.ifdef BP_CLASH
+.ifdef CL_GATE
     moveq   #-1,%d1                     | KYOTI V1.8BC: a second BLKPYRAMD on a core -- the whole execution is
     jsr     cl_bpgate                   | refused (cl_bpgate; each target its code in cl_xc)
     tst.l   %d0
@@ -3325,7 +3330,7 @@ ex2_nt:
     movem.l (%sp),%d2-%d7/%a2
     lea     28(%sp),%sp
     rts
-.ifdef BP_CLASH
+.ifdef CL_GATE
 ex2_bp:                                 | refused: nothing loads -- every target's code goes, the batch ends empty
 .endif
 ex2_none:
@@ -3340,7 +3345,7 @@ eb_l:
     jsr     cl_bend
     bra.w   ex2_out
 
-.ifdef BP_CLASH
+.ifdef CL_GATE
 | ---------------------------------------------------------------- KYOTI V1.8BC: one BLKPYRAMD per DSP core
 | (the author, 2026-11-17) A FULL load that would put a second BLACKPYRAMIDS_303 track on a DSP core (T1-4,
 | T5-8) is refused whole -- its sequence too, every member of a group, nothing loaded or cued -- with that
@@ -3409,16 +3414,161 @@ bg_set:
     move.b  ACT_PAT,%d1
     movea.l #BLOB,%a1
     jsr     cl_partin                   | a0 = the playing pattern's Part
+.ifdef CL_OCTABAM
+    move.l  %a0,%d4                     | (d4 is free now) the Part, for cl_mcgate
+.endif
+.ifdef BP_CLASH
     move.l  %d5,-(%sp)
     pea     cl_bpsv
     move.l  %a0,-(%sp)
     jsr     BP_CLASH                    | 1 = refused (its toast shown)
     lea     12(%sp),%sp
+.else
+    moveq   #0,%d0
+.endif
+.ifdef CL_OCTABAM
+    tst.l   %d0
+    bne.b   bg_no                       | BLACKPYRAMIDS_303 refused it: one toast
+    movea.l %d4,%a0
+    move.l  %d5,%d0
+    jsr     cl_mcgate                   | 1 = refused (its toast shown)
+bg_no:
+.endif
     move.b  %d0,cl_bpno
     eori.l  #1,%d0
     movem.l (%sp),%d2-%d5
     lea     16(%sp),%sp
     rts
+
+.ifdef CL_OCTABAM
+| ---------------------------------------------------------------- octabam: the machines' limits
+| (the author, 2026-12-04) A load with its sound skips the machine list, and the list's limits are what keep a
+| Part playable. OCTA303 and WAVE CF allow CL_MCMAX machines in a Part: beside each other or CX OSC (HOOKS
+| machine_rows) every kind together, alone their own. CX OSC allows ml_limits[0] CX OSC tracks. Each machine
+| signs a FLEX track at Part + 0x3c + 30 * track (HOOKS MACHINE_SIGS). As bp_refuse_load: a load whose own
+| tracks bring a machine and leave the Part past that machine's limit (counting FULL loads still cued) is
+| refused whole, with the message that machine's list shows: MAX 2 MACHINES (MAX 2 OCTA-303 with OCTA303
+| alone) or CX OSC: N MAX. The machines are weak references the runtime link binds (0: not in the remix).
+| cl_mcgate (a0 = the playing pattern's Part, d0 = this load's tracks; cl_bpsv the sources) -> d0 = 1
+| refused (the toast shown), else 0. Keeps d2-d7/a2-a6.
+    .equ    CL_MCMAX, 2                 | HOOKS' MC_LIMIT (OCTA303's O3_MAX, WAVE CF's WC_MAX alone)
+    .equ    SIG_TB,   0x544201          | OCTA303: 'T' 'B' 1
+    .equ    SIG_WV,   0x575601          | WAVE CF: 'W' 'V' 1
+    .equ    SIG_CX,   0x435801          | CX OSC:  'C' 'X' 1
+cl_mcgate:
+    lea     -28(%sp),%sp
+    movem.l %d2-%d7/%a2,(%sp)
+    movea.l %a0,%a2                     | a2 = the Part the loads land in
+    move.l  %d0,%d7                     | d7 = this load's tracks
+    moveq   #0,%d2                      | d2 = the machines the Part will hold (OCTA303 / WAVE CF / CX OSC)
+    moveq   #0,%d3                      | d3 = its CX OSC tracks
+    moveq   #0,%d4                      | d4 = bit 0: this load brings an OCTA303 / WAVE CF; bit 1: a CX OSC
+    moveq   #0,%d5                      | d5 = t
+mg_l:
+    lea     cl_bpsv,%a0
+    move.l  (%a0,%d5.l*4),%d6           | d6 = the Part t's slice comes from (0: its own)
+    movea.l %a2,%a0
+    tst.l   %d6
+    beq.b   mg_p
+    movea.l %d6,%a0
+mg_p:
+    move.l  %d5,%d0
+    bsr.w   cl_mcsig                    | d0 = t's signature there
+    moveq   #0,%d1                      | d1 = its kind: 1 OCTA303 / WAVE CF, 2 CX OSC
+    cmpi.l  #SIG_TB,%d0
+    bne.b   mg_wv
+    move.l  #o3_validate,%d0
+    beq.b   mg_k
+    moveq   #1,%d1
+    bra.b   mg_k
+mg_wv:
+    cmpi.l  #SIG_WV,%d0
+    bne.b   mg_cx
+    move.l  #wc_validate,%d0
+    beq.b   mg_k
+    moveq   #1,%d1
+    bra.b   mg_k
+mg_cx:
+    cmpi.l  #SIG_CX,%d0
+    bne.b   mg_k
+    move.l  #fm_validate,%d0
+    beq.b   mg_k
+    moveq   #2,%d1
+    addq.l  #1,%d3
+mg_k:
+    tst.l   %d1
+    beq.b   mg_n
+    addq.l  #1,%d2
+    tst.l   %d6
+    beq.b   mg_n                        | t keeps its own slice
+    btst    %d5,%d7
+    beq.b   mg_n                        | a cued load's, not this one's
+    or.l    %d1,%d4
+mg_n:
+    addq.l  #1,%d5
+    moveq   #8,%d0
+    cmp.l   %d5,%d0
+    bne.b   mg_l
+|   OCTA303 / WAVE CF: CL_MCMAX machines in the Part
+    btst    #0,%d4
+    beq.b   mg_fm
+    moveq   #CL_MCMAX,%d0
+    cmp.l   %d0,%d2
+    bls.b   mg_fm
+    lea     cl_s_mc2m,%a0               | MAX 2 MACHINES ...
+    move.l  #wc_validate,%d0
+    bne.b   mg_toast
+    move.l  #fm_validate,%d0
+    bne.b   mg_toast
+    lea     cl_s_mc2o,%a0               | ... MAX 2 OCTA-303 with OCTA303 alone
+    bra.b   mg_toast
+|   CX OSC: ml_limits[0] CX OSC tracks
+mg_fm:
+    btst    #1,%d4
+    beq.b   mg_ok
+    move.l  #ml_limits,%d0
+    beq.b   mg_ok
+    movea.l %d0,%a0
+    mvz.b   (%a0),%d0
+    cmp.l   %d0,%d3
+    bls.b   mg_ok
+    addi.l  #0x30,%d0                   | '0'
+    move.b  %d0,cl_s_cxmax+8            | its number, as its own message prints it
+    lea     cl_s_cxmax,%a0
+mg_toast:
+    pea     TOAST_DUR
+    move.l  %a0,-(%sp)
+    jsr     TOAST
+    addq.l  #8,%sp
+    moveq   #1,%d0
+    bra.b   mg_out
+mg_ok:
+    moveq   #0,%d0
+mg_out:
+    movem.l (%sp),%d2-%d7/%a2
+    lea     28(%sp),%sp
+    rts
+
+| cl_mcsig (a0 = a Part, d0 = t) -> d0 = the signature t's machine bytes carry (three bytes), 0 when t is not
+| FLEX. Uses d0-d1/a1.
+cl_mcsig:
+    mvz.b   0x22(%a0,%d0.l),%d1         | the machine
+    subq.l  #1,%d1                      | FLEX
+    bne.b   ms_no
+    mulu.w  #30,%d0
+    lea     0x3c(%a0,%d0.l),%a1
+    mvz.b   (%a1)+,%d0
+    lsl.l   #8,%d0
+    mvz.b   (%a1)+,%d1
+    or.l    %d1,%d0
+    lsl.l   #8,%d0
+    mvz.b   (%a1),%d1
+    or.l    %d1,%d0
+    rts
+ms_no:
+    moveq   #0,%d0
+    rts
+.endif
 
 | cl_bpsrc (d3 = t, d2 = code) -> d0 = the Part t's slice comes from (cl_fullone's sources), 0 = none.
 | Uses d0-d1/a0-a1.
@@ -3482,13 +3632,13 @@ bs_out:
 | slice holds (cl_slR, cl_pwhole), so the whole Part is as loaded; the pattern's own length / scale /
 | mode come back with the last track (cl_back). Nothing without a snapshot.
 cl_restorepat:
-.ifdef BP_CLASH
+.ifdef CL_GATE
     clr.b   cl_bpno
 .endif
     jsr     cl_origok
     tst.l   %d0
     beq.b   rp_out
-.ifdef BP_CLASH
+.ifdef CL_GATE
     move.l  #0xff,%d0                   | KYOTI V1.8BC: every track's slice as loaded -- refused whole when a
     move.l  #0x10000+(SRC_ORIG<<8),%d1  | core would hold two BLKPYRAMD (cl_bpgate)
     jsr     cl_bpgate
@@ -3646,7 +3796,7 @@ ty_ng:
     jsr     cl_popc                     | d1 = how many
     tst.l   %d1
     beq.w   ty_done
-.ifdef BP_CLASH
+.ifdef CL_GATE
     tst.l   %d4                         | KYOTI V1.8BC: a temp reload (FULL) of audio tracks, refused whole when
     beq.b   ty_bpok                     | a core would get a second BLKPYRAMD (cl_bpgate): no TEMP toast
     move.l  %d3,%d0
@@ -11234,10 +11384,16 @@ cl_ntail:   .long 0                     | CLYPS 2: cl_nclt / cl_nclm's stock cle
 cl_nclip:   .space 16*NAME_W            | CLYPS 2: the names stock's clipboard holds (COPY)
 cl_nund:    .space 16*NAME_W            | ... and those its undo buffer puts back (PASTE / CLEAR)
 cl_tbuf:    .space 24
-.ifdef BP_CLASH
+.ifdef CL_GATE
             .align 2
 cl_bpsv:    .space 32                   | cl_bpgate: each audio track's source Part (0: it keeps its own)
 cl_bpno:    .byte 0                     | cl_bpgate refused the last load
+.endif
+.ifdef CL_OCTABAM
+cl_s_mc2m:  .asciz "MAX 2 MACHINES"         | cl_mcgate: the machine lists' own messages
+cl_s_mc2o:  .asciz "MAX 2 OCTA-303"
+cl_s_cxmax: .asciz "CX OSC: 6 MAX"          | (+8: the limit, written from ml_limits)
+            .align 2
 .endif
 cl_obuf:    .space 8+PATSTRIDE-0x8e5c    | CLYPS 2: cl_origpat keeps the slab's unserialized live bytes here
     .align 4
