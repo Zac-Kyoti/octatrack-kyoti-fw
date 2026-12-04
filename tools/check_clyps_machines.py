@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Zac Kyoti
+"""
+CLYPS' octabam form: loads with sound keep the machine lists' limits (tools/clyps/patch_clyps.s cl_mcgate, after
+cl_bpgate). Route A (refs/octabam's emu_rtos, real key events through stock's set_key_state, transport stopped), a
+real exported project (OT DEMO) loaded. A machine track is made in RAM as the lists leave it: the machine byte FLEX
+and the machine's signature at Part + 0x3c + 30 * track (HOOKS MACHINE_SIGS: 'T' 'B' 1, 'W' 'V' 1, 'C' 'X' 1), in
+the bank's Part and its SRAM copy; a pattern's Part link as the PART menu sets it (trailer +0x8e57). No file is
+edited.
+
+--mode all (remixes/test/clyps-machines: OCTA303 + WAVE CF + CX OSC):
+  setup     the playing Part P: T1 OCTA303, T2 WAVE CF. Slot q (another pattern) linked to another Part Q: T3
+            OCTA303, T4 CX OSC, T5 OCTA303.
+  single    T3, [FUNC] + trig q: refused (P would hold three) -- T3's sequence and slice unchanged, nothing cued,
+            no confirmation flash, ONE toast MAX 2 MACHINES
+  group     a [CUE] group T3 + T6 (T6 alone would land), [CUE] + [FUNC] + trig q: refused whole, ONE toast
+  seq       T3, trig q (the sequence alone): lands, no toast
+  cx        T4, [FUNC] + trig q: brings a CX OSC -- the lists allow it (CX OSC's list has its own limit): lands
+  cxmax     CX OSC's limit lowered to 1 in RAM (ml_limits[0]); T8 a CX OSC in Q; T8, [FUNC] + trig q: refused, ONE
+            toast CX OSC: 1 MAX (the number from ml_limits); the limit put back
+  under     T2 back to FLEX; T5, [FUNC] + trig q: T1 + T5 = two: lands, no toast
+  temp      outside CLYPS: T6 a WAVE CF, TRACK 6 + [YES]; T6 FLEX again and T7 an OCTA303 (T1, T5, T7: the fixture
+            already holds three, the gate only refuses a load that brings one); TRACK 6 + [NO] (the temp reload,
+            FULL): refused -- T6 stays FLEX, no TEMP TRK RELOADED, ONE toast
+--mode o3 (CLYPS + OCTA303 alone): single only, the toast MAX 2 OCTA-303.
+--mode none (remixes/test/clyps: no machine): single only, it LANDS with no toast (the weak references are 0).
+
+    python3 tools/check_clyps_machines.py IMAGE RUNTIME_ELF --mode all|o3|none [--loader-elf LOADER_ELF]
+
+--loader-elf: route A's boot stops a loop that stays within 64 bytes for 4 bursts of 500,000 instructions with
+almost no writes (emu_bringup.boot). octabam's loader hashing a large appended payload (hashloop) is such a loop;
+with this option bursts inside hashloop count as progress, for this process only (refs/octabam is not edited).
+"""
+import argparse, collections, os, pathlib, shutil, subprocess, sys, types
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OCTABAM = ROOT / "refs" / "octabam"
+SET_KEY, NOTIFY = 0x40031734, 0x4005A2B8
+BLOB, BANKSTRIDE, PATSTRIDE, TRAC_A, PART_OFF, PARTSZ, SRAM_PART = 0x400E21E0, 0x9B340, 0x8ED8, 0x91A, 0x8ED80, 0x18B2, 0x100A4ECE
+PTN, BANK, YES, NO, FUNC, CUE = 0x2E, 0x2F, 0x31, 0x32, 0x2D, 0x2A
+SIG = {"TB": b"TB\x01", "WV": b"WV\x01", "CX": b"CX\x01"}
+SLA = [(0x000, 1, 1, 1, 0), (0x008, 1, 1, 1, 0), (0x012, 2, 2, 1, 0), (0x022, 1, 1, 1, 0),
+       (0x02A, 30, 30, 1, 0), (0x1DA, 30, 30, 1, 0), (0x11A, 24, 24, 1, 0), (0x2F2, 30, 30, 1, 0),
+       (0x2CA, 5, 5, 1, 0), (0x602, 12, 12, 1, 0), (0x662, 32, 32, 16, 0x100), (0x1662, 1, 1, 16, 10),
+       (0x1702, 16, 16, 1, 0), (0x1782, 2, 2, 1, 0)]
+
+
+def syms(elf):
+    out = {}
+    for line in subprocess.run(["m68k-elf-nm", elf], capture_output=True, text=True, check=True).stdout.splitlines():
+        f = line.split()
+        if len(f) == 3:
+            out[f[2]] = int(f[0], 16)
+    return out
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("image")
+    ap.add_argument("elf")
+    ap.add_argument("--mode", choices=("all", "o3", "none"), default="all")
+    ap.add_argument("--project", default="~/Desktop/OT Backup/KYOTI/OT DEMO")
+    ap.add_argument("--name", default="OT DEMO")
+    ap.add_argument("--loader-elf")
+    a = ap.parse_args(argv)
+    image = str(pathlib.Path(a.image).resolve())
+    sy = syms(str(pathlib.Path(a.elf).resolve()))
+    cl = {k: sy[k] for k in ("cl_bpno", "cl_cue", "cl_flk", "cl_grp", "cl_open", "cl_svalid", "cl_xc",
+                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax")}
+    project = str(pathlib.Path(a.project).expanduser().resolve())
+    loader = str(pathlib.Path(a.loader_elf).resolve()) if a.loader_elf else None
+
+    os.chdir(OCTABAM)
+    sys.path.insert(0, str(OCTABAM / "tools"))
+    import toolpath  # noqa: F401
+    sys.path.insert(0, str(OCTABAM / "tools" / "emu"))
+    import emu_rtos as er
+    if loader:
+        lo = syms(loader)["hashloop"]
+
+        class _Window(collections.deque):      # the boot's stall window, blind to the loader's hash loop
+            def append(self, x):
+                if not lo <= x[0] < lo + 64:
+                    super().append(x)
+        shim = types.ModuleType("collections")
+        shim.__dict__.update(collections.__dict__)
+        shim.deque = _Window
+        er.eb.collections = shim
+    tree = f"out/_emu_clyps_machines_{os.getpid()}"
+    card, staged = er.stage_project(project, "OCTABAM", a.name, tree=tree)
+    r, rt = er.attach(image, card, ips=3990.0, pit_clock_hz=264e6, quantum=4096, step_quantum=32, tick=True)
+    if not rt.gate_m6a()[0]:
+        rt.run(ms=1000, until=lambda x: x.gate_m6a()[0])
+    bank = rt.load_project_live("OCTABAM", staged, run_ms=6000)[3]
+    u = rt.uc
+    rd = lambda ad, n: int.from_bytes(bytes(u.mem_read(ad, n)), "big")
+    wr = lambda ad, v, n=1: u.mem_write(ad, v.to_bytes(n, "big"))
+    notes = []
+
+    def on_notify(uc, ad, sz, ud):                # NOTIFY(text, duration): every toast, its text
+        notes.append(rd(u.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4))
+    u.hook_add(er.eb.UC_HOOK_CODE, on_notify, begin=NOTIFY, end=NOTIFY)
+
+    def main_call_r(addr, args=(), budget=600000):
+        sp0 = u.reg_read(er.eb.UC_M68K_REG_A7)
+        r_ = rt.call_as_main(addr, args=args, budget=budget)
+        u.reg_write(er.eb.UC_M68K_REG_A7, sp0)
+        return r_
+
+    def key(code, ev, settle=60):
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        if ev and 0x10 <= code <= 0x17:
+            u.mem_write(0x460D5DE0, (100).to_bytes(4, "big"))   # diag_clyps_ui: route A's TRACK double-tap timer
+        main_call_r(SET_KEY, args=(code, ev), budget=4_000_000)
+        rt.run(ms=settle)
+
+    def tap(code):
+        key(code, 1)
+        key(code, 0)
+
+    act = rd(0x800065BE, 1)
+    bankb = BLOB + bank * BANKSTRIDE
+    partidx = lambda pat: rd(bankb + pat * PATSTRIDE + 0x8E57, 1) & 3
+    partof = lambda pat: bankb + PART_OFF + partidx(pat) * PARTSZ
+    rec = lambda pat, t: bytes(u.mem_read(bankb + pat * PATSTRIDE + t * TRAC_A, TRAC_A))
+
+    def pslice(t, base):
+        out = b""
+        for off, stride, size, count, step in SLA:
+            o = off + stride * t
+            for _ in range(count):
+                out += bytes(u.mem_read(base + o, size))
+                o += step
+        return out
+
+    def sigof(base, t):
+        if rd(base + 0x22 + t, 1) != 1:
+            return None
+        s = bytes(u.mem_read(base + 0x3C + 30 * t, 3))
+        return next((k for k, v in SIG.items() if v == s), None)
+
+    def make(pat, t, kind):
+        """track t of pattern pat's Part a machine (kind 'TB' / 'WV' / 'CX') or a plain FLEX track (None)"""
+        for base in (partof(pat), SRAM_PART + partidx(pat) * PARTSZ):
+            wr(base + 0x22 + t, 1)
+            u.mem_write(base + 0x3C + 30 * t, SIG[kind] if kind else bytes(3))
+    toasts = lambda: list(notes)
+    fails = []
+
+    def check(cond, what):
+        print(f"   {'ok  ' if cond else 'FAIL'} {what}")
+        if not cond:
+            fails.append(what)
+
+    def one_toast(before, want, what):
+        new = notes[len(before):]
+        check(new == [want], f"{what}: exactly one toast, {'ours' if want else ''} (NOTIFY texts {[hex(x) for x in new]})")
+
+    rt.run(ms=300)
+    tap(NO)                                       # the SET DATE/TIME dialog (diag_clyps_ui)
+    rt.run(ms=200)
+    print(f"mode {a.mode}; bank {bank}, playing pattern {act} (Part {partidx(act) + 1})")
+    check(rd(0x46C82456, 4) == bankb, "the UI bank is the playing bank")
+    q = next(x for x in range(16) if x != act and all(rec(x, t) != rec(act, t) for t in (2, 4, 5)))
+    wr(bankb + q * PATSTRIDE + 0x8E57, (partidx(act) + 1) & 3)
+    P, Q = partof(act), partof(q)
+    print(f"slot q = pattern {q + 1} (Part {partidx(q) + 1}); the playing Part {partidx(act) + 1}")
+    make(act, 0, "TB")
+    make(act, 1, "WV" if a.mode == "all" else "TB")
+    make(q, 2, "TB")
+    make(q, 3, "CX")
+    make(q, 4, "TB")
+    check(sigof(P, 0) == "TB" and sigof(P, 1) in ("WV", "TB") and sigof(Q, 2) == "TB", "setup: P holds two, Q's T3 one")
+
+    def opened():
+        key(PTN, 1); key(BANK, 1); key(BANK, 0); key(PTN, 0)
+        return rd(cl["cl_open"], 1) == 1
+
+    # ---- single
+    print("single: T3, [FUNC] + trig q")
+    tap(0x12)
+    check(opened() and rd(0x80000000, 1) == 2, "Clyps open on T3")
+    r3, s3, n0 = rec(act, 2), pslice(2, P), toasts()
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    if a.mode == "none":
+        check(rec(act, 2) == rec(q, 2) and sigof(P, 2) == "TB", "no machine in the remix: T3 landed with q's slice")
+        check(len(notes) == len(n0), "no toast")
+        shutil.rmtree(OCTABAM / tree, ignore_errors=True)
+        print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
+        return 1 if fails else 0
+    want = cl["cl_s_mc2m"] if a.mode == "all" else cl["cl_s_mc2o"]
+    check(rec(act, 2) == r3 and pslice(2, P) == s3 and sigof(P, 2) is None, "T3's sequence and Part slice unchanged")
+    check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF and rd(cl["cl_bpno"], 1) == 1, "nothing cued for T3; cl_bpno set")
+    check(all(rd(cl["cl_xc"] + 4 * k, 4) == 0xFFFFFFFF for k in range(16)), "cl_exec's codes all cleared")
+    check(rd(cl["cl_flk"], 1) == 0, "no load confirmation flash")
+    one_toast(n0, want, "MAX 2 MACHINES" if a.mode == "all" else "MAX 2 OCTA-303")
+    print(f"   toast text: {bytes(u.mem_read(want, 15)).split(b'\\0')[0].decode()}")
+    if a.mode == "o3":
+        shutil.rmtree(OCTABAM / tree, ignore_errors=True)
+        print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
+        return 1 if fails else 0
+    # ---- group
+    print("group: [CUE] T3 + T6, [CUE] + [FUNC] + trig q")
+    r6, s6 = rec(act, 5), pslice(5, P)
+    key(CUE, 1); tap(0x12); tap(0x15); key(CUE, 0)
+    check(rd(cl["cl_grp"], 2) == 0x24, f"the group T3 + T6 (0x{rd(cl['cl_grp'], 2):x})")
+    n0 = toasts()
+    key(CUE, 1); key(FUNC, 1); tap(q); key(FUNC, 0); key(CUE, 0)
+    check(rec(act, 2) == r3 and pslice(2, P) == s3 and rec(act, 5) == r6 and pslice(5, P) == s6,
+          "T3 AND T6 unchanged (T6 alone would land: refused whole)")
+    check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF and rd(cl["cl_cue"] + 10, 2) == 0xFFFF, "nothing cued")
+    one_toast(n0, want, "the group")
+    tap(CUE)                                      # a [CUE] tap hides the Multi, Clyps stays
+    check(rd(cl["cl_grp"], 2) == 0 and rd(cl["cl_open"], 1) == 1, "[CUE] tap: the group hidden, Clyps open")
+    # ---- seq
+    print("seq: T3, trig q (sequence only)")
+    tap(0x12)
+    n0 = toasts()
+    tap(q)
+    check(rec(act, 2) == rec(q, 2) and pslice(2, P) == s3 and sigof(P, 2) is None, "T3 has q's sequence, its slice kept")
+    check(len(notes) == len(n0), "no toast")
+    # ---- cx
+    print("cx: T4, [FUNC] + trig q (brings a CX OSC)")
+    tap(0x13)
+    n0 = toasts()
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(sigof(P, 3) == "CX" and rec(act, 3) == rec(q, 3), "T4 landed as a CX OSC with q's sequence")
+    check(len(notes) == len(n0), "no toast")
+    # ---- cxmax
+    print("cxmax: ml_limits[0] = 1; T8 a CX OSC in Q; T8, [FUNC] + trig q")
+    lim = rd(sy["ml_limits"], 1)
+    wr(sy["ml_limits"], 1)
+    make(q, 7, "CX")
+    tap(0x17)
+    r8, s8, n0 = rec(act, 7), pslice(7, P), toasts()
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(rec(act, 7) == r8 and pslice(7, P) == s8, "T8 unchanged")
+    one_toast(n0, cl["cl_s_cxmax"], "CX OSC")
+    txt = bytes(u.mem_read(cl["cl_s_cxmax"], 15)).split(b"\0")[0].decode()
+    check(txt == "CX OSC: 1 MAX", f"its text: {txt!r}")
+    wr(sy["ml_limits"], lim)
+    # ---- under
+    print("under: T2 FLEX; T5, [FUNC] + trig q (T1 + T5 = two)")
+    make(act, 1, None)
+    make(act, 3, None)
+    tap(0x14)
+    n0 = toasts()
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(sigof(P, 4) == "TB" and sigof(P, 0) == "TB" and rec(act, 4) == rec(q, 4), "T5 landed as an OCTA303")
+    check(len(notes) == len(n0), "no toast")
+    tap(NO)
+    check(rd(cl["cl_open"], 1) == 0, "Clyps closed")
+    # ---- temp
+    print("temp: T6 a WAVE CF, TRACK 6 + [YES]; T6 FLEX, T7 an OCTA303; TRACK 6 + [NO]")
+    make(act, 5, "WV")
+    key(0x15, 1); tap(YES); key(0x15, 0)
+    check(rd(cl["cl_svalid"] + 5, 1) == 1, "T6 temp-saved")
+    make(act, 5, None)
+    make(act, 6, "TB")
+    r6, s6, n0 = rec(act, 5), pslice(5, P), toasts()
+    key(0x15, 1); tap(NO); key(0x15, 0)
+    check(rec(act, 5) == r6 and pslice(5, P) == s6 and sigof(P, 5) is None, "T6 unchanged (FLEX)")
+    one_toast(n0, want, "the temp reload (no TEMP TRK RELOADED)")
+    shutil.rmtree(OCTABAM / tree, ignore_errors=True)
+    print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
