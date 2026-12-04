@@ -279,7 +279,7 @@ Clyps keeps every bank as it was when it was last loaded or saved. Those are the
 compare against them. They are taken again at:
 - power-on;
 - LOAD PROJECT, RELOAD PROJECT, RELOAD BANK, and a new project;
-- SAVE PROJECT (every bank) and SAVE BANK (that bank);
+- SAVE PROJECT and SAVE AS NEW (every bank), and SAVE BANK (that bank);
 - SAVE PART, for that Part's sound only. The saved Part becomes the original sound that ORIG FULL and ORIG PTN bring back. Sequence originals don't change.
 
 Copy/paste, CLEAR, and Clyps' own loads and card reloads never change the originals.
@@ -309,9 +309,10 @@ Copy/paste, CLEAR, and Clyps' own loads and card reloads never change the origin
   reads `T3 SAVE: TEMP TRK` or `T3 LOAD: TEMP TRK` meanwhile. The message (or `SAVE FIRST!`) stays while you hold the TRACK key and goes
   when you let go. They work inside and outside Clyps. They take over stock's ARM / DISARM REC TRK shortcut, which still works
   while the Recording Setup menu is open.
-- There's one temp save per track: 8 audio and 8 MIDI. Every originals retake (§5.3) refills each one with what
-  that track plays at that moment, so there's always something to go back to.
-- Temp saves live only in memory. A power-off or project load clears them.
+- There's one temp save per track: 8 audio and 8 MIDI. A temp save only ever holds what you saved yourself with
+  TRACK + [YES]. Until you have, TRACK + [NO] shows `SAVE FIRST!` and changes nothing.
+- Temp saves are cleared at power-on, when a project is loaded or reloaded, by a new project, by SAVE PROJECT and
+  SAVE AS NEW, and by SAVE BANK or RELOAD BANK of the bank you're on. They live only in memory.
 
 ### 5.5 Card reloads
 
@@ -465,14 +466,14 @@ replaces the slot's summary in the view.
 - It travels with the sequence: load a named sequence and the active pattern's slot shows that name; a rename
   shows at once wherever that sequence plays. ORIG, temp and
   card reloads bring their names back too.
-- Names are saved with the project, kept by SAVE PROJECT / SAVE BANK, restored by RELOAD, and deleted with the
-  project. They follow stock's track and pattern COPY, PASTE and CLEAR, and their undo.
+- Names are saved with the project, kept by SAVE PROJECT / SAVE BANK, carried along by SAVE AS NEW, restored by
+  RELOAD, and deleted with the project. A new project starts with none. They follow stock's track and pattern COPY, PASTE and CLEAR, and their undo.
 
 ## 11. Saving, memory and the two builds
 
 - **Saving.** Loads are ordinary edits: SAVE PROJECT or SAVE BANK keeps them, and the saved state becomes the new
-  originals (the x marks clear). Saving also refills every temp save with what's playing (SAVE BANK only when it
-  includes the bank you're on).
+  originals (the x marks clear). SAVE AS NEW does the same for the new project. Saving also clears every temp save
+  (SAVE BANK only when it includes the bank you're on).
 - **Power-off.** Like any unsaved edit, loads are still there after a power cycle, and because power-on retakes
   the originals, they become your originals. The card still holds your last save, so [PTN] / [BANK] + TRACK
   reach it. Temp saves, arrows, boxes, undo and Multis are gone.
