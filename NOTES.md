@@ -41568,3 +41568,21 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   references), selftest OK, verify_hooks 84 PASS, docs / verify-docs 0 problems, mkdocs strict, verify_dram_boot
   PASS; route A on the rebased clyps-bp image (`out/OBCLYPS_PR/mainos_bus.bin` `0830e84c…`): newproj, multi_no,
   onepercore ALL GOOD. CI pending; ready-for-review on the author's word. Modwerk next.
+
+## 2026-12-04 (`clyps-port`, CLYPS) — octabam conflict audit: KITS + TRACK PATTERNS declared; machine limit vs CLYPS loads
+
+- The 12-03 check was ledger-only (byte/site overlap). A behaviour pass over all 121 other octabam modules
+  (main `ee5b5909`) found two real conflicts the ledger cannot see, now declared in
+  `octabam-modules/clyps/manifest.py` (main `322ceba`, the author's word): **KITS** (both PTN+FUNC+TRIG, CLYPS's
+  layer answers first; KITS stages Kits into free Part slots, so CLYPS's loads with sound / originals / card reloads
+  read the wrong Part) and **TRACK PATTERNS** (per-track pattern by another route; a CLYPS load lands in a pattern
+  that track isn't playing). Pairs ledger now refuses exactly 5. PR #1353 re-pinned to `322ceba` (head `0e5d1a4b`,
+  still draft); `make bus test/clyps` unit unchanged, selftest OK, verify-docs 0 problems.
+- Not carried by CLYPS's own copies (known limits, not conflicts): PLOCKS P2 (+SEQ) page-2 locks, MIDI SCENES
+  per-Part tables, SCENES P2 (unverified).
+- OCTA303 / WAVE CF limit (`MC_LIMIT` 2 machines per Part): octabam enforces it three ways -- the machine list
+  (`MAX 2 MACHINES`), the Part validator `0x40002318` (unsigns extras on load) and the render path
+  (`o3_sigcur_lim` / `wc_sigcur_lim`: only the first two signed tracks by track number play as machines).
+  CLYPS's loads with sound skip the first two but not the third: no CPU overrun, but a third machine plays as plain
+  FLEX on the machine's bytes, and a load onto a LOWER track number takes the machine role from a higher track.
+  Open decision for the author: refuse like `bp_refuse_load`, or leave.
