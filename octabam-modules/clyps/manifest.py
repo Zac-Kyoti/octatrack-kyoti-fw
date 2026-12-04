@@ -79,8 +79,8 @@ DEFSYMS_BP = DEFSYMS + (("CL_BP", 1),)          # with BLACKPYRAMIDS_303 (select
 
 # ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
 # clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
-REFERENCE = (0x40A955E0, "fe95c2597c8ceb0142d5b5a18a106a891091b87dfc3885f5587b4a9d34c7a476")
-REFERENCE_BP = (0x40A955E0, "789a3ec67b115fc9fae37215f5194899dd683023184a694475d203b5082db007")
+REFERENCE = (0x40A955E0, "57fa7f79fc4032a535e1fbc7665e68eb58384b37271f8a9da0712e957594cc8b")
+REFERENCE_BP = (0x40A955E0, "f41148ee77232c0326d1f1d3685fbddfc34d07d18be103d67068a95aefb6079f")
 BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
 
 
@@ -121,7 +121,7 @@ MODULE = Module(
         for site, sym, stock, n, *op in _DETOURS
     ) + (
         Detour(NEWPROJ_NEXT[0], bytes.fromhex(NEWPROJ_NEXT[1]), "clyps", "cl_np",
-               "a new project, after its bank reset: the originals, then stock's call", kind="jsr"),
+               "a new project, after its bank reset: a clean slate (no names, no temp saves), the originals, then stock's call", kind="jsr"),
     ),
     symbol_refs=tuple(
         SymbolRef(rec + off, stock_h, "clyps", sym,
