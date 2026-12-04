@@ -140,6 +140,14 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-03, CLYPS C2-AG..AI (the author's word, after `OBCLYPS5` passed on the unit):** CLYPS,
+  KYOTI V1.8C and V1.8BC. CREATE EMPTY PROJECT (and every other route to stock's empty project) clears the names and
+  temp saves; temp saves are never filled for you (TRACK + [NO] says `SAVE FIRST!` until a TRACK + [YES]); SAVE AS NEW
+  retakes the originals; a save's retake clears the x marks in an open Clyps view at once; a lone [NO] with the Multi
+  showing hides it, a second [NO] closes Clyps. What was confirmed on the unit (an MKI): the octabam form `OBCLYPS5`
+  (`CLYPS-BP 5`, `.bin` `e4961bbf…`): new project, SAVE AS NEW, temp saves, [NO] with the Multi. KYOTI V1.8BC (mainos
+  `b4e53ac7…` = the emulator-checked `KY18BCC2AI` byte for byte), V1.8C and CLYPS carry the same Clyps code and were
+  checked in the emulator (`check_clyps_newproj`, `check_clyps_multi_no`), not flashed as such.
 - **PROMOTED FINAL 2026-12-02 (later), VARISPEED rp_bpm (Sam's PR #7, the author's word):** the same seven images.
   On octabam, VARI's gate keeps off only the machines the remix carries; KYOTI has no machine table, so its behaviour
   is unchanged, only its bytes. **Not flashed:** emulator only -- the V1.8BC BLKPYRAMD <-> VARI round trips, Part

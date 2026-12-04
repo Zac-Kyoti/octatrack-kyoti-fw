@@ -41544,3 +41544,16 @@ And a new ask: [NO] alone hides the Multi (as a [CUE] tap) and does not close Cl
 - Manual (the author asked): [NO] rows / Close / Multi "Hide it" -- pushed alone as c77331e. Nothing for the redraw.
 - **Test images (NOT flashed):** `out/OBCLYPS5/OCTATRACK_OBCLYPS5.bin` `e4961bbf…` (syx `c5c05645…`; CLYPS-BP 5);
   `out/C2AI/OCTATRACK_KY18BCC2AI.bin` `f73fa80f…` (syx `1df255da…`). Supersede OBCLYPS4 / KY18BCC2AH.
+
+## 2026-12-03 (`clyps-port`, CLYPS) — C2-AG..AI PROMOTED FINAL (CLYPS, KYOTI V1.8C / V1.8BC); the octabam form published
+
+The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then publish, the octabam PR, stop
+(Modwerk after that).
+- **What the unit confirmed (an MKI):** the octabam form `OBCLYPS5` (`CLYPS-BP 5`, `.bin` `e4961bbf…`): SAVE TO NEW
+  clears the x marks without a key, [NO] hides a showing Multi and a second [NO] closes Clyps, plus OBCLYPS4's list
+  (new project clean, temp saves never filled, SAVE AS NEW retakes). The KYOTI / standalone images were not flashed.
+- **Re-pinned (mainos), release names (no `KYOTI_VERSTR`):** V1.8BC `b4e53ac7…` (= KY18BCC2AI
+  byte for byte; syx `85facb11…`, `.bin` `ecae4522…`), V1.8C `d864407a…` (syx `55fab3fc…`, `.bin` `1b6d32df…`), CLYPS
+  `96a216b7…` (syx `aea53bf8…`, `.bin` `7bbb7817…`).
+- Route A on the two images not checked before: `check_clyps_newproj` + `check_clyps_multi_no` ALL GOOD on CLYPS and
+  V1.8C (`out/finalcheck/c2ai/`); V1.8BC = KY18BCC2AI (both + onepercore ALL GOOD).

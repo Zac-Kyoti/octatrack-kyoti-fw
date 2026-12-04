@@ -158,6 +158,12 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-03: CLYPS C2-AG..AI PROMOTED FINAL + the octabam form** (the author's word, after the octabam form
+  `OBCLYPS5` passed on the unit). A new project is a clean slate (no names, no temp saves); temp saves are never filled
+  for you; SAVE AS NEW retakes the originals; a save's retake redraws an open view; a lone [NO] hides a showing Multi
+  first. Re-pinned (mainos): CLYPS `96a216b7…`, V1.8C `d864407a…`, V1.8BC `b4e53ac7…`; V1.8 and RELOAD unchanged.
+  octabam: module `clyps` (requires STORE + direct-jump-kyoti, beside blackpyramids-303 via `select`), DRAFT PR
+  OCTABAM_PR_PENDING. Modwerk port next (parked until the author starts it). NOTES 2026-12-03 (`clyps-port`).
 - **2026-12-02 (evening): MUTE_MODES 0.2.5c PROMOTED FINAL** (the author's word; V1.8BC flashed as MM025 BC3, all
   checks pass): NEIGHBOR chains (Modwerk #2002), THRU / PICKUP dry cut (#2537), a muted trig's locks (#2502, gated
   where the trig sounds: `lockflags` 0x4000c42c), keyed chains. Re-pinned (mainos): MUTE_MODES unit `2ab1d82c…` /
@@ -173,15 +179,6 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   signature on any type. Re-pinned (mainos): VARISPEED unit `fb1a94e5…` / image `a28b9cc1…`, VARISPEED_EMUS unit
   `3bf41783…` / image `a98e3b2c…`, V1.8 `05ae7b9e…`, V1.8C `0787f702…`, V1.8BC `35c054cc…`; every other final rebuilt
   byte-identical. Octabam re-pin to main 56e5816 waits on Sam (#1337). NOTES 2026-12-01 (`vs-sig-guard`).
-- **2026-12-02: CLYPS octabam form now runs beside BLACKPYRAMIDS_303** (as V1.8BC; `select` + CL_BP, Override at
-  0x40062d1c); test image `out/OBCLYPS2/OCTATRACK_OBCLYPS2.bin` (`8379fad7…`, CLYPS-BP 2) replaces OBCLYPS1 for the
-  unit test, NOT flashed. NOTES 2026-12-02 (`clyps-port`).
-- **2026-12-01: CLYPS octabam form BUILT, emulator-gated, test image OBCLYPS1 waiting for the unit** (worktree
-  `clyps-port`; our commits local and unpushed: DJK `.global dj_state` / `DJ_MODE`, `patch_clyps.s` CL_OCTABAM,
-  `octabam-modules/clyps/`; every FINAL byte-identical). octabam scratch `out/octabam-clyps` branch `clyps`
-  (local commit, nothing posted). Flash `out/OBCLYPS1/OCTATRACK_OBCLYPS1.bin` (`b4366686…`); after it passes and
-  the author says so: push, re-pin, THIRD_PARTY row, the draft PR. Modwerk parked. NOTES 2026-12-01 (`clyps-port`,
-  the octabam form).
 - **2026-12-01: PURGE SAMPLES fix PROMOTED FINAL** (the author's word, after KYOTI V1.8BC ran PURGE SAMPLES on the
   unit): our DRAM loader (`tools/dram/dram.py`, `tools/ot303/dram.py`) no longer moves `0x400254f8`, the end of
   PURGE SAMPLES' bank walk (octabam a49a38de); `seal()` refuses any image that does. Re-pinned, each only that operand
