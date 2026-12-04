@@ -150,6 +150,31 @@ Parts of it keep their own case: "Clyps View", the Clyps manual, and so on. The 
   sha256 to flash.
 - The PR stays a draft until the octabam form passes on the user's MKI.
 
+### 5a. Other octabam modules (audit 2026-12-04, octabam main `ee5b5909`; keep for later work)
+
+The ledger sees only byte/site overlaps, so behaviour clashes were checked by hand against all 121 other modules.
+- **Refused** (`conflicts=` in `octabam-modules/clyps/manifest.py`): RELOAD_FROM_PROJECT, DIRECT JUMP (Tim's),
+  FREE LOOP, **KITS**, **TRACK PATTERNS**. TRACK PATTERNS stays refused for good. KITS maybe works later. It
+  needs a different key for one of the two PTN+FUNC+TRIG gestures, and CLYPS must read and restore a pattern's
+  sound through KITS (`kits.work` Kits, staged into free slots by `kits_sched` 0x400a0570), not the pattern's
+  Part byte.
+- **Build beside, with known gaps** (on the octabam usage page "With other modules", the module README and the
+  PR body). Future compatibility work:
+  - **PLOCKS P2** (and SEQ through it): page-2 locks live in its own table per bank, pattern, track and step.
+    CLYPS's sequence loads, originals, temp saves and card reloads don't move them. A fix would copy that table's
+    (bank, pattern, track) block beside CLYPS's track copy, and snapshot or restore it with the originals and
+    temp saves, through a weak symbol of PLOCKS P2's table.
+  - **MIDI SCENES**: MIDI scene locks are per Part in `scn_lib` (`scenes.work`, CS1), outside `cl_slM`.
+  - **OCTA303 / WAVE CF**: `MC_LIMIT` 2 is enforced at the machine list (`MAX 2 MACHINES`), the Part validator
+    `0x40002318` and the render path (`o3_sigcur_lim` / `wc_sigcur_lim`: the first two signed tracks by number play
+    as machines). A load with its sound bypasses the first two. The fix would be like `bp_refuse_load`: count
+    `mc_all_sigs` (HOOKS' bridge exports it; VARISPEED already reads it weakly) and refuse with MAX 2 MACHINES.
+    Also unverified: whether CX OSC, DRUMMER, SYNTH MACHINE and ANALOG BD get their per-track setup when a load
+    assigns them.
+- **Carried / fine:** SCENES P2 (bytes 30-31 of the scene-lock rows `cl_slA` copies). Also TRIG MUTE, PATTERN
+  MUTE, MORPH (per project, per track), CHORDS (per bank), COPY PROJECT, STEM REC (memory fits), BRAIN, SCOPE,
+  TUNER, TEMPO BUS and LAZY CHOP TEMPO.
+
 ## 6. Modwerk
 
 - Start with the board routine: inbox, list, claims for the module, its hooks and any regions. Renew claims
