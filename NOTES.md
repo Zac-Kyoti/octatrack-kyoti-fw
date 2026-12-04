@@ -41557,3 +41557,14 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   `96a216b7…` (syx `aea53bf8…`, `.bin` `7bbb7817…`).
 - Route A on the two images not checked before: `check_clyps_newproj` + `check_clyps_multi_no` ALL GOOD on CLYPS and
   V1.8C (`out/finalcheck/c2ai/`); V1.8BC = KY18BCC2AI (both + onepercore ALL GOOD).
+- **Published:** main `9dc824d` (C2-AG..AI + the promotion); the main checkout's `out/` carries the three new finals.
+- **octabam (draft PR sambanks/octabam#1353, branch Zac-Kyoti:clyps `83018597`, base `ee5b5909`):** the scratch
+  branch squashed to one commit and rebased over 87 commits (conflicts: `capture_manual.py` choices,
+  `screenshots.json` -- main's delay-pingpong kept, clyps added); mounts clyps + direct-jump-kyoti -> `9dc824d`
+  (DJK: only the two `.global`s, reference unchanged); THIRD_PARTY row (+CLYPS; "ten mounts" was nine, now right);
+  module README counts from the registry (51 detours: 20 jmp / 31 jsr, 4 symbol refs, unit 39,720 B); usage page:
+  [NO] with a Multi, SAVE FIRST!, what clears temp saves; wrapper manifest `Evidence(UNIT, MKI, "CLYPS-BP 5")`.
+  Conflicts stay one-sided (octabam's ledger checks either side). Gates: make bus x3 (both units match their
+  references), selftest OK, verify_hooks 84 PASS, docs / verify-docs 0 problems, mkdocs strict, verify_dram_boot
+  PASS; route A on the rebased clyps-bp image (`out/OBCLYPS_PR/mainos_bus.bin` `0830e84c…`): newproj, multi_no,
+  onepercore ALL GOOD. CI pending; ready-for-review on the author's word. Modwerk next.

@@ -163,7 +163,7 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   for you; SAVE AS NEW retakes the originals; a save's retake redraws an open view; a lone [NO] hides a showing Multi
   first. Re-pinned (mainos): CLYPS `96a216b7…`, V1.8C `d864407a…`, V1.8BC `b4e53ac7…`; V1.8 and RELOAD unchanged.
   octabam: module `clyps` (requires STORE + direct-jump-kyoti, beside blackpyramids-303 via `select`), DRAFT PR
-  OCTABAM_PR_PENDING. Modwerk port next (parked until the author starts it). NOTES 2026-12-03 (`clyps-port`).
+  sambanks/octabam#1353 (mounts clyps + direct-jump-kyoti at 9dc824d; CI pending, then ready on the author's word). Modwerk port next (parked until the author starts it). NOTES 2026-12-03 (`clyps-port`).
 - **2026-12-02 (evening): MUTE_MODES 0.2.5c PROMOTED FINAL** (the author's word; V1.8BC flashed as MM025 BC3, all
   checks pass): NEIGHBOR chains (Modwerk #2002), THRU / PICKUP dry cut (#2537), a muted trig's locks (#2502, gated
   where the trig sounds: `lockflags` 0x4000c42c), keyed chains. Re-pinned (mainos): MUTE_MODES unit `2ab1d82c…` /
