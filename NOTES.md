@@ -41586,3 +41586,24 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   CLYPS's loads with sound skip the first two but not the third: no CPU overrun, but a third machine plays as plain
   FLEX on the machine's bytes, and a load onto a LOWER track number takes the machine role from a higher track.
   Open decision for the author: refuse like `bp_refuse_load`, or leave.
+
+## 2026-12-04 (`clyps-port`, CLYPS) — octabam: loads with sound keep the machines' limits (test image OBCLYPS6; NOT flashed)
+
+- The author chose option 1 (refuse, not document). `cl_mcgate` (patch_clyps.s, CL_OCTABAM only) runs after
+  `cl_bpgate`'s BLACKPYRAMIDS_303 question on every load with sound (execution, ORIG, temp reload, card reloads):
+  a load whose own tracks bring an OCTA303 / WAVE CF signature and leave the Part over 2 (every kind counted when
+  bridged) is refused whole with MAX 2 MACHINES (MAX 2 OCTA-303 with OCTA303 alone); one bringing a CX OSC past
+  `ml_limits[0]` (6) with CX OSC: N MAX. Same rule shape as bp_refuse_load (only a load's own tracks trigger it).
+  CX OSC was a new finding: its list/paste guard caps CX OSC tracks because too many freeze the unit, and it has
+  no render cap. Machines found through weak refs (o3_validate, wc_validate, fm_validate, ml_limits): one unit.
+- Guards: `.ifdef BP_CLASH` -> `.ifdef CL_GATE` (= BP_CLASH outside octabam), so FINALs rebuild byte-identical:
+  CLYPS 96a216b7, V1.8C d864407a, V1.8BC b4e53ac7 (checked). octabam unit 40,660 B f909122d (BP form 40,680 B
+  9abfb679). Local commit 1a04d59 (unpushed).
+- octabam scratch (uncommitted): test remix `remixes/test/clyps-machines` (CLYPS + OCTA303 + WAVE CF + CX OSC),
+  selftest row, usage page "Machine limits" section, module README. make docs / verify-docs (171 remixes, 0) /
+  selftest / mkdocs strict OK; verify_dram_boot PASS.
+- Route A `tools/check_clyps_machines.py`: all (single, group, seq, cx lands, cxmax with ml_limits lowered to 1,
+  under-limit lands, temp reload refused) ALL GOOD; o3-alone MAX 2 OCTA-303 ALL GOOD; no-machine image lands, no
+  toast ALL GOOD. Route A's boot flags the loader's hashloop on this larger payload as a spin: `--loader-elf`
+  makes the check's own boot window skip it (refs/octabam not edited). Card reloads share cl_bpgate (not run).
+- Test image `out/OBCLYPS6/OCTATRACK_OS1.40C_OBCLYPS6.syx` `3449db69…` / `.bin` `f1d899a8…` (shows CLYPS-MC 6).
