@@ -107,7 +107,7 @@ Clyps uses a small set of conventions. Once you know them, most gestures explain
 | **TRACK + [YES] / [NO] = temp save / temp reload** | Temp save the held track(s), or put the temp save back. Works inside and outside Clyps. |
 | **[FUNC] + [NO] = cancel, undo / redo** | Cancels what is still cued; with nothing cued, takes back the last load, and redoes it on the next press. |
 | **[PTN] + [YES] = legato on/off** | Turns Direct Jump Kyoti on or off: legato or cued clip launching. |
-| **[NO] = back out** | Closes Clyps. |
+| **[NO] = back out** | Hides the Multi if it's showing; otherwise closes Clyps. |
 | **page keys = peek** | Hold PLAYBACK, AMP, LFO, FX1 or FX2 to see and tweak that page. |
 | **everything else is stock** | Transport, [FUNC] + TRACK mutes, scenes and crossfader, [MIDI], [FUNC] + [MIDI] (Parts menu), [TEMPO]. |
 
@@ -123,8 +123,8 @@ knobs only work during a peek.
 **Open:** press [PTN] and [BANK] together, in either order. Clyps opens over whatever was on screen, showing the bank of the pattern that's playing. Releasing the keys
 changes nothing. Clyps won't open while the arranger is running or a dialog is waiting for an answer.
 
-**Close:** [NO], even with a Multi showing: the Multi is hidden and remembered, and Clyps opens without it ([CUE]
-brings it back). Loading a
+**Close:** [NO]. With a Multi showing, the first [NO] only hides it, as a [CUE] tap does (it's remembered, and
+[CUE] brings it back); press [NO] again to close Clyps. Loading a
 project also closes it. Pattern and bank changes don't, and the view stays on the bank you're looking at: it moves only when you page
 ([BANK] + arrows) or pick a pattern in another bank with [BANK] + bank + pattern (§8). A pattern landing never
 moves it.
@@ -421,8 +421,8 @@ A Multi group lets one gesture load several tracks, each with its own clip or al
     and puts back on others, they all land together, like a load. Each member keeps its own cue; the view blinks
   the active member's.
 - **Hide it:** tap [CUE] (a quick press, no other key) to hide the Multi; press [CUE] again to bring it back.
-  Holding [CUE], or using it with another key, never hides it. [NO] closes Clyps even with the Multi showing: it
-  is hidden and remembered, and Clyps opens without it. A project load or
+  Holding [CUE], or using it with another key, never hides it. [NO] hides it too, and Clyps stays open; the next
+  [NO] closes Clyps. A hidden Multi is remembered for the next time you open Clyps. A project load or
   power-off forgets the Multi.
 - **Note:** [CUE] held with no members loads nothing.
 
@@ -515,7 +515,7 @@ replaces the slot's summary in the view.
 | Gesture | In Clyps |
 |---|---|
 | [PTN] + [BANK] | open Clyps |
-| [NO] | close Clyps (a showing Multi is hidden and remembered) |
+| [NO] | hide the Multi if it's showing; else close Clyps |
 | [CUE] tap | hide the Multi / bring it back |
 | trig | load that slot (SEQ); the active pattern's trig = ORIG |
 | [FUNC] + trig | load FULL; the active pattern's trig = ORIG FULL |
