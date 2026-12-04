@@ -41464,3 +41464,41 @@ just left, the second as expected.
   matches stock here; the V1.8BC FINAL stands. What stock does on that first hit (the effects' state / parameters
   across a Part change is the likeliest place) is not established. Lesson (CLAUDE.md's rule): with the emulator
   clean and the unit not, compare against STOCK on the unit first, then build a diagnostic -- not a fix from theory.
+
+## 2026-12-03 (`clyps-port`, CLYPS) — C2-AG: a new project is a clean slate; the PROJECT menu audited (test images KY18BCC2AG, OBCLYPS3; NOT flashed)
+
+The author's OBCLYPS2 checklist: all pass except (1) PROJECT > CHANGE > <CREATE EMPTY PROJECT> kept the names of the
+project before (the grid showed them), (2) TRACK + [NO] in a new project "reloaded" the empty tracks and said
+TEMP RELOADED, never SAVE FIRST! (every originals retake filled the temp saves), (3) pops at some transitions,
+louder with DJ (G20): stock does the same with that material, the author's call -- live with it, not pursued.
+- **C2-AG** (a95b089): stock's empty-project RAM routine 0x400909d8 now gets a project load's clean slate
+  (`cl_projclr`, split out of `cl_projload`: names, pre-select arrows, temp saves, select-box records, cues; Clyps
+  closes) and the originals WITHOUT a presave. TRACK + [NO] says SAVE FIRST! until a TRACK + [YES] or the next
+  retake (SAVE PROJECT, a load, power-on). Standalone: ROM `cl_rstall` jumps to `cl_rsdram`, which tells the
+  0x400909dc reset by its caller's return address 0x400909e2 (no ROM growth); octabam: `cl_np` calls `cl_npnew`.
+  References re-pinned (d04722d): REFERENCE `57fa7f79…` (39,664 B), REFERENCE_BP `f41148ee…` (40,284 B).
+- **Storage-task commands** (FUN_4008445c, jump table 0x40084870, type = msg[0]; static read, C unless P). Correction:
+  type 6 (LOAD BANK) is 0x40085418; 0x40084eee is type 7 (SYNC). What CLYPS does in each, with C2-AG:
+  - 4 LOAD PROJECT (0x40085336): 0x400909d8 (clean slate), then the loader 0xffff -> `cl_projload` clears again,
+    names from the card, originals + temp saves. As before.
+  - 5 power-on resume: no reset; loader ~(1<<cur) from 0x40084d60 + fromcs1 -> originals + temp saves. As before.
+  - 6 LOAD BANK (after 0x14 RELOAD BANK, `cl_hrestb` restores clypsNN): that bank's originals. As before.
+  - 7 SYNC TO CARD: bank writer -> clypsNN.work (`cl_hwrite`); nothing retaken (not a save).
+  - 8 SAVE AS NEW (0x40084f40): RAM kept, all 16 banks written to the new dir (names too, `cl_hwrite`), NO .strd
+    and no retake: the originals and temp saves stay the project's as loaded. Open question for the author.
+  - 9 CREATE NEW (0x400850fc, "CREATING EMPTY PROJECT" 0x40085170): 0x400909d8 -> C2-AG.
+  - 0x0A UNLOAD (CHANGE SET, card out, "no" after a failed load): 0x400909d8 -> C2-AG (empty RAM: SAVE FIRST!).
+  - 0x0B COLLECT SAMPLES: writes, then 0x4008ee74 (.work -> .strd) -> `cl_hstorep`: a SAVE PROJECT for CLYPS.
+  - 0x0C EXPORT TO SET: SAVE PROJECT's copy (`cl_hstorep`), files to the set (`cl_hexp`: clypsNN too), then
+    0x400909d8 (clean slate) and the UI reloads the project (type 4).
+  - 0x0D DELETE PROJECT: the active one -> 0x400909d8 (C2-AG); files incl. clypsNN (`cl_hdel`) before the rmdir.
+  - 0x11 SAVE PROJECT / 0x12 SAVE BANK: `cl_hstorep` / `cl_hstoreb`. 0x13 RELOAD PROJECT: `cl_hrestp`, then type 4.
+  - Not storage-task: RENAME PROJECT renames the folder (clypsNN move with it); PURGE SAMPLES touches no bank.
+  - Left as is: a never-saved new project that is power-cycled gets temp saves again (the power-on retake).
+- Route A: `tools/check_clyps_newproj.py` (new; 0x400909d8 called after a real load with names + temp saves)
+  ALL GOOD on KY18BCC2AG and on OBCLYPS3; `kyoti_bc_check_onepercore` ALL GOOD on both; octabam
+  verify_dram_boot (test/clyps-bp) PASS; both octabam units match their re-pinned references.
+- **Test images (NOT flashed):** `out/C2AG/OCTATRACK_KY18BCC2AG.bin` `bea1f2e8…` (syx `39348baa…`; KYOTI V1.8BC +
+  C2-AG, splash KY18BCC2AG); `out/OBCLYPS3/OCTATRACK_OBCLYPS3.bin` `3cc0c0de…` (syx `c2852dbe…`; octabam
+  test/clyps-bp, the unit shows CLYPS-BP 3; scratch mount at d04722d). After the unit confirms: rebuild and
+  re-promote every image carrying CLYPS (CLYPS, KYOTI V1.8C, V1.8BC, the octabam form) -- the author, 2026-12-03.
