@@ -137,5 +137,11 @@ MODULE = Module(
                         "cued pattern lands"),
         ("FREE LOOP", "both hold the UI task's 1/60 s tick 0x40056c28, and FREE LOOP replaces the "
                       "[TRACK]-held key table"),
+        ("KITS", "both take PTN+FUNC+TRIG (CLYPS's layer answers it first, so KITS's pattern copy never runs), and "
+                 "KITS stages each pattern's Kit into a free Part slot, where CLYPS's loads with sound, originals "
+                 "and card reloads read and restore a pattern's own Part"),
+        ("TRACK PATTERNS", "both make one track play another pattern: TRACK PATTERNS by the pattern each track "
+                           "reads, CLYPS by loading into the playing pattern, which a track on its own pattern "
+                           "does not play; Direct Jump's landing and both modules' trig LEDs assume their own"),
     ),
 )
