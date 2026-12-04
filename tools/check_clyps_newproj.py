@@ -4,8 +4,9 @@
 """CLYPS C2-AG / C2-AH check (route A), a real project load (OT DEMO):
   load      no temp save (C2-AH: the originals retake never fills them); TRACK1 + [NO] says SAVE FIRST!, loads nothing
   temp      TRACK1 + [YES] saves, TRACK1 + [NO] then reloads it
-  saveas    SAVE AS NEW's hook (cl_hsan, at stock's 0x40085078 `jsr 0x4000fa98(0xffff, 0)`, d2 = 1): the originals
-            retaken (a name made since is in the snapshot), no temp save
+  saveas    SAVE AS NEW's hook (cl_hsan, at stock's 0x40085078 `jsr 0x4000fa98(0xffff, 0)`, d2 = 1), Clyps open: the
+            originals retaken (a name made since is in the snapshot), no temp save; C2-AI: the open view refreshed by
+            the sys task without a key (cl_refresh ran at its loop tail, cl_rfq served)
   newproj   stock's empty-project routine 0x400909d8 (PROJECT > CHANGE > <CREATE EMPTY PROJECT>, case 0x40085170) with
             names and a temp save in place: no names, no temp save, TRACK1 + [NO] says SAVE FIRST!
 
@@ -63,9 +64,21 @@ tyes(); tno("after TRACK1 + [YES]", False)
 print("saveas", flush=True)
 u.mem_write(cl["NAMES"] + 2 * NW, b"SAVEAS\0\0\0\0")             # a name made since the load (bank A, pattern 1, T3)
 check(bytes(u.mem_read(cl["NAMESNAP"] + 2 * NW, 6)) != b"SAVEAS", "before: not in the originals")
+AI = "cl_rfpost" in cl or bool(os.environ.get("NP_FORCE_AI"))   # NP_FORCE_AI=1: the C2-AI step on an older image (expect FAIL)
+if AI:
+    key(0x2E, 1); key(0x2F, 1); key(0x2F, 0); key(0x2E, 0)     # [PTN] + [BANK]: Clyps open
+    check(rd(cl["cl_open"], 1) == 1, "Clyps open")
+    refs = []
+    u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, ad, sz, ud: refs.append(ad), begin=cl["cl_refresh"], end=cl["cl_refresh"])
 rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
 u.reg_write(er.eb.UC_M68K_REG_D2, 1)
 callm(cl["cl_hsan"], 0xFFFF, 0, budget=40_000_000)
+if AI:
+    n_at = len(refs)
+    rt.run(ms=300)                                           # no key: only the posted message can reach the tail
+    check(n_at == 0 and len(refs) >= 1 and rd(cl["cl_rfq"], 1) == 0,
+          f"SAVE AS NEW: the open view refreshed by the sys task, no key (cl_refresh {n_at} in the hook, {len(refs)} after)")
+    key(0x32, 1); key(0x32, 0)                               # [NO]: Clyps closes
 check(bytes(u.mem_read(cl["NAMESNAP"] + 2 * NW, 6)) == b"SAVEAS", "SAVE AS NEW: the originals retaken (the new name in them)")
 check(rd(cl["cl_snapok"], 2) == 0xFFFF, "SAVE AS NEW: every bank's originals")
 check(sv() == b"\0" * 16, f"SAVE AS NEW: no temp save {sv().hex()}")

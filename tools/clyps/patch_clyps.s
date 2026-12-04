@@ -820,8 +820,8 @@ ky_out:
     rts
 
 | [NO]: close Clyps (the only key that does). [FUNC]+[NO]: a cue waiting -> cancel it, else undo / redo (cl_fnno).
-| C2-W (the author, 2026-11-28): with the Multi showing too -- it hides (its members remembered, cl_gsave) as Clyps
-| closes, and Clyps opens without it ([CUE] brings it back). [CUE] held: nothing.
+| C2-AI (the author, 2026-12-03): with the Multi showing, [NO] alone hides it, as a [CUE] tap does (its members
+| remembered, cl_gsave; [CUE] brings it back), and Clyps stays open: a second [NO] closes it. [CUE] held: nothing.
 cl_k_no:
     STKRST
     move.l  8(%sp),%d0
@@ -830,8 +830,13 @@ cl_k_no:
     tst.b   cl_fn
     bne.w   cl_fnno                     | CLYPS 2: [FUNC]+[NO] = undo the last load (C2-AB: a cue waiting -- cancel it)
     tst.b   cl_cuh
+    bne.b   kn_out
+    tst.w   cl_grp
     beq.w   cl_close
-    rts
+    clr.w   cl_grp                      | the Multi showing: hidden (remembered), as kq_rel's tap
+    jsr     cl_flstop
+    jsr     cl_gupd
+    bra.w   cl_draw
 kn_out:
     rts
 
@@ -10719,6 +10724,7 @@ cl_hstorep:
     jsr     cl_ncopy_mask
     lea     12(%sp),%sp
     jsr     cl_snapall                  | the originals = the project as saved (the user, 2026-11-02)
+    jsr     cl_rfpost                   | C2-AI: the view follows
 sp_done:
     movem.l (%sp),%d0-%d7/%a0-%a5
     lea     56(%sp),%sp
@@ -10736,9 +10742,19 @@ cl_hsan:
     addq.l  #8,%sp
     tst.l   %d2
     ble.b   sn_out
-    jmp     cl_snapall                  | returns to our caller
+    jsr     cl_snapall
+    jmp     cl_rfpost                   | C2-AI: the view follows (the x marks go)
 sn_out:
     rts
+
+| cl_rfpost (C2-AI, the author's OBCLYPS4 report: after SAVE TO NEW the x marks stayed until a key redrew the view):
+| an originals retake on the storage task (SAVE AS NEW, SAVE PROJECT, SAVE BANK) asks the sys task to refresh an open
+| Clyps view -- cl_rfq, served at its loop tail (cl_uitail), and one type-0 message there (cl_dpost: a task's kernel
+| post, as stock's own 0x400909d8 posts on that queue from this task). Uses d0-d1/a0-a1.
+cl_rfpost:
+    moveq   #1,%d0
+    move.b  %d0,cl_rfq
+    jmp     cl_dpost
 
 | 0x4008f3ae, RELOAD PROJECT's .strd -> .work restore (0x4008f180) done: ours too
 cl_hrestp:
@@ -10772,6 +10788,7 @@ cl_hstoreb:
     move.l  %d6,-(%sp)                  | the originals = those banks as saved (the user, 2026-11-02)
     jsr     cl_snapmask
     addq.l  #4,%sp
+    jsr     cl_rfpost                   | C2-AI: the view follows
 sb_done:
     movem.l (%sp),%d0-%d7/%a0-%a5
     lea     56(%sp),%sp
