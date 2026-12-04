@@ -41527,3 +41527,20 @@ longer filled automatically anywhere -- "at no point will Track + NO reload a te
 - **Test images (NOT flashed):** `out/OBCLYPS4/OCTATRACK_OBCLYPS4.bin` `dc69684c…` (syx `73c453f8…`; octabam
   test/clyps-bp, the unit shows CLYPS-BP 4); `out/C2AH/OCTATRACK_KY18BCC2AH.bin` `0105ca62…` (syx `f896e491…`).
   Supersede OBCLYPS3 / KY18BCC2AG. After the unit confirms: rebuild + re-promote every image carrying CLYPS.
+
+## 2026-12-03 (`clyps-port`, CLYPS) — C2-AI: the view follows a save's retake; [NO] hides a showing Multi first (test images OBCLYPS5, KY18BCC2AI; NOT flashed); manual pushed
+
+The author on OBCLYPS4: all tests pass except #3 -- after SAVE TO NEW the x marks stayed until a key redrew the view.
+And a new ask: [NO] alone hides the Multi (as a [CUE] tap) and does not close Clyps; two [NO]s exit.
+- **C2-AI** (3583744): SAVE AS NEW (`cl_hsan`), SAVE PROJECT (`cl_hstorep`) and SAVE BANK (`cl_hstoreb`) retake on
+  the storage task; each now calls `cl_rfpost` (cl_rfq + one type-0 message on the sys queue via `cl_dpost`; the
+  tail `cl_uitail` refreshes an open view). `cl_k_no`: with cl_grp set, a lone [NO] clears it (cl_gsave keeps it),
+  `cl_flstop`, `cl_gupd`, `cl_draw`; otherwise `cl_close`. References re-pinned (15141c2): REFERENCE `1d051dc3…`
+  (39,720 B), REFERENCE_BP `81564c77…` (40,336 B).
+- Route A: `tools/check_clyps_newproj.py` adds "Clyps open, SAVE AS NEW's hook, no key -> cl_refresh at the sys tail"
+  (NP_FORCE_AI=1 on KY18BCC2AH: FAIL, 0 refreshes -- the instrument sees the bug); new `tools/check_clyps_multi_no.py`
+  (Multi T1+T2, [NO] hides + stays open, [NO] closes, reopen without Multi, [CUE] brings it back, no Multi: one [NO]
+  closes; FAILs on KY18BCC2AH). Both + onepercore ALL GOOD on KY18BCC2AI and OBCLYPS5; verify_dram_boot PASS.
+- Manual (the author asked): [NO] rows / Close / Multi "Hide it" -- pushed alone as c77331e. Nothing for the redraw.
+- **Test images (NOT flashed):** `out/OBCLYPS5/OCTATRACK_OBCLYPS5.bin` `e4961bbf…` (syx `c5c05645…`; CLYPS-BP 5);
+  `out/C2AI/OCTATRACK_KY18BCC2AI.bin` `f73fa80f…` (syx `1df255da…`). Supersede OBCLYPS4 / KY18BCC2AH.
