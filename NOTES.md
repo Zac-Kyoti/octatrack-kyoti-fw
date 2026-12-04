@@ -41502,3 +41502,28 @@ louder with DJ (G20): stock does the same with that material, the author's call 
   C2-AG, splash KY18BCC2AG); `out/OBCLYPS3/OCTATRACK_OBCLYPS3.bin` `3cc0c0de…` (syx `c2852dbe…`; octabam
   test/clyps-bp, the unit shows CLYPS-BP 3; scratch mount at d04722d). After the unit confirms: rebuild and
   re-promote every image carrying CLYPS (CLYPS, KYOTI V1.8C, V1.8BC, the octabam form) -- the author, 2026-12-03.
+
+## 2026-12-03 (`clyps-port`, CLYPS) — C2-AH: temp saves are never filled for you; SAVE AS NEW retakes the originals (test images KY18BCC2AH, OBCLYPS4; NOT flashed); manual pushed
+
+The author's answers to C2-AG's two questions: SAVE AS NEW should retake the originals; and temp saves are no
+longer filled automatically anywhere -- "at no point will Track + NO reload a temp, until it has first been saved".
+- **C2-AH** (5733d34): `cl_presave` (refill every temp save with the originals) -> `cl_tsclr` (clear them and their
+  names) at every point that refilled them: power-on, a project load / reload, a new project, SAVE PROJECT, a bank
+  reset, SAVE / RELOAD BANK of the bank you are on (another bank's, or stock's job-5 reload after a pattern paste,
+  leaves them). SAVE AS NEW (storage type 8): new detour 0x40085078 `jsr 0x4000fa98(0xffff, 0)` -> `cl_hsan`
+  (that call, then `cl_snapall` while d2 > 0) -- the originals = the project as saved, no temp saves; names were
+  already written to the new project (cl_hwrite). `cl_npnew` = `cl_projclr` + `cl_snapall`. References re-pinned
+  (2b33801): REFERENCE `8f65b965…` (39,672 B), REFERENCE_BP `8d58cb5d…` (40,288 B). C2-AG's commits after the
+  rebase onto 71bcf74: e7b9e53 / e8b16a1 / 823a9b6 (were a95b089 / d04722d / 0be8abc).
+- Route A: `tools/check_clyps_newproj.py` (now: load -> no temp save, SAVE FIRST!; TRACK + [YES] / [NO]; SAVE AS
+  NEW's hook -> originals retaken, no temp save; new project -> no names, no temp save) ALL GOOD on KY18BCC2AH and
+  OBCLYPS4; `kyoti_bc_check_onepercore` ALL GOOD on both; octabam verify_dram_boot (test/clyps-bp) PASS.
+- **Manual** (the author asked to update and push it): §5.3 SAVE AS NEW retakes; §5.4 a temp save only holds what
+  you saved, SAVE FIRST! until then, cleared at the retakes; §10 names carried by SAVE AS NEW, none in a new
+  project; §11 saving clears the temp saves. Pushed alone to main as 71bcf74 (the code stays local until the unit
+  confirms it).
+- Git: the repo config's user.name is now "Zac-Kyoti" (main's recent commits carry it); the person's name is
+  "Zac Kyoti" -- set per commit here (71bcf74 and this branch's rebase).
+- **Test images (NOT flashed):** `out/OBCLYPS4/OCTATRACK_OBCLYPS4.bin` `dc69684c…` (syx `73c453f8…`; octabam
+  test/clyps-bp, the unit shows CLYPS-BP 4); `out/C2AH/OCTATRACK_KY18BCC2AH.bin` `0105ca62…` (syx `f896e491…`).
+  Supersede OBCLYPS3 / KY18BCC2AG. After the unit confirms: rebuild + re-promote every image carrying CLYPS.
