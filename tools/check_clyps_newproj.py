@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Zac Kyoti
-"""CLYPS C2-AG check (route A): stock's empty-project routine 0x400909d8 (PROJECT > CHANGE > <CREATE EMPTY PROJECT>,
-case 0x40085170) after a real project load with names and temp saves in place -> no names, no temp saves,
-TRACK + [NO] says SAVE FIRST!; then TRACK + [YES] / [NO] work again. 
+"""CLYPS C2-AG / C2-AH check (route A), a real project load (OT DEMO):
+  load      no temp save (C2-AH: the originals retake never fills them); TRACK1 + [NO] says SAVE FIRST!, loads nothing
+  temp      TRACK1 + [YES] saves, TRACK1 + [NO] then reloads it
+  saveas    SAVE AS NEW's hook (cl_hsan, at stock's 0x40085078 `jsr 0x4000fa98(0xffff, 0)`, d2 = 1): the originals
+            retaken (a name made since is in the snapshot), no temp save
+  newproj   stock's empty-project routine 0x400909d8 (PROJECT > CHANGE > <CREATE EMPTY PROJECT>, case 0x40085170) with
+            names and a temp save in place: no names, no temp save, TRACK1 + [NO] says SAVE FIRST!
 
   python3 tools/check_clyps_newproj.py IMAGE MAP   (MAP: a build map whose patch_clyps_dram symbols include NAMES,
-      SNAMES, NAMESNAP, NAME_W, cl_svalid, cl_namesok, cl_s_savef2, cl_snapok, cl_nproj)"""
+      SNAMES, NAMESNAP, NAME_W, cl_svalid, cl_namesok, cl_s_savef2, cl_snapok, cl_nproj, cl_hsan)"""
 import json, os, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OCTABAM = ROOT / "refs" / "octabam"
@@ -40,10 +44,36 @@ def check(c, w):
 rt.run(ms=300); key(0x32, 1); key(0x32, 0)          # the SET DATE/TIME dialog
 NW = cl["NAME_W"]; NB = (4096 * NW + 16 * NW + 4096 * NW)
 sv = lambda: bytes(u.mem_read(cl["cl_svalid"], 16))
-check(sv()[:8] == b"\x01" * 8, f"after the load: every audio track has a temp save (presave) {sv().hex()}")
-u.mem_write(cl["NAMES"] + 2 * NW, b"BASS1\0\0\0\0\0")            # a name (bank A, pattern 1, T3), its saved and snapshot copies
+def tno(what, expect_first):
+    n0 = len(notes)
+    key(0x10, 1); key(0x32, 1); key(0x32, 0); key(0x10, 0)          # TRACK1 + [NO]
+    got = notes[n0:]
+    if expect_first:
+        check(got == [cl["cl_s_savef2"]] and sv()[0] == 0, f"{what}: TRACK1 + [NO] -> one toast, SAVE FIRST!, nothing loaded ({[hex(x) for x in got]})")
+    else:
+        check(len(got) == 1 and got[0] != cl["cl_s_savef2"], f"{what}: TRACK1 + [NO] reloads the temp save")
+def tyes():
+    key(0x10, 1); key(0x31, 1); key(0x31, 0); key(0x10, 0)          # TRACK1 + [YES]
+    check(sv()[0] == 1, "TRACK1 + [YES]: T1 temp saved")
+print("load", flush=True)
+check(sv() == b"\0" * 16, f"after the load: no temp save {sv().hex()}")
+tno("after the load", True)
+print("temp", flush=True)
+tyes(); tno("after TRACK1 + [YES]", False)
+print("saveas", flush=True)
+u.mem_write(cl["NAMES"] + 2 * NW, b"SAVEAS\0\0\0\0")             # a name made since the load (bank A, pattern 1, T3)
+check(bytes(u.mem_read(cl["NAMESNAP"] + 2 * NW, 6)) != b"SAVEAS", "before: not in the originals")
+rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+u.reg_write(er.eb.UC_M68K_REG_D2, 1)
+callm(cl["cl_hsan"], 0xFFFF, 0, budget=40_000_000)
+check(bytes(u.mem_read(cl["NAMESNAP"] + 2 * NW, 6)) == b"SAVEAS", "SAVE AS NEW: the originals retaken (the new name in them)")
+check(rd(cl["cl_snapok"], 2) == 0xFFFF, "SAVE AS NEW: every bank's originals")
+check(sv() == b"\0" * 16, f"SAVE AS NEW: no temp save {sv().hex()}")
+tno("after SAVE AS NEW", True)
+print("newproj", flush=True)
+tyes()
+u.mem_write(cl["NAMES"] + 2 * NW, b"BASS1\0\0\0\0\0")
 u.mem_write(cl["SNAMES"] + 2 * NW, b"BASS1\0\0\0\0\0")
-u.mem_write(cl["NAMESNAP"] + 2 * NW, b"BASS1\0\0\0\0\0")
 np0 = rd(cl["cl_nproj"], 1)
 callm(0x400909D8, budget=40_000_000)                 # stock's empty project (its reset -> cl_rstall -> cl_rsdram)
 rt.run(ms=500)
@@ -53,14 +83,7 @@ check(sv() == b"\0" * 16, f"no temp save {sv().hex()}")
 check(rd(cl["cl_namesok"], 1) == 1, "names usable")
 check(rd(cl["cl_snapok"], 2) == 0xFFFF, f"originals taken for every bank ({rd(cl['cl_snapok'], 2):#x})")
 check(rd(cl["cl_nproj"], 1) == np0 + 1, "counted as a project")
-n0 = len(notes)
-key(0x10, 1); key(0x32, 1); key(0x32, 0); key(0x10, 0)          # TRACK1 + [NO]
-check(notes[n0:] == [cl["cl_s_savef2"]], f"TRACK1 + [NO]: one toast, SAVE FIRST! ({[hex(x) for x in notes[n0:]]})")
-check(sv()[0] == 0, "nothing reloaded")
-key(0x10, 1); key(0x31, 1); key(0x31, 0); key(0x10, 0)          # TRACK1 + [YES]
-check(sv()[0] == 1, "TRACK1 + [YES]: T1 temp saved")
-n0 = len(notes)
-key(0x10, 1); key(0x32, 1); key(0x32, 0); key(0x10, 0)
-check(len(notes[n0:]) == 1 and notes[n0] != cl["cl_s_savef2"], "TRACK1 + [NO] then reloads it")
+tno("in the new project", True)
+tyes(); tno("in the new project, after TRACK1 + [YES]", False)
 print("ALL GOOD" if not fails else f"FAILED: {fails}")
 sys.exit(1 if fails else 0)

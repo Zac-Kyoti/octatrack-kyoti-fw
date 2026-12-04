@@ -124,6 +124,7 @@ DETOURS = [  # (site, symbol, stock bytes, length[, opcode: jmp unless given])
     (0x4008f172, "cl_hrestb", "20044cd77cfc", 6),     # RELOAD BANK: + ours
     (0x4008ed5e, "cl_hdel", "2f2f00182f2f0020", 8),   # DELETE PROJECT: + ours, before rmdir
     (0x400914de, "cl_hexp", "2f0648780001", 6),       # EXPORT TO SET: + ours (not required)
+    (0x40085078, "cl_hsan", "4eb94000fa98", 6, "4eb9"),  # SAVE AS NEW, banks written: the originals retaken (C2-AH)
     (0x4001fb1e, "cl_rstall", "4eb94000fd34", 6, "4eb9"),    # the four jsr 0x4000fd34 (every bank
     (0x4006bafe, "cl_rstall", "4eb94000fd34", 6, "4eb9"),    # to defaults): the originals are retaken
     (0x4007ec4c, "cl_rstall", "4eb94000fd34", 6, "4eb9"),    # after it (cl_rstall is ROM: 0x4001fb1e

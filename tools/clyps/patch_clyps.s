@@ -302,7 +302,7 @@
     .endm
     .global cl_ptn, cl_bankp, cl_bankr, cl_land, cl_uitail, cl_wrap, cl_projload, cl_rstall, cl_creset, cl_psv
     .global cl_yes, cl_no
-    .global cl_hwrite, cl_hstorep, cl_hstoreb, cl_hrestp, cl_hrestb, cl_hdel, cl_hexp
+    .global cl_hwrite, cl_hstorep, cl_hstoreb, cl_hrestp, cl_hrestb, cl_hdel, cl_hexp, cl_hsan
     DRAMSEC
 
 | ================================================================ detours
@@ -3907,13 +3907,13 @@ le_n:
     addq.l  #1,%d2
     cmpi.l  #16,%d2
     bne.b   le_l
-    tst.b   cl_ldproj                   | CLYPS 2: a project load, or a load of the bank you are on: the temp saves = the
-    bne.b   le_ps                       | originals (the user, 2026-11-02); another load (stock's job 5 after a pattern
-    move.b  PLAY_BANK,%d0               | paste) leaves them
+    tst.b   cl_ldproj                   | a project load, or a load of the bank you are on: no temp saves (C2-AH, the
+    bne.b   le_ps                       | author, 2026-12-03; were the originals since 2026-11-02); another load (stock's
+    move.b  PLAY_BANK,%d0               | job 5 after a pattern paste) leaves them
     btst    %d0,%d3
     beq.b   le_nps
 le_ps:
-    jsr     cl_presave
+    jsr     cl_tsclr
 le_nps:
     movem.l (%sp),%d0/%d2-%d3
     lea     12(%sp),%sp
@@ -3930,7 +3930,7 @@ cl_st_fromcs1:                          | STORE's fromcs1 (d0 = the bank, after 
     move.l  %d0,-(%sp)
     jsr     cl_snapbank
     addq.l  #4,%sp
-    jmp     cl_presave
+    jmp     cl_tsclr
     .endif
 cl_sramrest:
     move.l  4(%sp),-(%sp)
@@ -3939,7 +3939,7 @@ cl_sramrest:
     move.l  4(%sp),-(%sp)
     jsr     cl_snapbank
     addq.l  #4,%sp
-    jmp     cl_presave                  | the temp saves = the originals (the user, 2026-11-02)
+    jmp     cl_tsclr                    | no temp saves (C2-AH)
 
 | cl_projclr: a project load's or a new project's clean slate -- every sound stock's, no names, no pre-select
 | arrows, no temp save (cl_svalid), no select-box records, no cues; Clyps closes. Keeps d2-d7 / a2-a6.
@@ -3992,10 +3992,9 @@ pl_bx:
     rts
 
 | C2-AG (the author, 2026-12-03): a NEW project (stock's 0x400909d8, its reset 0x400909dc) is a clean slate too:
-| cl_projclr, then every bank's snapshot (the originals: the empty banks) -- and NO temp save, so TRACK + [NO]
-| says SAVE FIRST! until the first TRACK + [YES] (or the next originals retake: SAVE PROJECT, a load, power-on).
-| A project load also passes here (0x4008534c: the reset, then the masked load), which then clears and refills
-| everything again (cl_projload, cl_ldexit). The standalone's ROM cl_rstall jumps here (no ROM growth): its
+| cl_projclr (no names, ...), then every bank's snapshot (the originals: the empty banks), no temp saves.
+| A project load also passes here (0x4008534c: the reset, then the masked load), which then clears again and
+| reads the names (cl_projload, cl_ldexit). The standalone's ROM cl_rstall jumps here (no ROM growth): its
 | caller's return address on the stack says which reset it was.
 cl_rsdram:
     move.l  (%sp),%d0
@@ -4003,19 +4002,9 @@ cl_rsdram:
     bne.w   cl_snapall                  | the other three resets: as before
 cl_npnew:
     jsr     cl_projclr
-    move.l  %d2,-(%sp)
-    moveq   #0,%d2
-nn_l:
-    move.l  %d2,-(%sp)
-    jsr     cl_snapbank
-    addq.l  #4,%sp
-    addq.l  #1,%d2
-    cmpi.l  #16,%d2
-    bne.b   nn_l
-    move.l  (%sp)+,%d2
-    rts
+    bra.w   cl_snapall
 
-| cl_snapmask(mask): those banks -> their snapshots (SAVE BANK); the temp saves too when the playing bank
+| cl_snapmask(mask): those banks -> their snapshots (SAVE BANK); no temp saves when the playing bank
 | is one of them
 cl_snapmask:
     lea     -8(%sp),%sp
@@ -4036,13 +4025,13 @@ sm_n:
     move.b  PLAY_BANK,%d0
     btst    %d0,%d3
     beq.b   sm_out
-    jsr     cl_presave
+    jsr     cl_tsclr
 sm_out:
     movem.l (%sp),%d2-%d3
     lea     8(%sp),%sp
     rts
 
-| cl_snapall: every bank -> its snapshot, then the temp saves (cl_presave)
+| cl_snapall: every bank -> its snapshot, then no temp saves (cl_tsclr)
 cl_snapall:
     move.l  %d2,-(%sp)
     moveq   #0,%d2
@@ -4054,21 +4043,23 @@ sa_l:
     cmpi.l  #16,%d2
     bne.b   sa_l
     move.l  (%sp)+,%d2
-|   fall through: the temp saves follow the originals
-| cl_presave: every track's temp save := what it plays now (its record + the Part), i.e. its original
-| at the points the originals are taken -- power-on, a project load / reload, SAVE PROJECT, every bank
-| reset (the user, 2026-11-02: a temp reload works even before any temp save). Data only (no UI).
-cl_presave:
-    move.l  %d2,-(%sp)
-    moveq   #0,%d2
-ps_l:
-    move.l  %d2,-(%sp)
-    jsr     cl_savet
-    addq.l  #4,%sp
-    addq.l  #1,%d2
-    cmpi.l  #16,%d2
-    bne.b   ps_l
-    move.l  (%sp)+,%d2
+|   fall through
+| cl_tsclr: no temp saves (C2-AH, the author, 2026-12-03: a temp save is only ever what TRACK + [YES] saved;
+| until then TRACK + [NO] says SAVE FIRST!). At every point the originals are taken -- power-on, a project load
+| / reload, a new project, SAVE PROJECT, SAVE AS NEW, a bank reset, SAVE / RELOAD BANK of the bank you are on.
+| From 2026-11-02 to C2-AG each was refilled with the track's original here instead. Data only (no UI).
+cl_tsclr:
+    lea     cl_svalid,%a0
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    movea.l #SNAMES,%a0                 | and their names
+    moveq   #(16*NAME_W)/4,%d0
+ts_cl:
+    clr.l   (%a0)+
+    subq.l  #1,%d0
+    bne.b   ts_cl
     rts
 
 | cl_snapbank(bank): the bank as it is now -> its snapshot (the originals); mark it valid
@@ -10734,6 +10725,20 @@ sp_done:
     move.l  %d2,%d0
     movem.l -560(%fp),%d2-%d7/%a2-%a5
     jmp     0x4008f0aa
+
+| 0x40085078 `jsr 0x4000fa98(0xffff, 0)` in SAVE AS NEW (storage type 8), after all 16 banks went to the new
+| project (0x400917c8, names with them: cl_hwrite) -> here: that call, then, while d2 > 0 (no error so far),
+| the originals retaken -- the project as saved -- and no temp saves (C2-AH, the author, 2026-12-03)
+cl_hsan:
+    move.l  8(%sp),-(%sp)
+    move.l  8(%sp),-(%sp)
+    jsr     0x4000fa98
+    addq.l  #8,%sp
+    tst.l   %d2
+    ble.b   sn_out
+    jmp     cl_snapall                  | returns to our caller
+sn_out:
+    rts
 
 | 0x4008f3ae, RELOAD PROJECT's .strd -> .work restore (0x4008f180) done: ours too
 cl_hrestp:
