@@ -3872,51 +3872,7 @@ pl_counted:
 pl_proj:                                | retaken, cl_ldexit)
     moveq   #1,%d0
     move.b  %d0,cl_ldproj
-    clr.w   cl_fdirty                   | C2-Q: a project load -- every sound stock's again
-    moveq   #-1,%d0
-    move.w  %d0,cl_prwt                 | C2-V
-    clr.w   cl_gsave                    | C2-T: and the remembered Multi
-    movea.l #NAMES,%a0                  | a project load: the names go (they live in memory only, for
-    move.l  #(4096*NAME_W+16*NAME_W+4096*NAME_W)/4,%d0 | now) -- every sequence's, every saved one's, and the
-                                        | names as loaded (NAMESNAP, right after: a bank this load does not
-                                        | snapshot has none, never stale DRAM -- the user, 2026-11-06: ORIG
-                                        | restores brought garbage names)
-pl_n:
-    clr.l   (%a0)+
-    subq.l  #1,%d0
-    bne.b   pl_n
-    moveq   #1,%d0
-    move.b  %d0,cl_namesok
-    move.b  %d0,cl_pclose               | ... Clyps closes (the user, 2026-11-07), at the UI tail
-    lea     cl_pre,%a0                  | ... no pre-select arrows (the slots are another project's)
-    moveq   #8,%d0
-pl_tp:
-    clr.l   (%a0)+
-    subq.l  #1,%d0
-    bne.b   pl_tp
-    lea     cl_svalid,%a0               | ... and no saved sequence survives
-    clr.l   (%a0)+
-    clr.l   (%a0)+
-    clr.l   (%a0)+
-    clr.l   (%a0)+
-    lea     cl_home,%a0
-    moveq   #-1,%d1
-    moveq   #8,%d0
-pl_h:
-    move.l  %d1,(%a0)+
-    subq.l  #1,%d0
-    bne.b   pl_h
-    lea     cl_bxt,%a0                  | CL47: ... and every pattern's select-box record
-    move.l  #1024,%d0
-pl_bx:
-    clr.l   (%a0)+
-    subq.l  #1,%d0
-    bne.b   pl_bx
-    moveq   #0,%d0
-    move.b  cl_nproj,%d0
-    addq.l  #1,%d0
-    move.b  %d0,cl_nproj
-    jsr     cl_dropall
+    jsr     cl_projclr                  | a project: nothing of the one before (also a new project, cl_rsdram)
 pl_go:
     .ifdef CL_OCTABAM
     rts                                 | STORE runs the loader, then loadmask_post (cl_st_loadmask_post)
@@ -3984,6 +3940,80 @@ cl_sramrest:
     jsr     cl_snapbank
     addq.l  #4,%sp
     jmp     cl_presave                  | the temp saves = the originals (the user, 2026-11-02)
+
+| cl_projclr: a project load's or a new project's clean slate -- every sound stock's, no names, no pre-select
+| arrows, no temp save (cl_svalid), no select-box records, no cues; Clyps closes. Keeps d2-d7 / a2-a6.
+cl_projclr:
+    clr.w   cl_fdirty                   | C2-Q: a project load -- every sound stock's again
+    moveq   #-1,%d0
+    move.w  %d0,cl_prwt                 | C2-V
+    clr.w   cl_gsave                    | C2-T: and the remembered Multi
+    movea.l #NAMES,%a0                  | a project: the names go (they live in memory only, for
+    move.l  #(4096*NAME_W+16*NAME_W+4096*NAME_W)/4,%d0 | now) -- every sequence's, every saved one's, and the
+                                        | names as loaded (NAMESNAP, right after: a bank this load does not
+                                        | snapshot has none, never stale DRAM -- the user, 2026-11-06: ORIG
+                                        | restores brought garbage names)
+pl_n:
+    clr.l   (%a0)+
+    subq.l  #1,%d0
+    bne.b   pl_n
+    moveq   #1,%d0
+    move.b  %d0,cl_namesok
+    move.b  %d0,cl_pclose               | ... Clyps closes (the user, 2026-11-07), at the UI tail
+    lea     cl_pre,%a0                  | ... no pre-select arrows (the slots are another project's)
+    moveq   #8,%d0
+pl_tp:
+    clr.l   (%a0)+
+    subq.l  #1,%d0
+    bne.b   pl_tp
+    lea     cl_svalid,%a0               | ... and no saved sequence survives
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    clr.l   (%a0)+
+    lea     cl_home,%a0
+    moveq   #-1,%d1
+    moveq   #8,%d0
+pl_h:
+    move.l  %d1,(%a0)+
+    subq.l  #1,%d0
+    bne.b   pl_h
+    lea     cl_bxt,%a0                  | CL47: ... and every pattern's select-box record
+    move.l  #1024,%d0
+pl_bx:
+    clr.l   (%a0)+
+    subq.l  #1,%d0
+    bne.b   pl_bx
+    moveq   #0,%d0
+    move.b  cl_nproj,%d0
+    addq.l  #1,%d0
+    move.b  %d0,cl_nproj
+    jsr     cl_dropall
+    rts
+
+| C2-AG (the author, 2026-12-03): a NEW project (stock's 0x400909d8, its reset 0x400909dc) is a clean slate too:
+| cl_projclr, then every bank's snapshot (the originals: the empty banks) -- and NO temp save, so TRACK + [NO]
+| says SAVE FIRST! until the first TRACK + [YES] (or the next originals retake: SAVE PROJECT, a load, power-on).
+| A project load also passes here (0x4008534c: the reset, then the masked load), which then clears and refills
+| everything again (cl_projload, cl_ldexit). The standalone's ROM cl_rstall jumps here (no ROM growth): its
+| caller's return address on the stack says which reset it was.
+cl_rsdram:
+    move.l  (%sp),%d0
+    cmpi.l  #0x400909e2,%d0
+    bne.w   cl_snapall                  | the other three resets: as before
+cl_npnew:
+    jsr     cl_projclr
+    move.l  %d2,-(%sp)
+    moveq   #0,%d2
+nn_l:
+    move.l  %d2,-(%sp)
+    jsr     cl_snapbank
+    addq.l  #4,%sp
+    addq.l  #1,%d2
+    cmpi.l  #16,%d2
+    bne.b   nn_l
+    move.l  (%sp)+,%d2
+    rts
 
 | cl_snapmask(mask): those banks -> their snapshots (SAVE BANK); the temp saves too when the playing bank
 | is one of them
@@ -8847,7 +8877,7 @@ cl_np:
     move.l  cl_magic,%d0
     cmpi.l  #CL_MAGIC,%d0
     bne.b   np_go
-    jsr     cl_snapall
+    jsr     cl_npnew                    | C2-AG: a clean slate, no temp saves
 np_go:
     jmp     0x40025848                  | returns to 0x400909e8
     .endif
@@ -8858,7 +8888,7 @@ cl_rstall:
     move.l  cl_magic,%d0
     cmpi.l  #CL_MAGIC,%d0
     bne.b   rs_skip
-    jmp     cl_snapall                  | returns to our caller
+    jmp     cl_rsdram                   | returns to our caller (C2-AG: a new project's reset: no temp saves)
 rs_skip:
     rts
 
