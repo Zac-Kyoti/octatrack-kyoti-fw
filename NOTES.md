@@ -41607,3 +41607,28 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   toast ALL GOOD. Route A's boot flags the loader's hashloop on this larger payload as a spin: `--loader-elf`
   makes the check's own boot window skip it (refs/octabam not edited). Card reloads share cl_bpgate (not run).
 - Test image `out/OBCLYPS6/OCTATRACK_OS1.40C_OBCLYPS6.syx` `3449db69…` / `.bin` `f1d899a8…` (shows CLYPS-MC 6).
+
+## 2026-12-04 (`clyps-port`, CLYPS) — OBCLYPS6 on the unit; refused-card-reload toast; waiting loads asked again (OBCLYPS8, BC_WAIT1; NOT flashed)
+
+- The author flashed OBCLYPS6: all pass, except (1) a refused card reload flashed both toasts too fast to read, and
+  (2) once, unreproduced, a Part held more than two OCTA-303 / WAVE machines.
+- (1) cause: the refused card paths called `cl_hdrop`, which closes the toast up (countdown 1) -- by then the
+  refusal's, which had replaced the press's. Fix 96c080b: `cl_hend` ends the press's header only; the refusal's
+  toast stays its time (the author: the refusal takes precedence). V1.8BC had the same code (ONE 303 PER CORE!).
+- (2) likely cause (code reading, not reproduced): a load with its sound that waits (DIRECT JUMP off) was asked only
+  at its press; the machine list, used before it lands, does not see CLYPS' cues. CX OSC past its count can freeze
+  the unit. The author rejected "sequence lands, sound refused" (a cognitive break) and asked for both: 91ee46a
+  `cl_mcwait` (UI tail after every message: every waiting FULL load asked again together via `cl_bpgate -2`;
+  refused -> all go via `cl_wdrop`, sequences too, the limit's toast at once, no CUE CANCELLED, no undo) and
+  `cl_wguard` (octabam, sequencer tick, phase D for armed / together members and the wrap: `cl_bpgate -3` quiet,
+  own sources buffer `cl_bpsv2`, message via `cl_mcmsg` / `cl_wref` at the next tail). BP's net (bp_uitail) repairs
+  a landed clash itself, so V1.8BC gets cl_mcwait only. Better later: the list refuses the pick itself (a weak
+  "machines waiting" entry for Sam's list; BP's own list in the BlackPyramids session).
+- CLYPS 96a216b7 and V1.8C d864407a rebuild byte-identical; V1.8BC changes (WIP test BC_WAIT1 e1943503…, route A
+  kyoti_bc_check_onepercore ALL GOOD). octabam unit 41,208 B 58a40c20 (BP form 41,240 B 4caedeeb). Test image
+  OBCLYPS8 (CLYPS-MC 8) syx 013ab1fa…; verify_dram_boot PASS; route A check_clyps_machines gains wait + tick cases.
+- Hazard met: a FINAL builder that refuses at seal() has already written its outputs -- back up finals from the
+  main checkout, not from the worktree's out/ after a refused run.
+- BP as a MACHINES client handed to the BlackPyramids session (its backlog items 27-29). Issue for Sam drafted in
+  out/OBCLYPS7/sam_machines_ui_draft.md (tab letter per machine, double-tap -> machine list, one limit message
+  incl. "MAX MACHINES IN PART", MACHINES admit hook, waiting-load hook); not posted.
