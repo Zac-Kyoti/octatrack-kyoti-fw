@@ -994,7 +994,9 @@ cl_k_cue:
     bne.b   kq_hold
     move.w  cl_gsave,%d0                | hidden: the remembered one back
     move.w  %d0,cl_grp
-kq_hold:
+    beq.b   kq_hold
+    jsr     cl_gtail                    | 2026-12-05: the active track a member: it stays; else the member the
+kq_hold:                                | Multi was last left on (cl_grest)
     moveq   #1,%d0
     move.b  %d0,cl_cuh
     jsr     cl_gupd
@@ -1046,6 +1048,9 @@ kcu_t:
     move.w  cl_grp,%d1
     bne.b   kcu_tg
     clr.b   cl_gn                       | the group begins: a fresh order, and where you were
+    moveq   #-1,%d0                     | (2026-12-05: no member left on either side yet)
+    move.b  %d0,cl_glast
+    move.b  %d0,cl_glast+1
     jsr     cl_trk
     move.b  %d0,cl_gpre
 kcu_tg:
@@ -1296,6 +1301,62 @@ gv_try:
 gv_out:
     move.l  (%sp)+,%d3
     rts
+
+| The author, 2026-12-05: the active track moves on its own only while a Multi is built, or when the Multi shows
+| and the active track is not a member -- then to the member the Multi was last left on, on the side you are on
+| (cl_glast), else the newest (cl_gview). A member stays: one you moved to with the Multi hidden or Clyps closed too.
+| cl_gtail (the UI tail with [CUE] up; the [CUE] press that brings a Multi back): a group -- the active track a
+| member: remembered (cl_gmark); else cl_grest. Keeps d2-d7. Uses d0, d1, a0, a1.
+cl_gtail:
+    tst.w   cl_grp
+    beq.b   gt_out
+    jsr     cl_trk
+    move.w  cl_grp,%d1
+    btst    %d0,%d1
+    bne.b   gm_set
+    bra.b   cl_grest
+| cl_gmark: a group and the active track a member: cl_glast[its side] = it.
+cl_gmark:
+    tst.w   cl_grp
+    beq.b   gt_out
+    jsr     cl_trk
+    move.w  cl_grp,%d1
+    btst    %d0,%d1
+    beq.b   gt_out
+gm_set:
+    lea     cl_glast,%a0
+    btst    #3,%d0
+    beq.b   gm_s
+    addq.l  #1,%a0
+gm_s:
+    move.b  %d0,(%a0)
+gt_out:
+    rts
+| cl_grest: the member last left on this side (cl_glast), if it still is one; else cl_gview.
+cl_grest:
+    lea     cl_glast,%a0
+    tst.l   MIDI_MODE
+    beq.b   gr_s
+    addq.l  #1,%a0
+gr_s:
+    moveq   #0,%d0
+    move.b  (%a0),%d0
+    bmi.b   gr_v                        | none on this side
+    move.w  cl_grp,%d1
+    btst    %d0,%d1
+    beq.b   gr_v                        | no longer a member
+    move.l  %d0,%d1                     | d1 = the track (cl_trk uses d0 only)
+    jsr     cl_trk
+    cmp.l   %d1,%d0
+    beq.b   gr_out
+    andi.l  #7,%d1
+    move.l  %d1,-(%sp)
+    jsr     TRK_SELECT
+    addq.l  #4,%sp
+gr_out:
+    rts
+gr_v:
+    bra.w   cl_gview
 
 | cl_gmask = 0 without a group, else 0x10000 | the members (bit t, MIDI 8..15): the painters' test
 | (cl_act4 / cl_act5). A group = [CUE] held or members picked, while Clyps is open. Then the track
@@ -9228,16 +9289,14 @@ ut_box:
     jsr     LED_PAINT
     addq.l  #4,%sp
 ut_pat:
-    tst.w   cl_grp                      | a group, [CUE] up: the active track must be a member -- a side
-    beq.b   ut_pm                       | switch onto another one goes to the newest member on that side
-    tst.b   cl_cuh                      | (cl_gview; the user, 2026-11-06)
-    bne.b   ut_pm
-    jsr     cl_trk
-    move.w  cl_grp,%d1
-    btst    %d0,%d1
-    bne.b   ut_pm
-    move.l  %d2,-(%sp)
-    jsr     cl_gview
+    move.l  %d2,-(%sp)                  | a group, [CUE] up: the active track must be a member (cl_gtail)
+    tst.b   cl_cuh
+    bne.b   ut_gh
+    jsr     cl_gtail
+    bra.b   ut_gd
+ut_gh:
+    jsr     cl_gmark                    | [CUE] held: no move, the member you are on remembered
+ut_gd:
     move.l  (%sp)+,%d2
 ut_pm:
     jsr     cl_trk                      | the active track changed under Clyps -- the [MIDI] key
@@ -11599,6 +11658,8 @@ cl_cuh:     .byte 0                     | [CUE] held (our own press / release re
 cl_gn:      .byte 0                     | cl_gord's entries
 cl_gpre:    .byte 0                     | the track (0..15) you were on when the group began
 cl_gord:    .space 16                   | the group's members in add order, newest last (cl_k_cuet)
+cl_glast:   .byte 0xff, 0xff            | 2026-12-05: the member last active while the Multi showed -- audio, MIDI
+                                        | (0xff: none; cl_grest)
 cl_open:    .byte 0
 cl_sbank:   .byte 0                     | the select box's bank (cl_cur its slot, 16 = ORIG)
 cl_bank:    .byte 0
