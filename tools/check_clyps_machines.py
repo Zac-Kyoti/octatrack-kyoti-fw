@@ -79,7 +79,7 @@ def main(argv):
     sy = syms(str(pathlib.Path(a.elf).resolve()))
     cl = {k: sy[k] for k in ("cl_bpno", "cl_cue", "cl_flk", "cl_grp", "cl_open", "cl_svalid", "cl_xc",
                              "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait",
-                             "cl_toast2", "cl_rqdef", "cl_hov", "cl_ctoast")}
+                             "cl_toast2", "cl_rqdef", "cl_hov", "cl_hovb", "cl_ctoast")}
     project = str(pathlib.Path(a.project).expanduser().resolve())
     loader = str(pathlib.Path(a.loader_elf).resolve()) if a.loader_elf else None
 
@@ -387,9 +387,11 @@ def main(argv):
     make(act, 2, None)
     make(act, 1, "WV")
     rt.run(ms=300)
+    wr(cl["cl_hov"], 0, 1)                        # card ok's header ends on the UI tick (cl_hovtick), which route A
+    wr(cl["cl_hovb"], 0, 1)                       # does not run: its time is up here
     n0, n2 = toasts(), len(toasts2)
     at = card_press(0x12)
-    check(at[0] == 1 and at[1] != 4 and at[3] == 0, f"at the press: nothing shown {at}")
+    check(at[:4] == (1, 0, 0, 0), f"at the press: nothing shown {at}")
     check(sigof(P, 2) is None and sigof(P, 1) == "WV", "T3 still FLEX")
     one_toast(n0, want, "MAX 2 MACHINES")
     check(rd(cl["cl_rqdef"], 1) == 0 and rd(cl["cl_hov"], 1) != 4 and rd(cl["cl_flk"], 1) == 0 and toasts2[n2:] == [],
