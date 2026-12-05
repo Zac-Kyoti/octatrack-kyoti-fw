@@ -41668,3 +41668,18 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   byte-identical.
 - Test images, NOT flashed: OBCLYPS10 syx 22f9ed7e… (supersedes OBCLYPS9), BC_CARD1 (KYOTI V1.8BC) syx 1973446f…
   (supersedes BC_WAIT2).
+
+## 2026-12-05 (`clyps-port`, CLYPS) — OBCLYPS10 tests pass; a Multi no-auto-move change tried and rolled back
+
+- The author flashed OBCLYPS10: test 2 (waiting load refused: "T3 LOAD CANCELLED" / "2 LOADS CANCELLED") and test 5
+  (a card reload refused at the press on the staged copy: the message alone) pass. BC_CARD1 not run yet.
+- Asked: once a Multi exists, the active track should only move on its own while the Multi is built -- not when it is
+  brought back. fcaa486 removed the UI tail's move of a non-member active track to the newest member (ut_pat ->
+  cl_gview); test images OBCLYPS11 / BC_MULTI1 built, route A key-handler check (check_clyps_multi_last) ALL GOOD.
+  **Rolled back before flashing (the author):** with the Multi showing, a non-member active track reads as part of
+  the Multi -- the screen shows its slots under MULTI while a load goes to the members. Reverted (eb2480a, 75fe7cc);
+  OBCLYPS11 / BC_MULTI1 deleted. Rebuilds byte-identical: V1.8BC = BC_CARD1 (syx 1973446f…), the clyps-machines bus
+  = OBCLYPS10's.
+- An earlier draft of the same change (not built for the unit): the Multi remembers the member it was last left on
+  per side (cl_glast) and returns to it when brought back, so the active track is always a member while it shows.
+- Flash candidates unchanged: OBCLYPS10 (flashed), BC_CARD1 (not flashed).
