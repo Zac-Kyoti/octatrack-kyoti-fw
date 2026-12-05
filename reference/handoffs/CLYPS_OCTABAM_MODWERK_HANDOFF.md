@@ -165,12 +165,16 @@ The ledger sees only byte/site overlaps, so behaviour clashes were checked by ha
     (bank, pattern, track) block beside CLYPS's track copy, and snapshot or restore it with the originals and
     temp saves, through a weak symbol of PLOCKS P2's table.
   - **MIDI SCENES**: MIDI scene locks are per Part in `scn_lib` (`scenes.work`, CS1), outside `cl_slM`.
-  - **OCTA303 / WAVE CF**: `MC_LIMIT` 2 is enforced at the machine list (`MAX 2 MACHINES`), the Part validator
-    `0x40002318` and the render path (`o3_sigcur_lim` / `wc_sigcur_lim`: the first two signed tracks by number play
-    as machines). A load with its sound bypasses the first two. The fix would be like `bp_refuse_load`: count
-    `mc_all_sigs` (HOOKS' bridge exports it; VARISPEED already reads it weakly) and refuse with MAX 2 MACHINES.
-    Also unverified: whether CX OSC, DRUMMER, SYNTH MACHINE and ANALOG BD get their per-track setup when a load
+  - Unverified: whether CX OSC, DRUMMER, SYNTH MACHINE and ANALOG BD get their per-track setup when a load
     assigns them.
+- **Machine limits (done 2026-12-04):** every load with its sound keeps every machine's prohibition: OCTA303 /
+  WAVE CF `MC_LIMIT` 2 and CX OSC `ml_limits` (`cl_mcgate`), BLACKPYRAMIDS_303 one per core (`bp_refuse_load` at
+  the press, `cl_bpq` in the tick); waiting loads are asked again at the UI tail (`cl_mcwait`) and before they land
+  (`cl_wguard`). **Build guard (TEMPORARY):** `CHECKED_MACHINES` in `octabam-modules/clyps/manifest.py` refuses
+  CLYPS beside a machine module (a SymbolRef on the kind table's FLEX renderer / voice start) it has not been
+  checked against. **Remove it once MACHINES has an `admit` hook that CLYPS asks on every load with its sound**
+  (the author's rule; asked of Sam in the machine-limits issue) -- then CLYPS asks each machine instead of keeping
+  copies of their rules (`cl_mcgate`, `cl_bpq` go too).
 - **Carried / fine:** SCENES P2 (bytes 30-31 of the scene-lock rows `cl_slA` copies). Also TRIG MUTE, PATTERN
   MUTE, MORPH (per project, per track), CHORDS (per bank), COPY PROJECT, STEM REC (memory fits), BRAIN, SCOPE,
   TUNER, TEMPO BUS and LAZY CHOP TEMPO.

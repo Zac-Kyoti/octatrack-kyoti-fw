@@ -96,7 +96,39 @@ REFERENCE_BP = (0x40A955E0, "a26004b139691a287eaad7d9e24a3fa85a749b0d11555127963
 BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
 
 
+# ---- THE MACHINES CLYPS HAS BEEN CHECKED AGAINST (a build guard; TEMPORARY, the author 2026-12-04)
+# A load with its sound skips the machine list, so CLYPS must keep every machine's prohibitions itself (cl_mcgate,
+# cl_bpq). A machine module is one that takes the kind table's FLEX renderer or voice start (every machine does);
+# beside CLYPS, one not listed here is refused at build time until CLYPS has been checked against it.
+# REMOVE THIS GUARD once MACHINES has an admit hook that CLYPS asks on every load with its sound (each machine then
+# answers for itself): the author's rule; see the octabam issue on machine limits and the handoff's section 5a.
+KIND_ENTRIES = (0x400D6438, 0x400D6458)        # the kind table's FLEX renderer and FLEX voice start
+CHECKED_MACHINES = {
+    "OCTA303": "MAX 2 MACHINES (HOOKS' MC_LIMIT): cl_mcgate",
+    "WAVE CF": "MAX 2 MACHINES (HOOKS' MC_LIMIT): cl_mcgate",
+    "CX OSC": "CX OSC: N MAX (ml_limits; SY DRUM is off in octabam): cl_mcgate",
+    "BLACKPYRAMIDS_303": "one per DSP core: bp_refuse_load at the press, cl_bpq in the tick",
+    "ANALOG BD": "no limit (a MACHINES client; MACHINES refuses nothing)",
+    "DRUMMER": "no limit (a MACHINES client; MACHINES refuses nothing)",
+    "DRUMMER PROBE": "no limit (a measurement probe)",
+    "SYNTH MACHINE": "no limit (chosen by its sample's name)",
+    "USB MIDI TRACKS": "no limit (not a machine: trigs out over USB MIDI)",
+}
+
+
+def _machine_guard(modules):
+    seq = modules.values() if isinstance(modules, dict) else modules
+    for m in seq:
+        key = getattr(m, "key", m)
+        refs = getattr(m, "symbol_refs", ()) or ()
+        if key not in CHECKED_MACHINES and any(r.addr in KIND_ENTRIES for r in refs):
+            raise ValueError(f"CLYPS beside {key}: a machine CLYPS has not been checked against. A load with its "
+                             f"sound skips the machine list, so CLYPS keeps each machine's limits itself; add {key} "
+                             f"to CHECKED_MACHINES (octabam-modules/clyps/manifest.py) once its limits are kept")
+
+
 def _remix_inc(modules, remix):
+    _machine_guard(modules)
     with open(_INC) as f:
         return f.read()
 
