@@ -9227,10 +9227,18 @@ ut_box:
     clr.l   -(%sp)
     jsr     LED_PAINT
     addq.l  #4,%sp
-ut_pat:                                 | (the author, 2026-12-05: the active track moves on its own only while a
-                                        | Multi is built -- no longer to a member when one is brought back or the
-                                        | side switches; a non-member stays active, its tab outlined, loads still
-                                        | the members')
+ut_pat:
+    tst.w   cl_grp                      | a group, [CUE] up: the active track must be a member -- a side
+    beq.b   ut_pm                       | switch onto another one goes to the newest member on that side
+    tst.b   cl_cuh                      | (cl_gview; the user, 2026-11-06)
+    bne.b   ut_pm
+    jsr     cl_trk
+    move.w  cl_grp,%d1
+    btst    %d0,%d1
+    bne.b   ut_pm
+    move.l  %d2,-(%sp)
+    jsr     cl_gview
+    move.l  (%sp)+,%d2
 ut_pm:
     jsr     cl_trk                      | the active track changed under Clyps -- the [MIDI] key
     cmp.b   cl_lastt,%d0                | (audio <-> MIDI side) is not ours: the view and grid follow
