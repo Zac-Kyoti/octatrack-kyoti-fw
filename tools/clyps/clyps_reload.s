@@ -986,7 +986,7 @@ cl_rqarm:
     tst.l   %d0
     bne.b   qa_bpg
     clr.b   rq_msg                      | refused: no card toast either
-    jsr     cl_hdrop                    | CL47: and the one shown at the press goes, with its header
+    jsr     cl_hend                     | the press's header ends; the refusal's toast (it replaced the press's) stays
     bra.b   qa_bpp
 qa_bpg:
 .endif
@@ -1009,7 +1009,7 @@ qa_trk:
     clr.w   rq_seqm
     clr.w   rq_fullm
     clr.b   rq_msg                      | refused: no card toast either
-    jsr     cl_hdrop                    | CL47: and the one shown at the press goes, with its header
+    jsr     cl_hend                     | the press's header ends; the refusal's toast (it replaced the press's) stays
     bra.w   qa_out
 qa_bpok:
 .endif
@@ -1064,7 +1064,7 @@ cl_rqarm1:
     tst.l   %d0
     bne.b   q1_bpok
     clr.b   rq_msg                      | refused: no card toast either
-    jsr     cl_hdrop                    | CL47: and the one shown at the press goes, with its header
+    jsr     cl_hend                     | the press's header ends; the refusal's toast (it replaced the press's) stays
     bra.w   q1_out
 q1_bpok:
 .endif

@@ -2012,7 +2012,7 @@ cl_hrel:
     beq.b   hr_out                      | no new one
     bra.w   hv_end
 hr_rel:
-cl_hdrop:                               | (also: a card reload refused after its toast showed at the press)
+cl_hdrop:
     tst.b   cl_hovb
     beq.w   hv_end
     tst.l   TOAST_H
@@ -2042,7 +2042,11 @@ hv_cnt:
     subq.l  #1,%d0
     move.b  %d0,cl_hovk
     bgt.b   hv_out
+| cl_hend (a card reload refused after its toast showed at the press): the header ends, and the refusal's
+| toast, which replaced the press's, stays its time (the author, 2026-12-04: the refusal takes precedence;
+| closing the toast here closed the refusal's a tick after it showed)
 hv_end:
+cl_hend:
     clr.b   cl_hov
     clr.b   cl_hovb
     tst.b   cl_open
