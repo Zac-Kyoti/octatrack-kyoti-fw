@@ -3360,9 +3360,9 @@ eb_l:
 | the playing pattern's Part, src[t] the Part t's slice comes from -- this load's, or a FULL load still cued
 | for t -- else 0. Keeps d2-d7/a2-a6.
 | The waiting loads (2026-12-04, cl_mcwait / cl_wguard): d1 = -2 asks again for every FULL load still cued (its
-| tracks are "this load", d0 unused; cl_bpno untouched); -3 the same from the sequencer tick: no toast (octabam's
-| limits only, the message kept in cl_mcmsg; BLACKPYRAMIDS_303's net repairs its own after the landing) and its
-| own sources buffer (cl_bpsv2: the tick may preempt a press's question halfway).
+| tracks are "this load", d0 unused; cl_bpno untouched); -3 the same from the sequencer tick: no toast (the
+| message kept in cl_mcmsg; BLACKPYRAMIDS_303's rule asked by cl_bpq, its own bp_refuse_load toasts) and its own
+| sources buffer (cl_bpsv2: the tick may preempt a press's question halfway).
 cl_bpgate:
     lea     -20(%sp),%sp
     movem.l %d2-%d5/%a2,(%sp)
@@ -3376,9 +3376,7 @@ cl_bpgate:
     move.l  %d0,%d5
     bra.b   bg_m
 bg_w3:
-.ifdef CL_OCTABAM
     lea     cl_bpsv2,%a2
-.endif
     jsr     cl_wfull
     move.l  %d0,%d5
     bra.b   bg_m
@@ -3442,9 +3440,13 @@ bg_set:
     move.l  %a0,%d3                     | (d3 is free now) the Part, for cl_mcgate
 .endif
 .ifdef BP_CLASH
-    moveq   #0,%d0
     cmpi.l  #-3,%d4
-    beq.b   bg_nbp                      | the tick: no BLACKPYRAMIDS_303 question (its toast)
+    bne.b   bg_bpa
+    movea.l %a2,%a1                     | the tick: BLACKPYRAMIDS_303's rule, quietly (cl_bpq)
+    move.l  %d5,%d0
+    jsr     cl_bpq
+    bra.b   bg_nbp
+bg_bpa:
     move.l  %d5,-(%sp)
     move.l  %a2,-(%sp)
     move.l  %a0,-(%sp)
@@ -3484,8 +3486,9 @@ bg_nno:
 | their sound are asked again, all together, as one load:
 |  * cl_mcwait, the UI tail after every UI message (the moment the Part changed): refused -> every one of them
 |    goes, sequences too (refused whole), with the limit's message at once, and no CUE CANCELLED;
-|  * cl_wguard (octabam), the sequencer tick, before any of them can land: the net under that (a change the UI
-|    tail has not seen yet). Refused -> they go the same way; the message waits for the UI tail (cl_wref).
+|  * cl_wguard, the sequencer tick, before any of them can land: the net under that (a change the UI tail has
+|    not seen yet). Refused -> they go the same way, before a step of them sounds; the message waits for the UI
+|    tail (cl_wref). (BLACKPYRAMIDS_303's own net repairs a clash only AFTER a landing: a step would sound.)
 | cl_wfull -> d0 = the audio tracks with a load with its sound waiting (bit t). Uses d0-d1/a0-a1.
 cl_wfull:
     move.l  %d2,-(%sp)
@@ -3556,7 +3559,6 @@ wd_ntg:
 cl_mcwait:
     lea     -8(%sp),%sp
     movem.l %d2-%d3,(%sp)
-.ifdef CL_OCTABAM
     moveq   #0,%d3
     move.w  cl_wref,%d3                 | the sequencer tick refused these (cl_wguard): its message now
     beq.b   mw_ui
@@ -3567,7 +3569,6 @@ cl_mcwait:
     addq.l  #8,%sp
     bra.b   mw_book
 mw_ui:
-.endif
     jsr     cl_wfull
     tst.l   %d0
     beq.b   mw_out                      | nothing waits with its sound
@@ -3597,7 +3598,6 @@ mw_out:
     movem.l (%sp),%d2-%d3
     lea     8(%sp),%sp
     rts
-.ifdef CL_OCTABAM
 | cl_wguard (the sequencer tick; d0 = 1 at the master wrap, where every cue lands; 0 in phase D, where the armed
 | ones and a together landing's land): before any of the waiting loads with their sound can land, asked again,
 | quietly (cl_bpgate -3). Refused -> they all go (cl_wdrop), the UI tail shows the message (cl_wref). Keeps
@@ -3639,6 +3639,90 @@ wg_ask:
 wg_out:
     movem.l (%sp),%d2-%d3
     lea     8(%sp),%sp
+    rts
+| cl_mcsig (a0 = a Part, d0 = t) -> d0 = the signature t's machine bytes carry (three bytes), 0 when t is not
+| FLEX. Uses d0-d1/a1.
+cl_mcsig:
+    mvz.b   0x22(%a0,%d0.l),%d1         | the machine
+    subq.l  #1,%d1                      | FLEX
+    bne.b   ms_no
+    mulu.w  #30,%d0
+    lea     0x3c(%a0,%d0.l),%a1
+    mvz.b   (%a1)+,%d0
+    lsl.l   #8,%d0
+    mvz.b   (%a1)+,%d1
+    or.l    %d1,%d0
+    lsl.l   #8,%d0
+    mvz.b   (%a1),%d1
+    or.l    %d1,%d0
+    rts
+ms_no:
+    moveq   #0,%d0
+    rts
+
+.ifdef BP_CLASH
+| cl_bpq (a0 = the playing pattern's Part, a1 = the sources, d0 = the loads' tracks) -> d0 = 1 refused: BLACKPYRAMIDS_303's
+| bp_refuse_load rule (tools/ot303/cf/control.c) without its toast, for the sequencer tick -- a core (T1-4, T5-8)
+| would hold two BLKPYRAMD (FLEX, 'O' 'T' 1 at Part + 0x3c + 30 * track), one of them brought by these loads. The
+| message kept in cl_mcmsg. Keeps d2-d7/a2-a6.
+    .equ    SIG_OT,   0x4F5401          | BLACKPYRAMIDS_303: 'O' 'T' 1
+cl_bpq:
+    lea     -24(%sp),%sp
+    movem.l %d2-%d5/%a2-%a3,(%sp)
+    movea.l %a0,%a2                     | a2 = the Part
+    movea.l %a1,%a3                     | a3 = the sources
+    move.l  %d0,%d5                     | d5 = the loads' tracks
+    moveq   #0,%d2                      | d2 = the Part's BLKPYRAMD tracks after the landing
+    moveq   #0,%d3                      | d3 = those these loads bring
+    moveq   #0,%d4                      | d4 = t
+bq_l:
+    move.l  (%a3,%d4.l*4),%d1
+    movea.l %a2,%a0
+    tst.l   %d1
+    beq.b   bq_p
+    movea.l %d1,%a0
+bq_p:
+    move.l  %d4,%d0
+    bsr.w   cl_mcsig
+    cmpi.l  #SIG_OT,%d0
+    bne.b   bq_n
+    bset    %d4,%d2
+    tst.l   (%a3,%d4.l*4)
+    beq.b   bq_n
+    btst    %d4,%d5
+    beq.b   bq_n
+    bset    %d4,%d3
+bq_n:
+    addq.l  #1,%d4
+    moveq   #8,%d0
+    cmp.l   %d4,%d0
+    bne.b   bq_l
+    move.l  #0x0f,%d4                   | each core: brought one, and two there
+bq_c:
+    move.l  %d3,%d0
+    and.l   %d4,%d0
+    beq.b   bq_cn
+    move.l  %d2,%d0
+    and.l   %d4,%d0
+    move.l  %d0,%d1
+    subq.l  #1,%d1
+    and.l   %d1,%d0
+    bne.b   bq_ref
+bq_cn:
+    cmpi.l  #0xf0,%d4
+    beq.b   bq_ok
+    move.l  #0xf0,%d4
+    bra.b   bq_c
+bq_ref:
+    lea     cl_s_bp1,%a0
+    move.l  %a0,cl_mcmsg
+    moveq   #1,%d0
+    bra.b   bq_out
+bq_ok:
+    moveq   #0,%d0
+bq_out:
+    movem.l (%sp),%d2-%d5/%a2-%a3
+    lea     24(%sp),%sp
     rts
 .endif
 
@@ -3759,25 +3843,6 @@ mg_out:
     lea     36(%sp),%sp
     rts
 
-| cl_mcsig (a0 = a Part, d0 = t) -> d0 = the signature t's machine bytes carry (three bytes), 0 when t is not
-| FLEX. Uses d0-d1/a1.
-cl_mcsig:
-    mvz.b   0x22(%a0,%d0.l),%d1         | the machine
-    subq.l  #1,%d1                      | FLEX
-    bne.b   ms_no
-    mulu.w  #30,%d0
-    lea     0x3c(%a0,%d0.l),%a1
-    mvz.b   (%a1)+,%d0
-    lsl.l   #8,%d0
-    mvz.b   (%a1)+,%d1
-    or.l    %d1,%d0
-    lsl.l   #8,%d0
-    mvz.b   (%a1),%d1
-    or.l    %d1,%d0
-    rts
-ms_no:
-    moveq   #0,%d0
-    rts
 .endif
 
 | cl_bpsrc (d3 = t, d2 = code) -> d0 = the Part t's slice comes from (cl_fullone's sources), 0 = none.
@@ -7419,7 +7484,7 @@ la_armn:
 | boundary -- at the boundary itself the old event's fire time and the sample clock are a frame apart on the
 | unit, so the purge sometimes left it (that step played old, with the new slice already published).
 la_tracks:
-.ifdef CL_OCTABAM
+.ifdef CL_GATE
     moveq   #0,%d0                      | 2026-12-04: the waiting loads with their sound asked again first
     jsr     cl_wguard
 .endif
@@ -7532,7 +7597,7 @@ cl_wrap:
     move.b  PEND_BANK,%d0
     cmp.b   PLAY_BANK,%d0
     bne.w   wr_drop
-.ifdef CL_OCTABAM
+.ifdef CL_GATE
     moveq   #1,%d0                      | 2026-12-04: the waiting loads with their sound asked again first
     jsr     cl_wguard
 .endif
@@ -11609,12 +11674,16 @@ cl_tbuf:    .space 24
             .align 2
 cl_bpsv:    .space 32                   | cl_bpgate: each audio track's source Part (0: it keeps its own)
 cl_bpno:    .byte 0                     | cl_bpgate refused the last load
-.endif
-.ifdef CL_OCTABAM
             .align 2
 cl_bpsv2:   .space 32                   | cl_bpgate -3 (the sequencer tick, cl_wguard): its own sources
-cl_mcmsg:   .long 0                     | cl_mcgate quiet: the refused limit's message (cl_mcwait shows it)
+cl_mcmsg:   .long 0                     | the tick's refusal: its limit's message (cl_mcwait shows it)
 cl_wref:    .word 0                     | cl_wguard: the tracks whose waiting loads the tick refused
+.ifdef BP_CLASH
+cl_s_bp1:   .asciz "ONE 303 PER CORE!"      | BLACKPYRAMIDS_303's own message (ot_reject_name), for cl_bpq
+            .align 2
+.endif
+.endif
+.ifdef CL_OCTABAM
 cl_s_mc2m:  .asciz "MAX 2 MACHINES"         | cl_mcgate: the machine lists' own messages
 cl_s_mc2o:  .asciz "MAX 2 OCTA-303"
 cl_s_cxmax: .asciz "CX OSC: 6 MAX"          | (+8: the limit, written from ml_limits)

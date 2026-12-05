@@ -45,7 +45,8 @@ its own tracks bring a machine past a limit. Which machines the remix has is rea
 their globals (o3_validate, wc_validate, fm_validate, ml_limits), so one unit serves every selection.
 A load with its sound that waits for the pattern change is asked again with every other waiting one: at the UI
 loop's tail after each message (cl_mcwait: the moment the Part changed, the limit's message at once) and in the
-sequencer tick before any of them can land (cl_wguard, the message at the next tail). Refused, all of them go.
+sequencer tick before any of them can land (cl_wguard, the message at the next tail; BLACKPYRAMIDS_303's rule
+there too, cl_bpq). Refused, all of them go, before a step of them sounds.
 
 The standalone image is tools/build_clyps.py (CLYPS with DIRECT JUMP KYOTI built in), and KYOTI
 V1.8C / V1.8BC carry the same code. reference.py prints this unit's reference and checks REFERENCE.
@@ -90,8 +91,8 @@ DEFSYMS_BP = DEFSYMS + (("CL_BP", 1),)          # with BLACKPYRAMIDS_303 (select
 
 # ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
 # clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
-REFERENCE = (0x40A955E0, "58a40c20195f0a677071dc2ef7cf08c75d85ad5af8a1f64aef133c87fa8c03bb")
-REFERENCE_BP = (0x40A955E0, "4caedeebe997a42a57b536f10c7d34f9639a3be28f3cdad61b2f392478a255bd")
+REFERENCE = (0x40A955E0, "288a0af34437631b032e4acde3f3f33ef53f989d72585b72e699baf81acb9a04")
+REFERENCE_BP = (0x40A955E0, "a26004b139691a287eaad7d9e24a3fa85a749b0d11555127963e74afb10fed27")
 BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
 
 
