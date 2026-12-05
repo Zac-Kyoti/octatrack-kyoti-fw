@@ -1567,6 +1567,10 @@ ktr_t:
     beq.w   ktr_no                      | ... a Multi's non-member: nothing
     move.l  %d0,%d3                     | ... or, t a member, the whole Multi
 ktr_one:
+.ifdef CL_GATE
+    clr.b   cl_rqref                    | 2026-12-05: a refusal by these requests (a staged copy: at once)
+    clr.b   cl_rqdef
+.endif
     jsr     cl_uplay                    | CLYPS 2: for the undo (a later TRACK in the same hold: taken again --
                                         | before IT; the earlier ones are still on their way)
     moveq   #0,%d5
@@ -1584,6 +1588,12 @@ ktr_n:
     addq.l  #1,%d5
     cmpi.l  #16,%d5
     bne.b   ktr_l
+.ifdef CL_GATE
+    tst.b   cl_rqref                    | 2026-12-05 (the author): refused at the press (the card's copy was read
+    bne.w   ktr_ref                     | already): its message alone -- no flash, header or toast
+    moveq   #-1,%d0
+    move.w  %d0,cl_dfc
+.endif
     jsr     cl_trk
     btst    %d0,%d3
     beq.b   ktr_nfl                     | the view's track not reloaded: no flash
@@ -1591,7 +1601,11 @@ ktr_n:
     move.b  PLAY_BANK,%d0               | the pattern you are on -- also when nothing differs (its toast, CL43);
     lsl.l   #8,%d0                      | drawn only with that bank shown, as ORIG PTN+PRT's
     move.b  ACT_PAT,%d0
+.ifdef CL_GATE
+    move.w  %d0,cl_dfc                  | (cl_dpshow)
+.else
     jsr     cl_flcode
+.endif
 ktr_nfl:
     move.l  %d3,%d0                     | CLYPS 2 (the author): a Multi's several tracks -- "TRK SEQS" / "TRKS FULL",
     moveq   #0,%d1                      | "MULTI LOAD:"; else the track pressed ("Tn SEQ", cl_rlreq), each press its own
@@ -1612,10 +1626,35 @@ ktr_cp:
 ktr_h:
     move.l  %d4,%d0                     | CL44b: the header reads "Tn LOAD: PROJ TRK SEQ" / "... FULL" meanwhile
     addq.l  #2,%d0                      | (RQ_TRKSEQ 1 / RQ_TRKFULL 2 -> HOV_PSEQ 3 / HOV_PFULL 4); CL45: until its
+.ifndef CL_GATE
     move.l  %d2,%d1                     | toast, then while that is up (rd_show)
     jsr     cl_hsetq
     moveq   #1,%d0                      | CL47 (the user, 2026-11-24): its toast at the press -- this message's UI
     move.b  %d0,cl_ctoast               | tail (cl_rqtoast, once: rq_msg), the header bound to it there
+.else
+    move.b  %d0,cl_dhk
+    move.l  %d2,cl_dht
+    cmpi.l  #RQ_TRKFULL,%d4             | 2026-12-05 (the author): a FULL one whose copy is not read yet may still be
+    bne.b   ktr_now                     | refused when it is (a machine's limit): its flash, header and toast wait
+    jsr     cl_gany                     | for the read (cl_rqarm -> cl_dpshow), so a refusal shows alone. SEQ, and
+    tst.l   %d0                         | builds where nothing can refuse: at the press (CL47)
+    beq.b   ktr_now
+    tst.b   rq_need                     | its read still to come (to start, queued, running, or its end not yet
+    bne.b   ktr_dfr                     | handled: cl_rldone -> cl_rqarm will run); else it was read already and
+    tst.b   rq_kind                     | decided at the press (a staged copy; or, in the emulator, a job that ran
+    bne.b   ktr_dfr                     | inside the press)
+    tst.b   rq_busy
+    bne.b   ktr_dfr
+    tst.b   rq_arm
+    beq.b   ktr_now
+ktr_dfr:
+    moveq   #1,%d0
+    move.b  %d0,cl_rqdef
+    bra.b   ktr_end
+ktr_now:
+    jsr     cl_dpshow
+ktr_end:
+.endif
     movem.l (%sp),%d2-%d5
     lea     16(%sp),%sp
     moveq   #1,%d0
@@ -1625,6 +1664,31 @@ ktr_no:
     movem.l (%sp),%d2-%d5
     lea     16(%sp),%sp
     rts
+.ifdef CL_GATE
+ktr_ref:
+    movem.l (%sp),%d2-%d5
+    lea     16(%sp),%sp
+    moveq   #1,%d0
+    move.b  %d0,cl_trl
+    bra.w   cl_draw
+| cl_dpshow: a card reload's press feedback -- the slot flash (cl_dfc), the header (cl_dhk, cl_dht; bound to its toast:
+| cl_hsetq) and its toast (CL47: cl_ctoast, the UI tail's cl_rqtoast). At the press; a FULL one that may be refused,
+| when its read passed (cl_rqarm). UI task. Uses d0-d1/a0-a1.
+cl_dpshow:
+    moveq   #0,%d0
+    move.w  cl_dfc,%d0
+    cmpi.l  #0xffff,%d0
+    beq.b   dp_nf
+    jsr     cl_flcode
+dp_nf:
+    moveq   #0,%d0
+    move.b  cl_dhk,%d0
+    move.l  cl_dht,%d1
+    jsr     cl_hsetq
+    moveq   #1,%d0
+    move.b  %d0,cl_ctoast
+    rts
+.endif
 ktr_fwd:
     move.l  8(%sp),-(%sp)
     move.l  8(%sp),-(%sp)
@@ -3360,9 +3424,10 @@ eb_l:
 | the playing pattern's Part, src[t] the Part t's slice comes from -- this load's, or a FULL load still cued
 | for t -- else 0. Keeps d2-d7/a2-a6.
 | The waiting loads (2026-12-04, cl_mcwait / cl_wguard): d1 = -2 asks again for every FULL load still cued (its
-| tracks are "this load", d0 unused; cl_bpno untouched); -3 the same from the sequencer tick: no toast (the
-| message kept in cl_mcmsg; BLACKPYRAMIDS_303's rule asked by cl_bpq, its own bp_refuse_load toasts) and its own
-| sources buffer (cl_bpsv2: the tick may preempt a press's question halfway).
+| tracks are "this load", d0 unused; cl_bpno untouched); -3 the same from the sequencer tick with its own sources
+| buffer (cl_bpsv2: the tick may preempt a press's question halfway). Both quiet (2026-12-05): no toast, the message
+| kept in cl_mcmsg (BLACKPYRAMIDS_303's rule asked by cl_bpq, as its own bp_refuse_load toasts) -- cl_mcwait shows
+| it under what went ("T3 LOAD CANCELLED").
 cl_bpgate:
     lea     -20(%sp),%sp
     movem.l %d2-%d5/%a2,(%sp)
@@ -3440,9 +3505,9 @@ bg_set:
     move.l  %a0,%d3                     | (d3 is free now) the Part, for cl_mcgate
 .endif
 .ifdef BP_CLASH
-    cmpi.l  #-3,%d4
-    bne.b   bg_bpa
-    movea.l %a2,%a1                     | the tick: BLACKPYRAMIDS_303's rule, quietly (cl_bpq)
+    cmpi.l  #-2,%d4
+    bgt.b   bg_bpa
+    movea.l %a2,%a1                     | the waiting loads: BLACKPYRAMIDS_303's rule, quietly (cl_bpq)
     move.l  %d5,%d0
     jsr     cl_bpq
     bra.b   bg_nbp
@@ -3462,9 +3527,9 @@ bg_nbp:
     movea.l %d3,%a0
     movea.l %a2,%a1
     moveq   #0,%d1
-    cmpi.l  #-3,%d4
-    bne.b   bg_mq
-    moveq   #1,%d1                      | the tick: quiet
+    cmpi.l  #-2,%d4
+    bgt.b   bg_mq
+    moveq   #1,%d1                      | the waiting loads: quiet
 bg_mq:
     move.l  %d5,%d0
     jsr     cl_mcgate                   | 1 = refused (its toast shown, or kept: cl_mcmsg)
@@ -3563,22 +3628,20 @@ cl_mcwait:
     move.w  cl_wref,%d3                 | the sequencer tick refused these (cl_wguard): its message now
     beq.b   mw_ui
     clr.w   cl_wref
-    pea     TOAST_DUR
-    move.l  cl_mcmsg,-(%sp)
-    jsr     TOAST
-    addq.l  #8,%sp
-    bra.b   mw_book
+    bra.b   mw_msg
 mw_ui:
     jsr     cl_wfull
     tst.l   %d0
     beq.b   mw_out                      | nothing waits with its sound
     moveq   #-2,%d1
-    jsr     cl_bpgate                   | refused: its toast shown
+    jsr     cl_bpgate                   | quiet: the message in cl_mcmsg
     tst.l   %d0
     bne.b   mw_out
     jsr     cl_wfull
     jsr     cl_wdrop
     move.l  %d0,%d3
+mw_msg:
+    bsr.w   cl_wmsg                     | "T3 LOAD CANCELLED" / the limit's message
 mw_book:
     tst.b   cl_unew                     | the load whose cues these were is no undo (it never landed), as
     beq.b   mw_nun                      | cl_cancel: the undo stays the one before
@@ -3597,6 +3660,69 @@ mw_nun:
 mw_out:
     movem.l (%sp),%d2-%d3
     lea     8(%sp),%sp
+    rts
+| cl_wmsg (d3 = the tracks that went): what went over the limit's message (the author, 2026-12-05) -- one track
+| "T3 LOAD CANCELLED" (MIDI "M2 ..."), several "3 LOADS CANCELLED"; line 2 cl_mcmsg (MAX 2 MACHINES, CX OSC: 6 MAX,
+| ONE 303 PER CORE!). UI task. Keeps d2-d7/a2-a6.
+cl_wmsg:
+    move.l  %d3,%d0
+    moveq   #0,%d1
+    jsr     cl_popc                     | d1 = how many
+    cmpi.l  #1,%d1
+    beq.b   wm_one
+    move.l  %d1,-(%sp)
+    pea     cl_s_wn
+    pea     cl_wl1
+    jsr     SPRINTF
+    lea     12(%sp),%sp
+    bra.b   wm_show
+wm_one:
+    moveq   #0,%d0
+wm_f:
+    btst    %d0,%d3
+    bne.b   wm_t
+    addq.l  #1,%d0
+    cmpi.l  #16,%d0
+    bne.b   wm_f
+    moveq   #0,%d0
+wm_t:
+    moveq   #7,%d1
+    and.l   %d0,%d1
+    addq.l  #1,%d1
+    move.l  %d1,-(%sp)                  | its number
+    moveq   #'T',%d1
+    cmpi.l  #8,%d0
+    bcs.b   wm_tc
+    moveq   #'M',%d1
+wm_tc:
+    move.l  %d1,-(%sp)
+    pea     cl_s_w1
+    pea     cl_wl1
+    jsr     SPRINTF
+    lea     16(%sp),%sp
+wm_show:
+    lea     cl_wl1,%a0
+    move.l  %a0,cl_wlines
+    move.l  cl_mcmsg,%d0
+    move.l  %d0,cl_wlines+4
+    pea     2
+    pea     cl_wlines
+    jsr     cl_toast2
+    addq.l  #8,%sp
+    rts
+| cl_gany -> d0 != 0 when a load with its sound can be refused at all: BLACKPYRAMIDS_303, or a machine with a
+| limit in the image. A card reload's toast, header and flash wait for its read then (cl_rqdef). Uses d0.
+cl_gany:
+.ifdef BP_CLASH
+    moveq   #1,%d0
+.else
+    moveq   #0,%d0
+.endif
+.ifdef CL_OCTABAM
+    ori.l   #o3_validate,%d0
+    ori.l   #wc_validate,%d0
+    ori.l   #ml_limits,%d0
+.endif
     rts
 | cl_wguard (the sequencer tick; d0 = 1 at the master wrap, where every cue lands; 0 in phase D, where the armed
 | ones and a together landing's land): before any of the waiting loads with their sound can land, asked again,
@@ -11678,6 +11804,17 @@ cl_bpno:    .byte 0                     | cl_bpgate refused the last load
 cl_bpsv2:   .space 32                   | cl_bpgate -3 (the sequencer tick, cl_wguard): its own sources
 cl_mcmsg:   .long 0                     | the tick's refusal: its limit's message (cl_mcwait shows it)
 cl_wref:    .word 0                     | cl_wguard: the tracks whose waiting loads the tick refused
+            .align 2
+cl_wlines:  .long 0, 0                  | cl_wmsg's two lines
+cl_wl1:     .space 24
+cl_s_w1:    .asciz "%c%d LOAD CANCELLED"
+cl_s_wn:    .asciz "%d LOADS CANCELLED"
+cl_rqdef:   .byte 0                     | a card reload's toast / header / flash wait for its read (cl_dpshow)
+cl_rqref:   .byte 0                     | a card reload refused since the press (clyps_reload.s)
+cl_dhk:     .byte 0                     | ... its header kind (HOV_PSEQ / HOV_PFULL)
+            .align 2
+cl_dht:     .long 0                     | ... its header track (-1 several)
+cl_dfc:     .word 0xffff                | ... the slot that flashes (0xffff none)
 .ifdef BP_CLASH
 cl_s_bp1:   .asciz "ONE 303 PER CORE!"      | BLACKPYRAMIDS_303's own message (ot_reject_name), for cl_bpq
             .align 2

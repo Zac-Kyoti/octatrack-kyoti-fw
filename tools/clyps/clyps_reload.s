@@ -986,6 +986,9 @@ cl_rqarm:
     tst.l   %d0
     bne.b   qa_bpg
     clr.b   rq_msg                      | refused: no card toast either
+    moveq   #1,%d0                      | (cl_rqref: the press shows nothing of its own; cl_rqdef: nor its read's end)
+    move.b  %d0,cl_rqref
+    clr.b   cl_rqdef
     jsr     cl_hend                     | the press's header ends; the refusal's toast (it replaced the press's) stays
     bra.b   qa_bpp
 qa_bpg:
@@ -1009,6 +1012,9 @@ qa_trk:
     clr.w   rq_seqm
     clr.w   rq_fullm
     clr.b   rq_msg                      | refused: no card toast either
+    moveq   #1,%d0                      | (cl_rqref: the press shows nothing of its own; cl_rqdef: nor its read's end)
+    move.b  %d0,cl_rqref
+    clr.b   cl_rqdef
     jsr     cl_hend                     | the press's header ends; the refusal's toast (it replaced the press's) stays
     bra.w   qa_out
 qa_bpok:
@@ -1038,7 +1044,16 @@ qa_n:
     clr.w   rq_seqm
     clr.w   rq_fullm
     move.l  (%sp)+,%d2
+.ifdef CL_GATE
+    tst.b   cl_rqdef                    | 2026-12-05: passed -- the press's flash, header and toast now
+    beq.b   qa_out
+    clr.b   cl_rqdef
+    jsr     cl_dpshow
+.endif
 qa_out:
+.ifdef CL_GATE
+    clr.b   cl_rqdef                    | nothing landed (refused, or no longer the pattern you are on)
+.endif
     moveq   #1,%d0                      | CLYPS 2 (the author's report): the view's slot classes (cl_cls) follow what
     move.b  %d0,cl_rfq                  | landed -- a refresh at the UI tail (a slot emptied by a load read "---" until
     rts                                 | the next press refreshed it)
@@ -1064,6 +1079,9 @@ cl_rqarm1:
     tst.l   %d0
     bne.b   q1_bpok
     clr.b   rq_msg                      | refused: no card toast either
+    moveq   #1,%d0                      | (cl_rqref: the press shows nothing of its own; cl_rqdef: nor its read's end)
+    move.b  %d0,cl_rqref
+    clr.b   cl_rqdef
     jsr     cl_hend                     | the press's header ends; the refusal's toast (it replaced the press's) stays
     bra.w   q1_out
 q1_bpok:

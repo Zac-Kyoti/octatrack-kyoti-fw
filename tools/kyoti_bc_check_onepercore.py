@@ -23,9 +23,14 @@ Part copies), a pattern's Part link as the PART menu sets it (trailer +0x8e57). 
   wait      the transport marked running (RUNNING = 1; route A runs no sequencer, so a load waits): T6 FLEX (core 0
             empty); T5, [FUNC] + trig q waits; T6 a BLKPYRAMD as the chooser makes it; the UI loop's tail
             (cl_mcwait, called as the tail calls it: route A's key path never reaches it): the waiting load goes,
-            T5 unchanged, ONE toast (bp_refuse_load's)
+            T5 unchanged, ONE toast, CLYPS' two lines "T5 LOAD CANCELLED" / "ONE 303 PER CORE!" (cl_toast2;
+            bp_refuse_load's own toast not shown)
   tick      T6 FLEX, T5's load waits again; T6 a BLKPYRAMD; cl_wguard(1) as the wrap calls it: the load goes before
-            it lands (cl_bpq, no toast), cl_wref = T5; the next tail shows ONE 303 PER CORE! (CLYPS' copy)
+            it lands (cl_bpq, no toast), cl_wref = T5; the next tail shows the same two lines
+  card      stopped, a saved project: [BANK] + [TRACK 3] -- nothing shown at the press, the read passes, then the
+            header, the flash and "T3 FULL" / "RELOADED FROM PROJ"; T2 saved a BLKPYRAMD, now FLEX beside T1's:
+            [BANK] + [TRACK 2] -- ONE 303 PER CORE! alone (no flash, header or card toast)
+  wait2     T5 and T7 both wait; T6 a BLKPYRAMD; the tail: both go, "2 LOADS CANCELLED" / "ONE 303 PER CORE!"
 
     python3 tools/kyoti_bc_check_onepercore.py [--project DIR --name NAME]
 """
@@ -77,6 +82,16 @@ def main(argv):
     def on_notify(uc, ad, sz, ud):                # NOTIFY(text, duration): every toast, its text
         notes.append(rd(u.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4))
     u.hook_add(er.eb.UC_HOOK_CODE, on_notify, begin=NOTIFY, end=NOTIFY)
+    toasts2 = []
+
+    def cstr(ad):
+        return bytes(u.mem_read(ad, 32)).split(b"\0")[0].decode("latin-1")
+
+    def on_toast2(uc, ad, sz, ud):                # cl_toast2(lines[], n): CLYPS' block toast, its lines
+        sp = u.reg_read(er.eb.UC_M68K_REG_A7)
+        lines, n = rd(sp + 4, 4), rd(sp + 8, 4)
+        toasts2.append([cstr(rd(lines + 4 * i, 4)) for i in range(n)])
+    u.hook_add(er.eb.UC_HOOK_CODE, on_toast2, begin=cl["cl_toast2"], end=cl["cl_toast2"])
 
     def main_call_r(addr, args=(), budget=600000):
         sp0 = u.reg_read(er.eb.UC_M68K_REG_A7)
@@ -226,30 +241,121 @@ def main(argv):
           "T5's load with its sound waits")
     check(ctr() == t0, "no toast at the press")
     make(act, 5)
-    nall = len(notes)
+    nall, n2, t1 = len(notes), len(toasts2), ctr()
     tail()
     check(rd(cl["cl_cue"] + 8, 2) == 0xFFFF, "the waiting load went")
     check(rec(act, 4) == r5 and pslice(4, P) == s5 and not signed(P, 4) and signed(P, 5), "T5 unchanged, T6 the one")
-    check(ours() - n0 == 1 and len(notes) - nall == 1, f"exactly one toast, ONE 303 PER CORE! ({len(notes) - nall})")
+    WANT = ["T5 LOAD CANCELLED", bytes(u.mem_read(bp["ot_reject_name"], 18)).split(b"\0")[0].decode()]
+    check(len(notes) == nall and ctr()[0] == t1[0] and toasts2[n2:] == [WANT],
+          f"exactly one toast, CLYPS' two lines ({toasts2[n2:]}, NOTIFY {len(notes) - nall})")
     print("tick: T6 FLEX; T5's load waits; T6 a BLKPYRAMD; cl_wguard(1)")
     make(act, 5, 0)
     key(FUNC, 1); tap(q); key(FUNC, 0)
     check(rd(cl["cl_cue"] + 8, 2) != 0xFFFF, "T5's load waits again")
     make(act, 5)
     rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
-    nall = len(notes)
+    nall, n2 = len(notes), len(toasts2)
     u.reg_write(er.eb.UC_M68K_REG_D0, 1)
     main_call_r(cl["cl_wguard"])
     check(rd(cl["cl_cue"] + 8, 2) == 0xFFFF and rd(cl["cl_wref"], 2) == 0x10,
           f"the tick dropped it before it landed, cl_wref = T5 (0x{rd(cl['cl_wref'], 2):x})")
-    check(len(notes) == nall, "no toast from the tick")
+    check(len(notes) == nall and len(toasts2) == n2, "no toast from the tick")
     tail()
-    new = notes[nall:]
-    check(new == [cl["cl_s_bp1"]], f"the next tail: exactly one toast, ONE 303 PER CORE! ({[hex(x) for x in new]})")
+    check(len(notes) == nall and toasts2[n2:] == [WANT], f"the next tail: exactly one toast, the same two lines ({toasts2[n2:]})")
     txt = bytes(u.mem_read(cl["cl_s_bp1"], 18)).split(b"\0")[0].decode()
     check(txt == bytes(u.mem_read(bp["ot_reject_name"], 18)).split(b"\0")[0].decode(), f"its text is the voice's: {txt!r}")
     check(rd(cl["cl_wref"], 2) == 0 and rec(act, 4) == r5 and not signed(P, 4), "cl_wref cleared, T5 unchanged")
+    print("wait2: T6 FLEX; T5's and T7's loads wait; T6 a BLKPYRAMD; the UI tail")
+    make(act, 5, 0)
+    r7 = rec(act, 6)
+    tap(0x14)
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    tap(0x16)
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(rd(cl["cl_cue"] + 8, 2) != 0xFFFF and rd(cl["cl_cue"] + 12, 2) != 0xFFFF, "T5's and T7's loads wait")
+    make(act, 5)
+    n2 = len(toasts2)
+    tail()
+    check(rd(cl["cl_cue"] + 8, 2) == 0xFFFF and rd(cl["cl_cue"] + 12, 2) == 0xFFFF, "both went (refused whole)")
+    check(rec(act, 4) == r5 and rec(act, 6) == r7, "T5 and T7 unchanged")
+    check(toasts2[n2:] == [["2 LOADS CANCELLED", WANT[1]]], f"one toast, several: {toasts2[n2:]}")
     wr(RUNNING, 0, 4)
+    # ---- card: a FULL reload from the project (stopped). Its flash, header and toast wait for the card's read and
+    # its check (cl_rqdef); refused, the refusal's message alone shows (the author, 2026-12-05)
+    def worker(fn, ms):
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        main_call_r(fn, budget=600000)
+        rt.run(ms=ms)
+
+    # Route A presses keys from the main task, so the card job (worker) and its end (a UI message) run INSIDE the
+    # press. On the unit the press is the UI task's own: its end is handled after the press returns. Held: the
+    # job's post (RL_JOBPOST) is kept back during the press and made after it, as the unit orders them.
+    JOBPOST, held, hold = 0x40022778, [], [False]
+
+    def on_post(uc, ad, sz, ud):
+        if hold[0]:
+            sp = u.reg_read(er.eb.UC_M68K_REG_A7)
+            held.append(rd(sp + 4, 4))
+            u.reg_write(er.eb.UC_M68K_REG_PC, rd(sp, 4))
+            u.reg_write(er.eb.UC_M68K_REG_A7, sp + 4)
+    u.hook_add(er.eb.UC_HOOK_CODE, on_post, begin=JOBPOST, end=JOBPOST)
+
+    def press_held(code):
+        hold[0] = True
+        key(code, 1, settle=0)
+        hold[0] = False
+
+    def post_held(ms=6000):
+        while held:
+            main_call_r(JOBPOST, args=(held.pop(0),))
+        rt.run(ms=ms)
+    HOV_PFULL = 4
+    print("card ok: SAVE PROJECT; T3's slice edited; [BANK] + [TRACK 3]")
+    if rd(cl["cl_open"], 1) != 1:
+        opened()
+    tap(0x12)
+    worker(0x40022850, 8000)                      # SAVE PROJECT: the .strd = RAM now
+    s3 = pslice(2, P)
+    wr(P + 0x2A + 60, rd(P + 0x2A + 60, 1) ^ 0x55)
+    n2, nall = len(toasts2), len(notes)
+    key(BANK, 1)
+    press_held(0x12)
+    print(f"      at the press: rqdef {rd(cl['cl_rqdef'], 1)} ctoast {rd(cl['cl_ctoast'], 1)} hov {rd(cl['cl_hov'], 1)} "
+          f"flk {rd(cl['cl_flk'], 1)} busy {rd(cl['rq_busy'], 1)} stok {rd(cl['rq_stok'], 1)} msg {rd(cl['rq_msg'], 1)} "
+          f"toasts2 {toasts2[n2:]}")
+    check(rd(cl["cl_rqdef"], 1) == 1 and rd(cl["cl_ctoast"], 1) == 0 and rd(cl["cl_hov"], 1) != HOV_PFULL
+          and rd(cl["cl_flk"], 1) == 0, "at the press: no flash, header or toast yet (cl_rqdef)")
+    check(len(held) == 1 and toasts2[n2:] == [], f"the job held back ({held})")
+    post_held()
+    print(f"      after: rqdef {rd(cl['cl_rqdef'], 1)} ctoast {rd(cl['cl_ctoast'], 1)} hov {rd(cl['cl_hov'], 1)} "
+          f"flk {rd(cl['cl_flk'], 1)} msg {rd(cl['rq_msg'], 1)} toasts2 {toasts2[n2:]}")
+    key(0x12, 0)
+    key(BANK, 0)
+    check(pslice(2, P) == s3, "T3's slice from the card")
+    check(rd(cl["cl_rqdef"], 1) == 0 and rd(cl["cl_hov"], 1) == HOV_PFULL and rd(cl["cl_flk"], 1) != 0,
+          f"read and passed: the header and the slot flash now (hov {rd(cl['cl_hov'], 1)}, flk {rd(cl['cl_flk'], 1)})")
+    check(toasts2[n2:] == [["T3 FULL", "RELOADED FROM PROJ"]] and len(notes) == nall,
+          f"... and its toast, once ({toasts2[n2:]})")
+    print("card refused: T2 the BLKPYRAMD, T1 FLEX; SAVE PROJECT; T2 FLEX, T1 the core's one; [BANK] + [TRACK 2]")
+    make(act, 0, 0)                               # saved: T2 the core's one (BLACKPYRAMIDS_303's own net would
+    make(act, 1)                                  # demote a second one meanwhile)
+    worker(0x40022850, 8000)
+    make(act, 1, 0)
+    make(act, 0)
+    rt.run(ms=300)
+    tap(0x11)
+    n2, n0, nall = len(toasts2), ours(), len(notes)
+    key(BANK, 1)
+    press_held(0x11)
+    check(rd(cl["cl_rqdef"], 1) == 1 and rd(cl["cl_hov"], 1) != HOV_PFULL, "at the press: nothing shown yet")
+    post_held()
+    key(0x11, 0)
+    key(BANK, 0)
+    check(not signed(P, 1) and signed(P, 0), "T2 still FLEX, T1 the core's one")
+    check(ours() - n0 == 1 and len(notes) - nall == 1, f"exactly one toast, ONE 303 PER CORE! ({len(notes) - nall})")
+    check(rd(cl["cl_rqdef"], 1) == 0 and rd(cl["cl_ctoast"], 1) == 0 and rd(cl["cl_hov"], 1) != HOV_PFULL
+          and rd(cl["cl_flk"], 1) == 0, "no flash, no PROJ TRK FULL header, no card toast pending")
+    check(toasts2[n2:] == [], f"no card toast ({toasts2[n2:]})")
     shutil.rmtree(OCTABAM / tree, ignore_errors=True)
     print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
     return 1 if fails else 0
