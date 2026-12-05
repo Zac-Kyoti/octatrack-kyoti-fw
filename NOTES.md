@@ -41641,3 +41641,30 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   (DRUMMER, ANALOG BD) and SYNTH MACHINE have none. Test images OBCLYPS9 (syx 5bbf9912…, route A all / o3 / none
   ALL GOOD, verify_dram_boot PASS for clyps-machines and clyps-bp) and BC_WAIT2 (syx 2d622d65…, onepercore with
   wait + tick ALL GOOD); NOT flashed. CLYPS / V1.8C finals byte-identical.
+
+## 2026-12-05 (`clyps-port`, CLYPS) — OBCLYPS9 / BC_WAIT2 on the unit; refused loads show their message alone (OBCLYPS10, BC_CARD1; NOT flashed)
+
+- The author flashed OBCLYPS9: tests 1, 3, 4 pass. Test 2 (a machine picked in the list while a load with its sound
+  waits) behaved as designed: the pick stays, the waiting load goes. Two asks: (a) a refused FULL card reload must
+  never show its "Tx FULL / RELOADED FROM PROJ" toast or the PROJ TRK FULL header, not even briefly (temp reloads
+  never did: their check runs at the press, the card's only after the read); (b) the waiting-load refusal should say
+  which load went.
+- 91b7425 (gated builds only, CL_GATE): a FULL card request with a limit present (`cl_gany`: BP_CLASH, or octabam's
+  `o3_validate` / `wc_validate` / `ml_limits`) whose read is still to come (rq_need/kind/busy/arm) sets `cl_rqdef`;
+  the press keeps its flash code / header / toast (`cl_dfc`, `cl_dhk`, `cl_dht`) and `cl_rqarm` shows them
+  (`cl_dpshow`) only when the read passes; refused, the limit's message alone. SEQ requests, ungated builds and gated
+  builds with no limit (`cl_gany` 0) keep feedback at the press. `cl_rqref`: a refusal during the press's own
+  requests (staged path) skips the press's flash / header / toast too (no route A case for this path). The read's
+  delay before the toast is NOT measured -- the author declined a timing diagnostic (BC_RDIAG1 built and deleted)
+  and judges it on the unit; roll back if too slow.
+- Waiting-load message (the author's wording OK): `cl_bpgate -2` now quiet; `cl_wmsg` shows CLYPS' two-line toast
+  "T3 LOAD CANCELLED" (MIDI "M2 …") or "2 LOADS CANCELLED" over the machine's own message (MAX 2 MACHINES, CX OSC: n
+  MAX, ONE 303 PER CORE!).
+- d94a5c8: octabam references 38df5dc5… (41,668 B) / BP 41,876 B e73177e5…; link padding in the reserve 52 B ->
+  8,200 B (CLYPS +460 B), verify_dram_boot PASS for clyps-machines and clyps-bp. Route A: check_clyps_machines
+  all / o3 / none ALL GOOD (card ok / card refused cases hold RL_JOBPOST during the press, as the unit's UI task
+  would; eaa5729 ends card ok's header before the refused case, since cl_hovtick needs the UI tick);
+  kyoti_bc_check_onepercore ALL GOOD (wait, tick, wait2, card ok, card refused). CLYPS 96a216b7 / V1.8C d864407a
+  byte-identical.
+- Test images, NOT flashed: OBCLYPS10 syx 22f9ed7e… (supersedes OBCLYPS9), BC_CARD1 (KYOTI V1.8BC) syx 1973446f…
+  (supersedes BC_WAIT2).
