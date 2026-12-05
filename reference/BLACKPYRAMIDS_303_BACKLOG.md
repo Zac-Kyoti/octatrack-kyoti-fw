@@ -61,6 +61,37 @@ author decides by ear (A/B pack, at most 10 comparisons).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 
+## octabam port
+
+27. **BP as a MACHINES client** (the author, 2026-12-04, via the CLYPS session): BP303 should be a machine in
+    octabam like OCTA303 / WAVE CF / CX OSC, not a port that refuses MACHINES, OCTA303, WAVE CF and CX OSC.
+    Scope (2026-12-04, octabam ad1523f):
+    - MACHINES already holds 24 of BP's 57 sites (17 detours + 7 pokes: names, rows, commits, SETUP editor/drawer,
+      validator, UI tick, page resolver, LFO names). BP drops them and exports bp_mc_defaults, bp_mc_page,
+      bp_mc_tick, bp_mc_keep, reads bp_mc_row instead of row 5; CLIENTS entry ("BLACKPYRAMIDS_303", "bp", b"OT\x01",
+      "BLKPYRAMD", FLEX, slot False). Signature shape and name length already fit.
+    - Gaps in MACHINES: no refusal at the commit (BP's one-per-core check lives in its commits today) -> ask Sam for
+      an `admit` hook (Modwerk's base has one: admit_track); BP's knob memory across machine changes vs MACHINES'
+      "first signing writes defaults" needs reconciling.
+    - Outside MACHINES: the FLEX renderer slot 0x400d6438 (HOOKS' render chain; ANALOG BD is "last" too), MIDI
+      note-on 0x4000e746 (CX OSC, SYNTH MACHINE), live request 0x40005030 (DRUMMER, CX OSC), UI-loop tail 0x40062d1c
+      (CX OSC). The Modwerk port already mapped the same sites onto base events (render, ui_tick, admit_track,
+      ev_midi_note_on, ev_octave_key, ev_keyboard_draw): reuse that map.
+    - Stays a conflict whatever happens: the DSP side (SPRING REV's words, the DSP source seam): ANALOG BD, SPRING
+      REV, TAPE ECHO, SIDECHAIN_COMPRESSOR.
+    - Depends on Sam: OCTA303, WAVE CF and CX OSC are still on HOOKS' machine_rows chain, not MACHINES clients, so
+      BP beside them needs their move too (MACHINES.md "Open"). MACHINES has room for 3 clients (PB_TABLE).
+    - Card builds keep their bytes: an octabam-only client form of the runtime (as OT303_BASE_RUNTIME for Modwerk),
+      with its own reference pin. ColdFire plumbing only; the record path must stay bit-exact (host_check).
+28. **One message for every machine's limit** (author, 2026-12-04): CLYPS session is drafting an octabam issue to Sam
+    (tab letter per machine, double-tap [TRACK] -> machine list as BP's ot_chooser_level, one wording such as "MAX
+    MACHINES IN PART" / "AT MACHINE MAX" / "NO MORE MACHINES"). BP's real limit stays one per DSP core; only the
+    message is shared (it would live in the MACHINES `admit` path of item 27).
+29. **A waiting CLYPS load should count as holding its machine** (V1.8BC): a CLYPS load that waits for the pattern
+    change is checked only at the press; picking BLKPYRAMD before it lands can put two on one core. CLYPS refuses
+    such a load whole at landing (CLYPS session, in progress); the cleaner fix is BP's list counting the waiting
+    load. CLYPS session sends the hook details when designed.
+
 ## Modwerk port
 
 22. **#2495 answered 2026-12-01**: lease prototype A = yes (Improvement PR); B = don't build yet (Jannik decides
