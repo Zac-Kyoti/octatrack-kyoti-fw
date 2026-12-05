@@ -41632,3 +41632,12 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
 - BP as a MACHINES client handed to the BlackPyramids session (its backlog items 27-29). Issue for Sam drafted in
   out/OBCLYPS7/sam_machines_ui_draft.md (tab letter per machine, double-tap -> machine list, one limit message
   incl. "MAX MACHINES IN PART", MACHINES admit hook, waiting-load hook); not posted.
+- Later the same day (the author's questions): BP's net repairs a clash only after a landing (a step would sound) ->
+  d796942 `cl_bpq` (bp_refuse_load's rule without its toast) in the tick's `cl_wguard`, which now serves every gated
+  form. DIRECT JUMP on: its loads are armed at once, so `cl_wguard` (armed) and `cl_mcwait` cover them; stopped, a
+  load applies at once. octabam's own gap: OCTA303 / WAVE CF guard only their list, not stock copy / paste (CX OSC
+  guards paste and undo) -- a pasted third plays as FLEX (render cap); added to the Sam draft. Every machine
+  prohibition in octabam today: OCTA303 / WAVE CF 2, CX OSC 6 (SY DRUM off), BP one per core; MACHINES' clients
+  (DRUMMER, ANALOG BD) and SYNTH MACHINE have none. Test images OBCLYPS9 (syx 5bbf9912…, route A all / o3 / none
+  ALL GOOD, verify_dram_boot PASS for clyps-machines and clyps-bp) and BC_WAIT2 (syx 2d622d65…, onepercore with
+  wait + tick ALL GOOD); NOT flashed. CLYPS / V1.8C finals byte-identical.
