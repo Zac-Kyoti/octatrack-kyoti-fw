@@ -77,8 +77,11 @@ author decides by ear (A/B pack, at most 10 comparisons).
       note-on 0x4000e746 (CX OSC, SYNTH MACHINE), live request 0x40005030 (DRUMMER, CX OSC), UI-loop tail 0x40062d1c
       (CX OSC). The Modwerk port already mapped the same sites onto base events (render, ui_tick, admit_track,
       ev_midi_note_on, ev_octave_key, ev_keyboard_draw): reuse that map.
-    - Stays a conflict whatever happens: the DSP side (SPRING REV's words, the DSP source seam): ANALOG BD, SPRING
-      REV, TAPE ECHO, SIDECHAIN_COMPRESSOR.
+    - DSP side, separate from the list: ANALOG BD (the same DSP source seam) and SPRING REV / TAPE ECHO (the voice
+      is SPRING's words) stay conflicts. SIDECHAIN_COMPRESSOR is NOT a conflict in KYOTI V1.8BC (SPRING + PLATE
+      given up, SC's DSP section from PLATE's first word, key bus Y:$7e00); only the octabam form still declares it
+      (manifest: "octabam does not yet place a DSP section beside a source machine"; key bus at Y:$7f0-$9ff in the
+      voice's Y there) -- an octabam placement job: carry V1.8BC's layout over.
     - Depends on Sam: OCTA303, WAVE CF and CX OSC are still on HOOKS' machine_rows chain, not MACHINES clients, so
       BP beside them needs their move too (MACHINES.md "Open"). MACHINES has room for 3 clients (PB_TABLE).
     - Card builds keep their bytes: an octabam-only client form of the runtime (as OT303_BASE_RUNTIME for Modwerk),
@@ -87,10 +90,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
     (tab letter per machine, double-tap [TRACK] -> machine list as BP's ot_chooser_level, one wording such as "MAX
     MACHINES IN PART" / "AT MACHINE MAX" / "NO MORE MACHINES"). BP's real limit stays one per DSP core; only the
     message is shared (it would live in the MACHINES `admit` path of item 27).
-29. **A waiting CLYPS load should count as holding its machine** (V1.8BC): a CLYPS load that waits for the pattern
-    change is checked only at the press; picking BLKPYRAMD before it lands can put two on one core. CLYPS refuses
-    such a load whole at landing (CLYPS session, in progress); the cleaner fix is BP's list counting the waiting
-    load. CLYPS session sends the hook details when designed.
+29. **Optional, UX only: BP's list could count a waiting CLYPS load** (V1.8BC). Not a bug: two BLKPYRAMD on a core
+    never stick, because BP's net (bp_uitail) repairs a landed clash itself (CLYPS port NOTES 2026-12-04, "waiting
+    loads asked again"). CLYPS adds cl_mcwait in V1.8BC so such a load is refused with the toast instead of the net
+    quietly reverting a track (WIP, BC_WAIT1). A list that refuses the pick itself would be tidier; low priority.
 
 ## Modwerk port
 
