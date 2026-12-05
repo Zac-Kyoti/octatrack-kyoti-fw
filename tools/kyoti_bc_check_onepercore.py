@@ -20,6 +20,12 @@ Part copies), a pattern's Part link as the PART menu sets it (trailer +0x8e57). 
             BLKPYRAMD; TRACK 5 + [NO] (the temp reload, FULL): refused -- T5 stays FLEX, no TEMP TRK RELOADED, ONE
             toast
   seq       a sequence-only load (trig q without [FUNC]) onto T2: lands (a sequence never brings a machine)
+  wait      the transport marked running (RUNNING = 1; route A runs no sequencer, so a load waits): T6 FLEX (core 0
+            empty); T5, [FUNC] + trig q waits; T6 a BLKPYRAMD as the chooser makes it; the UI loop's tail
+            (cl_mcwait, called as the tail calls it: route A's key path never reaches it): the waiting load goes,
+            T5 unchanged, ONE toast (bp_refuse_load's)
+  tick      T6 FLEX, T5's load waits again; T6 a BLKPYRAMD; cl_wguard(1) as the wrap calls it: the load goes before
+            it lands (cl_bpq, no toast), cl_wref = T5; the next tail shows ONE 303 PER CORE! (CLYPS' copy)
 
     python3 tools/kyoti_bc_check_onepercore.py [--project DIR --name NAME]
 """
@@ -203,6 +209,47 @@ def main(argv):
     check(rec(act, 4) == r5 and pslice(4, P) == s5 and not signed(P, 4) and signed(P, 5), "T5 unchanged (FLEX), T6 still one")
     check(ctr()[0] - t0[0] == 1 and ours() - n0 == 1 and len(notes) - nall == 1,
           f"exactly one toast, ours -- no TEMP TRK RELOADED (NOTIFY calls {len(notes) - nall})")
+    # ---- wait / tick: a load with its sound waiting; a BLKPYRAMD chosen meanwhile
+    RUNNING = 0x800065B8
+
+    def tail():
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        main_call_r(cl["cl_mcwait"])
+    print("wait: running; T6 FLEX; T5, [FUNC] + trig q waits; T6 a BLKPYRAMD; the UI tail")
+    make(act, 5, 0)
+    wr(RUNNING, 1, 4)
+    check(opened(), "Clyps open")
+    tap(0x14)
+    r5, s5, t0, n0 = rec(act, 4), pslice(4, P), ctr(), ours()
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(rd(cl["cl_cue"] + 8, 2) != 0xFFFF and rd(cl["cl_cuef"] + 4, 1) == 1 and rec(act, 4) == r5,
+          "T5's load with its sound waits")
+    check(ctr() == t0, "no toast at the press")
+    make(act, 5)
+    nall = len(notes)
+    tail()
+    check(rd(cl["cl_cue"] + 8, 2) == 0xFFFF, "the waiting load went")
+    check(rec(act, 4) == r5 and pslice(4, P) == s5 and not signed(P, 4) and signed(P, 5), "T5 unchanged, T6 the one")
+    check(ours() - n0 == 1 and len(notes) - nall == 1, f"exactly one toast, ONE 303 PER CORE! ({len(notes) - nall})")
+    print("tick: T6 FLEX; T5's load waits; T6 a BLKPYRAMD; cl_wguard(1)")
+    make(act, 5, 0)
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(rd(cl["cl_cue"] + 8, 2) != 0xFFFF, "T5's load waits again")
+    make(act, 5)
+    rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+    nall = len(notes)
+    u.reg_write(er.eb.UC_M68K_REG_D0, 1)
+    main_call_r(cl["cl_wguard"])
+    check(rd(cl["cl_cue"] + 8, 2) == 0xFFFF and rd(cl["cl_wref"], 2) == 0x10,
+          f"the tick dropped it before it landed, cl_wref = T5 (0x{rd(cl['cl_wref'], 2):x})")
+    check(len(notes) == nall, "no toast from the tick")
+    tail()
+    new = notes[nall:]
+    check(new == [cl["cl_s_bp1"]], f"the next tail: exactly one toast, ONE 303 PER CORE! ({[hex(x) for x in new]})")
+    txt = bytes(u.mem_read(cl["cl_s_bp1"], 18)).split(b"\0")[0].decode()
+    check(txt == bytes(u.mem_read(bp["ot_reject_name"], 18)).split(b"\0")[0].decode(), f"its text is the voice's: {txt!r}")
+    check(rd(cl["cl_wref"], 2) == 0 and rec(act, 4) == r5 and not signed(P, 4), "cl_wref cleared, T5 unchanged")
+    wr(RUNNING, 0, 4)
     shutil.rmtree(OCTABAM / tree, ignore_errors=True)
     print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
     return 1 if fails else 0
