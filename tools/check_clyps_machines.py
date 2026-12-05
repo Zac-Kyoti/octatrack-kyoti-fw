@@ -25,9 +25,13 @@ edited.
             FULL): refused -- T6 stays FLEX, no TEMP TRK RELOADED, ONE toast
   wait      the transport marked running (RUNNING = 1; route A runs no sequencer, so a load waits): P holds T1 only;
             T3, [FUNC] + trig q waits (no toast); T2 made a WAVE CF in RAM as the list's commit would; the next UI
-            message (a [FUNC] tap): the waiting load goes (cl_mcwait), T3 unchanged, ONE toast MAX 2 MACHINES
+            message (a [FUNC] tap): the waiting load goes (cl_mcwait), T3 unchanged, ONE toast, CLYPS' two lines
+            "T3 LOAD CANCELLED" / "MAX 2 MACHINES" (cl_toast2; the list's pick stays)
   tick      T2 FLEX, T3's load waits again; T2 a WAVE CF; cl_wguard(1) called as the wrap calls it (before any UI
             message): the load goes, cl_wref = T3, no toast from the tick; the next UI message shows it, ONE toast
+  card      stopped: T3 saved an OCTA303, now FLEX; [BANK] + [TRACK 3] (P T1 + T3 = two): nothing shown at the
+            press, then the header, flash and "T3 FULL" / "RELOADED FROM PROJ"; with T2 a WAVE CF (three):
+            MAX 2 MACHINES alone
 --mode o3 (CLYPS + OCTA303 alone): single only, the toast MAX 2 OCTA-303.
 --mode none (remixes/test/clyps: no machine): single only, it LANDS with no toast (the weak references are 0).
 
@@ -74,7 +78,8 @@ def main(argv):
     image = str(pathlib.Path(a.image).resolve())
     sy = syms(str(pathlib.Path(a.elf).resolve()))
     cl = {k: sy[k] for k in ("cl_bpno", "cl_cue", "cl_flk", "cl_grp", "cl_open", "cl_svalid", "cl_xc",
-                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait")}
+                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait",
+                             "cl_toast2", "cl_rqdef", "cl_hov", "cl_ctoast")}
     project = str(pathlib.Path(a.project).expanduser().resolve())
     loader = str(pathlib.Path(a.loader_elf).resolve()) if a.loader_elf else None
 
@@ -108,6 +113,16 @@ def main(argv):
     def on_notify(uc, ad, sz, ud):                # NOTIFY(text, duration): every toast, its text
         notes.append(rd(u.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4))
     u.hook_add(er.eb.UC_HOOK_CODE, on_notify, begin=NOTIFY, end=NOTIFY)
+    toasts2 = []
+
+    def cstr(ad):
+        return bytes(u.mem_read(ad, 32)).split(b"\0")[0].decode("latin-1")
+
+    def on_toast2(uc, ad, sz, ud):                # cl_toast2(lines[], n): CLYPS' block toast, its lines
+        sp = u.reg_read(er.eb.UC_M68K_REG_A7)
+        lines, n = rd(sp + 4, 4), rd(sp + 8, 4)
+        toasts2.append([cstr(rd(lines + 4 * i, 4)) for i in range(n)])
+    u.hook_add(er.eb.UC_HOOK_CODE, on_toast2, begin=cl["cl_toast2"], end=cl["cl_toast2"])
     tails = [0]
 
     def on_tail(uc, ad, sz, ud):                  # the UI loop's tail (cl_uitail's site): route A's key path?
@@ -297,11 +312,13 @@ def main(argv):
           "T3's load with its sound waits")
     check(len(notes) == len(n0), "no toast")
     make(act, 1, "WV")
-    n0 = toasts()
+    n0, n2 = toasts(), len(toasts2)
     ui_message()
     check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF, "the waiting load went")
     check(rec(act, 2) == r3 and pslice(2, P) == s3 and sigof(P, 2) is None, "T3 unchanged")
-    one_toast(n0, want, "MAX 2 MACHINES at once")
+    WANT = ["T3 LOAD CANCELLED", cstr(want)]
+    check(len(notes) == len(n0) and toasts2[n2:] == [WANT],
+          f"at once, exactly one toast, CLYPS' two lines ({toasts2[n2:]}, NOTIFY {len(notes) - len(n0)})")
     # ---- tick: the sequencer tick's net, a change no UI message has followed yet
     print("tick: T2 FLEX; T3's load waits; T2 a WAVE CF; cl_wguard(1)")
     make(act, 1, None)
@@ -309,16 +326,74 @@ def main(argv):
     check(rd(cl["cl_cue"] + 4, 2) != 0xFFFF, "T3's load waits again")
     make(act, 1, "WV")
     rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
-    n0 = toasts()
+    n0, n2 = toasts(), len(toasts2)
     u.reg_write(er.eb.UC_M68K_REG_D0, 1)
     main_call_r(cl["cl_wguard"])
     check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF and rd(cl["cl_wref"], 2) == 0x04,
           f"the tick dropped it, cl_wref = T3 (0x{rd(cl['cl_wref'], 2):x})")
-    check(len(notes) == len(n0), "no toast from the tick")
+    check(len(notes) == len(n0) and len(toasts2) == n2, "no toast from the tick")
     ui_message()
-    one_toast(n0, want, "its message at the next UI message")
+    check(len(notes) == len(n0) and toasts2[n2:] == [WANT],
+          f"its message at the next UI message: the same two lines ({toasts2[n2:]})")
     check(rd(cl["cl_wref"], 2) == 0 and rec(act, 2) == r3 and sigof(P, 2) is None, "cl_wref cleared, T3 unchanged")
     wr(RUNNING, 0, 4)
+    # ---- card: a FULL reload from the project (stopped) -- its flash, header and toast wait for the read and its
+    # check (cl_rqdef); refused, the limit's message alone (the author, 2026-12-05). Route A presses keys from the
+    # main task, so the job and its end would run INSIDE the press; on the unit the press is the UI task's own and
+    # its end is handled after it: the job's post (RL_JOBPOST) is held back during the press and made after it.
+    JOBPOST, held, hold = 0x40022778, [], [False]
+
+    def on_post(uc, ad, sz, ud):
+        if hold[0]:
+            sp = u.reg_read(er.eb.UC_M68K_REG_A7)
+            held.append(rd(sp + 4, 4))
+            u.reg_write(er.eb.UC_M68K_REG_PC, rd(sp, 4))
+            u.reg_write(er.eb.UC_M68K_REG_A7, sp + 4)
+    u.hook_add(er.eb.UC_HOOK_CODE, on_post, begin=JOBPOST, end=JOBPOST)
+
+    def card_press(code):
+        hold[0] = True
+        key(BANK, 1)
+        key(code, 1, settle=0)
+        hold[0] = False
+        at = (rd(cl["cl_rqdef"], 1), rd(cl["cl_hov"], 1), rd(cl["cl_flk"], 1), rd(cl["cl_ctoast"], 1), len(held))
+        while held:
+            main_call_r(JOBPOST, args=(held.pop(0),))
+        rt.run(ms=6000)
+        key(code, 0)
+        key(BANK, 0)
+        return at
+
+    def worker(fn, ms):
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        main_call_r(fn, budget=600000)
+        rt.run(ms=ms)
+    print("card ok: T3 an OCTA303 (P: T1 + T3); SAVE PROJECT; T3 FLEX; [BANK] + [TRACK 3]")
+    make(act, 1, None)
+    make(act, 2, "TB")
+    worker(0x40022850, 8000)                      # SAVE PROJECT
+    make(act, 2, None)
+    if rd(cl["cl_open"], 1) != 1:
+        opened()
+    tap(0x12)
+    n0, n2 = toasts(), len(toasts2)
+    at = card_press(0x12)
+    check(at == (1, 0, 0, 0, 1), f"at the press: no flash, header or toast; the read to come (cl_rqdef) {at}")
+    check(sigof(P, 2) == "TB", "T3 an OCTA303 again, from the card")
+    check(rd(cl["cl_rqdef"], 1) == 0 and rd(cl["cl_hov"], 1) == 4 and rd(cl["cl_flk"], 1) != 0,
+          "read and passed: the PROJ TRK FULL header and the slot flash now")
+    check(toasts2[n2:] == [["T3 FULL", "RELOADED FROM PROJ"]] and len(notes) == len(n0), f"... and its toast ({toasts2[n2:]})")
+    print("card refused: T3 FLEX, T2 a WAVE CF (P: T1 + T2); [BANK] + [TRACK 3] (the card's T3 an OCTA303: three)")
+    make(act, 2, None)
+    make(act, 1, "WV")
+    rt.run(ms=300)
+    n0, n2 = toasts(), len(toasts2)
+    at = card_press(0x12)
+    check(at[0] == 1 and at[1] != 4 and at[3] == 0, f"at the press: nothing shown {at}")
+    check(sigof(P, 2) is None and sigof(P, 1) == "WV", "T3 still FLEX")
+    one_toast(n0, want, "MAX 2 MACHINES")
+    check(rd(cl["cl_rqdef"], 1) == 0 and rd(cl["cl_hov"], 1) != 4 and rd(cl["cl_flk"], 1) == 0 and toasts2[n2:] == [],
+          f"no flash, no PROJ TRK FULL header, no card toast ({toasts2[n2:]})")
     shutil.rmtree(OCTABAM / tree, ignore_errors=True)
     print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
     return 1 if fails else 0
