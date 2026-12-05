@@ -42,6 +42,7 @@ import argparse, collections, os, pathlib, shutil, subprocess, sys, types
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OCTABAM = ROOT / "refs" / "octabam"
 SET_KEY, NOTIFY = 0x40031734, 0x4005A2B8
+UI_TAIL = 0x40062D1C                              # the UI task's message loop tail (cl_uitail)
 RUNNING = 0x800065B8                              # long: 1 while the transport runs (patch_clyps.s RUNNING)
 BLOB, BANKSTRIDE, PATSTRIDE, TRAC_A, PART_OFF, PARTSZ, SRAM_PART = 0x400E21E0, 0x9B340, 0x8ED8, 0x91A, 0x8ED80, 0x18B2, 0x100A4ECE
 PTN, BANK, YES, NO, FUNC, CUE = 0x2E, 0x2F, 0x31, 0x32, 0x2D, 0x2A
@@ -73,7 +74,7 @@ def main(argv):
     image = str(pathlib.Path(a.image).resolve())
     sy = syms(str(pathlib.Path(a.elf).resolve()))
     cl = {k: sy[k] for k in ("cl_bpno", "cl_cue", "cl_flk", "cl_grp", "cl_open", "cl_svalid", "cl_xc",
-                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax", "cl_cuef", "cl_wguard", "cl_wref")}
+                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait")}
     project = str(pathlib.Path(a.project).expanduser().resolve())
     loader = str(pathlib.Path(a.loader_elf).resolve()) if a.loader_elf else None
 
@@ -107,6 +108,21 @@ def main(argv):
     def on_notify(uc, ad, sz, ud):                # NOTIFY(text, duration): every toast, its text
         notes.append(rd(u.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4))
     u.hook_add(er.eb.UC_HOOK_CODE, on_notify, begin=NOTIFY, end=NOTIFY)
+    tails = [0]
+
+    def on_tail(uc, ad, sz, ud):                  # the UI loop's tail (cl_uitail's site): route A's key path?
+        tails[0] += 1
+    u.hook_add(er.eb.UC_HOOK_CODE, on_tail, begin=UI_TAIL, end=UI_TAIL)
+
+    def ui_message():
+        """a [FUNC] tap; route A's key events (set_key_state from main) may not pass the UI loop's tail: then
+        cl_mcwait is called as that tail calls it"""
+        t0 = tails[0]
+        tap(FUNC)
+        print(f"   (the UI loop's tail ran {tails[0] - t0}x for the tap)")
+        if tails[0] == t0:
+            rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+            main_call_r(cl["cl_mcwait"])
 
     def main_call_r(addr, args=(), budget=600000):
         sp0 = u.reg_read(er.eb.UC_M68K_REG_A7)
@@ -282,7 +298,7 @@ def main(argv):
     check(len(notes) == len(n0), "no toast")
     make(act, 1, "WV")
     n0 = toasts()
-    tap(FUNC)
+    ui_message()
     check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF, "the waiting load went")
     check(rec(act, 2) == r3 and pslice(2, P) == s3 and sigof(P, 2) is None, "T3 unchanged")
     one_toast(n0, want, "MAX 2 MACHINES at once")
@@ -299,7 +315,7 @@ def main(argv):
     check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF and rd(cl["cl_wref"], 2) == 0x04,
           f"the tick dropped it, cl_wref = T3 (0x{rd(cl['cl_wref'], 2):x})")
     check(len(notes) == len(n0), "no toast from the tick")
-    tap(FUNC)
+    ui_message()
     one_toast(n0, want, "its message at the next UI message")
     check(rd(cl["cl_wref"], 2) == 0 and rec(act, 2) == r3 and sigof(P, 2) is None, "cl_wref cleared, T3 unchanged")
     wr(RUNNING, 0, 4)
