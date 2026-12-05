@@ -91,8 +91,8 @@ DEFSYMS_BP = DEFSYMS + (("CL_BP", 1),)          # with BLACKPYRAMIDS_303 (select
 
 # ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
 # clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
-REFERENCE = (0x40A955E0, "38df5dc59af89c6ddffb1bfe857dc64a48dc6d9a47329dec7e2e9761d08c20b5")
-REFERENCE_BP = (0x40A955E0, "e73177e55dbd1529814f2cacc325059d8b610a09701e28b45d4d1fb74a1891ac")
+REFERENCE = (0x40A955E0, "326b09d105b73bfbc1099fc975fb591b8ea5accb4e8ed3f8fb863647ed5b73f6")
+REFERENCE_BP = (0x40A955E0, "9876a112d0afe0edc9cfc534c03837bdbff02a7be6719c47789d4d2346641d63")
 BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
 
 
