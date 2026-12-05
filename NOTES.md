@@ -41683,3 +41683,19 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
 - An earlier draft of the same change (not built for the unit): the Multi remembers the member it was last left on
   per side (cl_glast) and returns to it when brought back, so the active track is always a member while it shows.
 - Flash candidates unchanged: OBCLYPS10 (flashed), BC_CARD1 (not flashed).
+
+## 2026-12-05 (`clyps-port`, CLYPS) — Multi brought back: a member stays, a non-member goes to where the Multi was left (OBCLYPS12, BC_MULTI2; NOT flashed)
+
+- The author's rule after the roll-back: no automatic move of the active track, except while building a Multi, or
+  when the Multi is brought back with the active track on a non-member -- then to the correct member. 23ae466:
+  `cl_glast` (audio, MIDI) = the member last active while the Multi showed, set at the UI tail (`ut_pat`: [CUE] up
+  `cl_gtail`, held `cl_gmark`) and at the [CUE] press that brings it back (`cl_gtail`: a member stays and is
+  remembered -- one moved to with the Multi hidden or Clyps closed too; a non-member -> `cl_grest`: cl_glast's member
+  on this side, else the newest, `cl_gview`). A fresh Multi clears it. The audio/MIDI side switch with the Multi
+  showing uses the same rule. Before: a non-member went to the newest member (the last TRACK added); a member already
+  stayed (code reading; route A cannot run the tail). Regression: check_clyps_machines --mode all on OBCLYPS12 and onepercore on BC_MULTI2 ALL GOOD.
+- Route A `tools/check_clyps_multi_last.py` (calls the tail's step after each key) ALL GOOD on standalone CLYPS and
+  V1.8BC. octabam references 5b4f6b0: 41,804 B b93cf62c… / BP 42,012 B 4f6127ea…; verify_dram_boot PASS for
+  clyps-machines and clyps-bp.
+- Test images, NOT flashed: OBCLYPS12 syx 7b47b0c2… (supersedes OBCLYPS10), BC_MULTI2 (KYOTI V1.8BC) syx 123a6a27…
+  (supersedes BC_CARD1; carries its card / waiting-load changes).
