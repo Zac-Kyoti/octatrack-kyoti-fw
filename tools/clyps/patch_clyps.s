@@ -3359,11 +3359,30 @@ eb_l:
 | (cl_bpno = 1). The question is BLACKPYRAMIDS_303's: BP_CLASH = its bp_refuse_load(dst, src[8], tracks), dst
 | the playing pattern's Part, src[t] the Part t's slice comes from -- this load's, or a FULL load still cued
 | for t -- else 0. Keeps d2-d7/a2-a6.
+| The waiting loads (2026-12-04, cl_mcwait / cl_wguard): d1 = -2 asks again for every FULL load still cued (its
+| tracks are "this load", d0 unused; cl_bpno untouched); -3 the same from the sequencer tick: no toast (octabam's
+| limits only, the message kept in cl_mcmsg; BLACKPYRAMIDS_303's net repairs its own after the landing) and its
+| own sources buffer (cl_bpsv2: the tick may preempt a press's question halfway).
 cl_bpgate:
-    lea     -16(%sp),%sp
-    movem.l %d2-%d5,(%sp)
+    lea     -20(%sp),%sp
+    movem.l %d2-%d5/%a2,(%sp)
     move.l  %d0,%d5                     | d5 = the tracks
-    move.l  %d1,%d4                     | d4 = the code, or -1
+    move.l  %d1,%d4                     | d4 = the code, or -1 / -2 / -3
+    lea     cl_bpsv,%a2                 | a2 = the sources
+    cmpi.l  #-2,%d4
+    bgt.b   bg_nw
+    bne.b   bg_w3
+    jsr     cl_wfull                    | the waiting loads: their tracks
+    move.l  %d0,%d5
+    bra.b   bg_m
+bg_w3:
+.ifdef CL_OCTABAM
+    lea     cl_bpsv2,%a2
+.endif
+    jsr     cl_wfull
+    move.l  %d0,%d5
+    bra.b   bg_m
+bg_nw:
     cmpi.l  #-1,%d4
     bne.b   bg_m
     moveq   #0,%d5                      | cl_exec: its targets
@@ -3383,6 +3402,8 @@ bg_l:
     moveq   #0,%d0                      | its source: none
     btst    %d3,%d5
     beq.b   bg_cue
+    cmpi.l  #-2,%d4
+    ble.b   bg_cue                      | the waiting loads: each its cue's
     move.l  %d4,%d2
     cmpi.l  #-1,%d2
     bne.b   bg_c
@@ -3406,8 +3427,7 @@ bg_cue:                                 | not in this load: a FULL load of t sti
     beq.b   bg_set
     jsr     cl_bpsrc
 bg_set:
-    lea     cl_bpsv,%a0
-    move.l  %d0,(%a0,%d3.l*4)
+    move.l  %d0,(%a2,%d3.l*4)
     addq.l  #1,%d3
     moveq   #8,%d0
     cmp.l   %d3,%d0
@@ -3419,30 +3439,208 @@ bg_set:
     movea.l #BLOB,%a1
     jsr     cl_partin                   | a0 = the playing pattern's Part
 .ifdef CL_OCTABAM
-    move.l  %a0,%d4                     | (d4 is free now) the Part, for cl_mcgate
+    move.l  %a0,%d3                     | (d3 is free now) the Part, for cl_mcgate
 .endif
 .ifdef BP_CLASH
+    moveq   #0,%d0
+    cmpi.l  #-3,%d4
+    beq.b   bg_nbp                      | the tick: no BLACKPYRAMIDS_303 question (its toast)
     move.l  %d5,-(%sp)
-    pea     cl_bpsv
+    move.l  %a2,-(%sp)
     move.l  %a0,-(%sp)
     jsr     BP_CLASH                    | 1 = refused (its toast shown)
     lea     12(%sp),%sp
+bg_nbp:
 .else
     moveq   #0,%d0
 .endif
 .ifdef CL_OCTABAM
     tst.l   %d0
     bne.b   bg_no                       | BLACKPYRAMIDS_303 refused it: one toast
-    movea.l %d4,%a0
+    movea.l %d3,%a0
+    movea.l %a2,%a1
+    moveq   #0,%d1
+    cmpi.l  #-3,%d4
+    bne.b   bg_mq
+    moveq   #1,%d1                      | the tick: quiet
+bg_mq:
     move.l  %d5,%d0
-    jsr     cl_mcgate                   | 1 = refused (its toast shown)
+    jsr     cl_mcgate                   | 1 = refused (its toast shown, or kept: cl_mcmsg)
 bg_no:
 .endif
+    cmpi.l  #-2,%d4
+    ble.b   bg_nno                      | the waiting loads: cl_bpno is the presses'
     move.b  %d0,cl_bpno
+bg_nno:
     eori.l  #1,%d0
-    movem.l (%sp),%d2-%d5
-    lea     16(%sp),%sp
+    movem.l (%sp),%d2-%d5/%a2
+    lea     20(%sp),%sp
     rts
+
+| ---------------------------------------------------------------- the waiting loads (the author, 2026-12-04)
+| A load with its sound is asked at its press (cl_bpgate). One that waits -- DIRECT JUMP off: for the pattern
+| change -- can meet a Part that changed meanwhile: a machine chosen in the list, a paste. Landing anyway could
+| leave the Part past a machine's limit (CX OSC past its count can freeze the unit). So the waiting loads with
+| their sound are asked again, all together, as one load:
+|  * cl_mcwait, the UI tail after every UI message (the moment the Part changed): refused -> every one of them
+|    goes, sequences too (refused whole), with the limit's message at once, and no CUE CANCELLED;
+|  * cl_wguard (octabam), the sequencer tick, before any of them can land: the net under that (a change the UI
+|    tail has not seen yet). Refused -> they go the same way; the message waits for the UI tail (cl_wref).
+| cl_wfull -> d0 = the audio tracks with a load with its sound waiting (bit t). Uses d0-d1/a0-a1.
+cl_wfull:
+    move.l  %d2,-(%sp)
+    moveq   #0,%d0
+    moveq   #0,%d1
+    lea     cl_cue,%a0
+    lea     cl_cuef,%a1
+wf_l:
+    move.w  (%a0)+,%d2
+    cmpi.w  #-1,%d2
+    beq.b   wf_n
+    tst.b   (%a1,%d1.l)
+    beq.b   wf_n
+    bset    %d1,%d0
+wf_n:
+    addq.l  #1,%d1
+    cmpi.l  #8,%d1
+    bne.b   wf_l
+    move.l  (%sp)+,%d2
+    rts
+| cl_wdrop (d0 = tracks): their cues go (a together landing whole: every member, its flags), masked as cl_cancel
+| (the tick preempts the UI task) -> d0 = the tracks that went. Uses d0-d1/a0-a1.
+cl_wdrop:
+    lea     -8(%sp),%sp
+    movem.l %d2-%d3,(%sp)
+    moveq   #0,%d1
+    move.w  cl_tog,%d1
+    move.l  %d1,%d2
+    and.l   %d0,%d2
+    beq.b   wd_nt
+    or.l    %d1,%d0                     | one member: the whole together landing
+wd_nt:
+    move.l  %d0,%d3                     | d3 = the tracks
+    move.w  %sr,%d2
+    move.w  #0x2700,%sr
+    lea     cl_cue,%a0
+    lea     cl_arm,%a1
+    moveq   #0,%d1
+wd_l:
+    btst    %d1,%d3
+    beq.b   wd_n
+    move.w  #0xffff,(%a0)
+    clr.b   (%a1)
+wd_n:
+    addq.l  #2,%a0
+    addq.l  #1,%a1
+    addq.l  #1,%d1
+    cmpi.l  #16,%d1
+    bne.b   wd_l
+    moveq   #0,%d1
+    move.w  cl_tog,%d1
+    and.l   %d3,%d1
+    beq.b   wd_ntg
+    clr.w   cl_tog
+    clr.b   cl_togr
+    clr.b   cl_togp
+    clr.b   cl_lnkp
+    clr.b   cl_lnkon
+    clr.b   cl_pwhole
+wd_ntg:
+    move.w  %d2,%sr
+    jsr     cl_count
+    move.l  %d3,%d0
+    movem.l (%sp),%d2-%d3
+    lea     8(%sp),%sp
+    rts
+| cl_mcwait (the UI tail, after every UI message). Keeps d2-d7/a2-a6.
+cl_mcwait:
+    lea     -8(%sp),%sp
+    movem.l %d2-%d3,(%sp)
+.ifdef CL_OCTABAM
+    moveq   #0,%d3
+    move.w  cl_wref,%d3                 | the sequencer tick refused these (cl_wguard): its message now
+    beq.b   mw_ui
+    clr.w   cl_wref
+    pea     TOAST_DUR
+    move.l  cl_mcmsg,-(%sp)
+    jsr     TOAST
+    addq.l  #8,%sp
+    bra.b   mw_book
+mw_ui:
+.endif
+    jsr     cl_wfull
+    tst.l   %d0
+    beq.b   mw_out                      | nothing waits with its sound
+    moveq   #-2,%d1
+    jsr     cl_bpgate                   | refused: its toast shown
+    tst.l   %d0
+    bne.b   mw_out
+    jsr     cl_wfull
+    jsr     cl_wdrop
+    move.l  %d0,%d3
+mw_book:
+    tst.b   cl_unew                     | the load whose cues these were is no undo (it never landed), as
+    beq.b   mw_nun                      | cl_cancel: the undo stays the one before
+    moveq   #0,%d0
+    move.w  cl_ucm,%d0
+    beq.b   mw_nun
+    and.l   %d3,%d0
+    cmp.w   cl_ucm,%d0
+    bne.b   mw_nun
+    clr.b   cl_unew
+    clr.b   cl_uchg
+mw_nun:
+    tst.b   cl_open
+    beq.b   mw_out
+    jsr     cl_refresh
+mw_out:
+    movem.l (%sp),%d2-%d3
+    lea     8(%sp),%sp
+    rts
+.ifdef CL_OCTABAM
+| cl_wguard (the sequencer tick; d0 = 1 at the master wrap, where every cue lands; 0 in phase D, where the armed
+| ones and a together landing's land): before any of the waiting loads with their sound can land, asked again,
+| quietly (cl_bpgate -3). Refused -> they all go (cl_wdrop), the UI tail shows the message (cl_wref). Keeps
+| d2-d7/a2-a6.
+cl_wguard:
+    lea     -8(%sp),%sp
+    movem.l %d2-%d3,(%sp)
+    move.l  %d0,%d2
+    jsr     cl_wfull
+    move.l  %d0,%d3                     | d3 = the waiting loads with their sound
+    beq.b   wg_out
+    tst.l   %d2
+    bne.b   wg_ask                      | the wrap: every one lands
+    moveq   #0,%d0                      | phase D: only the armed and a together landing's can land now
+    move.w  cl_tog,%d0
+    lea     cl_arm,%a0
+    moveq   #0,%d1
+wg_a:
+    tst.b   (%a0,%d1.l)
+    beq.b   wg_an
+    bset    %d1,%d0
+wg_an:
+    addq.l  #1,%d1
+    cmpi.l  #8,%d1
+    bne.b   wg_a
+    and.l   %d3,%d0
+    beq.b   wg_out
+wg_ask:
+    moveq   #-3,%d1
+    jsr     cl_bpgate
+    tst.l   %d0
+    bne.b   wg_out
+    move.l  %d3,%d0
+    jsr     cl_wdrop
+    moveq   #0,%d1
+    move.w  cl_wref,%d1
+    or.l    %d0,%d1
+    move.w  %d1,cl_wref
+wg_out:
+    movem.l (%sp),%d2-%d3
+    lea     8(%sp),%sp
+    rts
+.endif
 
 .ifdef CL_OCTABAM
 | ---------------------------------------------------------------- octabam: the machines' limits
@@ -3453,24 +3651,26 @@ bg_no:
 | tracks bring a machine and leave the Part past that machine's limit (counting FULL loads still cued) is
 | refused whole, with the message that machine's list shows: MAX 2 MACHINES (MAX 2 OCTA-303 with OCTA303
 | alone) or CX OSC: N MAX. The machines are weak references the runtime link binds (0: not in the remix).
-| cl_mcgate (a0 = the playing pattern's Part, d0 = this load's tracks; cl_bpsv the sources) -> d0 = 1
-| refused (the toast shown), else 0. Keeps d2-d7/a2-a6.
+| cl_mcgate (a0 = the playing pattern's Part, d0 = this load's tracks, a1 = the sources (cl_bpsv / cl_bpsv2),
+| d1 = 1 quiet: the message kept in cl_mcmsg, no toast) -> d0 = 1 refused (the toast shown), else 0. Keeps
+| d2-d7/a2-a6.
     .equ    CL_MCMAX, 2                 | HOOKS' MC_LIMIT (OCTA303's O3_MAX, WAVE CF's WC_MAX alone)
     .equ    SIG_TB,   0x544201          | OCTA303: 'T' 'B' 1
     .equ    SIG_WV,   0x575601          | WAVE CF: 'W' 'V' 1
     .equ    SIG_CX,   0x435801          | CX OSC:  'C' 'X' 1
 cl_mcgate:
-    lea     -28(%sp),%sp
-    movem.l %d2-%d7/%a2,(%sp)
+    lea     -36(%sp),%sp
+    movem.l %d2-%d7/%a2-%a4,(%sp)
     movea.l %a0,%a2                     | a2 = the Part the loads land in
+    movea.l %a1,%a3                     | a3 = the sources
+    movea.l %d1,%a4                     | a4 = quiet
     move.l  %d0,%d7                     | d7 = this load's tracks
     moveq   #0,%d2                      | d2 = the machines the Part will hold (OCTA303 / WAVE CF / CX OSC)
     moveq   #0,%d3                      | d3 = its CX OSC tracks
     moveq   #0,%d4                      | d4 = bit 0: this load brings an OCTA303 / WAVE CF; bit 1: a CX OSC
     moveq   #0,%d5                      | d5 = t
 mg_l:
-    lea     cl_bpsv,%a0
-    move.l  (%a0,%d5.l*4),%d6           | d6 = the Part t's slice comes from (0: its own)
+    move.l  (%a3,%d5.l*4),%d6           | d6 = the Part t's slice comes from (0: its own)
     movea.l %a2,%a0
     tst.l   %d6
     beq.b   mg_p
@@ -3540,17 +3740,23 @@ mg_fm:
     move.b  %d0,cl_s_cxmax+8            | its number, as its own message prints it
     lea     cl_s_cxmax,%a0
 mg_toast:
+    move.l  %a4,%d0
+    beq.b   mg_show
+    move.l  %a0,cl_mcmsg                | quiet (the sequencer tick): the UI tail shows it (cl_mcwait)
+    bra.b   mg_ref
+mg_show:
     pea     TOAST_DUR
     move.l  %a0,-(%sp)
     jsr     TOAST
     addq.l  #8,%sp
+mg_ref:
     moveq   #1,%d0
     bra.b   mg_out
 mg_ok:
     moveq   #0,%d0
 mg_out:
-    movem.l (%sp),%d2-%d7/%a2
-    lea     28(%sp),%sp
+    movem.l (%sp),%d2-%d7/%a2-%a4
+    lea     36(%sp),%sp
     rts
 
 | cl_mcsig (a0 = a Part, d0 = t) -> d0 = the signature t's machine bytes carry (three bytes), 0 when t is not
@@ -7213,6 +7419,10 @@ la_armn:
 | boundary -- at the boundary itself the old event's fire time and the sample clock are a frame apart on the
 | unit, so the purge sometimes left it (that step played old, with the new slice already published).
 la_tracks:
+.ifdef CL_OCTABAM
+    moveq   #0,%d0                      | 2026-12-04: the waiting loads with their sound asked again first
+    jsr     cl_wguard
+.endif
     addq.l  #2,%d7                      | d7 = t' of the NEXT tick (signed): the boundary a landing now aims at
     tst.w   cl_cdm
     beq.b   la_ncd
@@ -7322,6 +7532,10 @@ cl_wrap:
     move.b  PEND_BANK,%d0
     cmp.b   PLAY_BANK,%d0
     bne.w   wr_drop
+.ifdef CL_OCTABAM
+    moveq   #1,%d0                      | 2026-12-04: the waiting loads with their sound asked again first
+    jsr     cl_wguard
+.endif
     tst.w   cl_tog                      | a together landing at the wrap: its trailer first
     beq.b   wr_nt
     jsr     cl_togpre
@@ -8701,6 +8915,9 @@ cn_n:
 cl_uitail:
 .ifdef BP_UITAIL
     jsr     BP_UITAIL                   | KYOTI V1.8BC: BLACKPYRAMIDS_303's net first (the site is ours: SUPERSEDE)
+.endif
+.ifdef CL_GATE
+    jsr     cl_mcwait                   | 2026-12-04: a waiting load with its sound the Part can no longer take
 .endif
     clr.b   cl_dpend                    | CL39c: the UI tick may post again
     jsr     cl_hrel                     | CL47 (the user, 2026-11-24): a chord let go ends its toast and header
@@ -11394,6 +11611,10 @@ cl_bpsv:    .space 32                   | cl_bpgate: each audio track's source P
 cl_bpno:    .byte 0                     | cl_bpgate refused the last load
 .endif
 .ifdef CL_OCTABAM
+            .align 2
+cl_bpsv2:   .space 32                   | cl_bpgate -3 (the sequencer tick, cl_wguard): its own sources
+cl_mcmsg:   .long 0                     | cl_mcgate quiet: the refused limit's message (cl_mcwait shows it)
+cl_wref:    .word 0                     | cl_wguard: the tracks whose waiting loads the tick refused
 cl_s_mc2m:  .asciz "MAX 2 MACHINES"         | cl_mcgate: the machine lists' own messages
 cl_s_mc2o:  .asciz "MAX 2 OCTA-303"
 cl_s_cxmax: .asciz "CX OSC: 6 MAX"          | (+8: the limit, written from ml_limits)

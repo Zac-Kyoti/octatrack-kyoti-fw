@@ -23,6 +23,11 @@ edited.
   temp      outside CLYPS: T6 a WAVE CF, TRACK 6 + [YES]; T6 FLEX again and T7 an OCTA303 (T1, T5, T7: the fixture
             already holds three, the gate only refuses a load that brings one); TRACK 6 + [NO] (the temp reload,
             FULL): refused -- T6 stays FLEX, no TEMP TRK RELOADED, ONE toast
+  wait      the transport marked running (RUNNING = 1; route A runs no sequencer, so a load waits): P holds T1 only;
+            T3, [FUNC] + trig q waits (no toast); T2 made a WAVE CF in RAM as the list's commit would; the next UI
+            message (a [FUNC] tap): the waiting load goes (cl_mcwait), T3 unchanged, ONE toast MAX 2 MACHINES
+  tick      T2 FLEX, T3's load waits again; T2 a WAVE CF; cl_wguard(1) called as the wrap calls it (before any UI
+            message): the load goes, cl_wref = T3, no toast from the tick; the next UI message shows it, ONE toast
 --mode o3 (CLYPS + OCTA303 alone): single only, the toast MAX 2 OCTA-303.
 --mode none (remixes/test/clyps: no machine): single only, it LANDS with no toast (the weak references are 0).
 
@@ -37,6 +42,7 @@ import argparse, collections, os, pathlib, shutil, subprocess, sys, types
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OCTABAM = ROOT / "refs" / "octabam"
 SET_KEY, NOTIFY = 0x40031734, 0x4005A2B8
+RUNNING = 0x800065B8                              # long: 1 while the transport runs (patch_clyps.s RUNNING)
 BLOB, BANKSTRIDE, PATSTRIDE, TRAC_A, PART_OFF, PARTSZ, SRAM_PART = 0x400E21E0, 0x9B340, 0x8ED8, 0x91A, 0x8ED80, 0x18B2, 0x100A4ECE
 PTN, BANK, YES, NO, FUNC, CUE = 0x2E, 0x2F, 0x31, 0x32, 0x2D, 0x2A
 SIG = {"TB": b"TB\x01", "WV": b"WV\x01", "CX": b"CX\x01"}
@@ -67,7 +73,7 @@ def main(argv):
     image = str(pathlib.Path(a.image).resolve())
     sy = syms(str(pathlib.Path(a.elf).resolve()))
     cl = {k: sy[k] for k in ("cl_bpno", "cl_cue", "cl_flk", "cl_grp", "cl_open", "cl_svalid", "cl_xc",
-                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax")}
+                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax", "cl_cuef", "cl_wguard", "cl_wref")}
     project = str(pathlib.Path(a.project).expanduser().resolve())
     loader = str(pathlib.Path(a.loader_elf).resolve()) if a.loader_elf else None
 
@@ -262,6 +268,41 @@ def main(argv):
     key(0x15, 1); tap(NO); key(0x15, 0)
     check(rec(act, 5) == r6 and pslice(5, P) == s6 and sigof(P, 5) is None, "T6 unchanged (FLEX)")
     one_toast(n0, want, "the temp reload (no TEMP TRK RELOADED)")
+    # ---- wait: a load with its sound waits; a machine chosen in the list meanwhile
+    print("wait: running; T3, [FUNC] + trig q waits; T2 a WAVE CF (the list); the next UI message")
+    for t in (1, 4, 6):
+        make(act, t, None)                        # P: T1 only
+    wr(RUNNING, 1, 4)
+    check(opened(), "Clyps open")
+    tap(0x12)
+    r3, s3, n0 = rec(act, 2), pslice(2, P), toasts()
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(rd(cl["cl_cue"] + 4, 2) != 0xFFFF and rd(cl["cl_cuef"] + 2, 1) == 1 and rec(act, 2) == r3,
+          "T3's load with its sound waits")
+    check(len(notes) == len(n0), "no toast")
+    make(act, 1, "WV")
+    n0 = toasts()
+    tap(FUNC)
+    check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF, "the waiting load went")
+    check(rec(act, 2) == r3 and pslice(2, P) == s3 and sigof(P, 2) is None, "T3 unchanged")
+    one_toast(n0, want, "MAX 2 MACHINES at once")
+    # ---- tick: the sequencer tick's net, a change no UI message has followed yet
+    print("tick: T2 FLEX; T3's load waits; T2 a WAVE CF; cl_wguard(1)")
+    make(act, 1, None)
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(rd(cl["cl_cue"] + 4, 2) != 0xFFFF, "T3's load waits again")
+    make(act, 1, "WV")
+    rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+    n0 = toasts()
+    u.reg_write(er.eb.UC_M68K_REG_D0, 1)
+    main_call_r(cl["cl_wguard"])
+    check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF and rd(cl["cl_wref"], 2) == 0x04,
+          f"the tick dropped it, cl_wref = T3 (0x{rd(cl['cl_wref'], 2):x})")
+    check(len(notes) == len(n0), "no toast from the tick")
+    tap(FUNC)
+    one_toast(n0, want, "its message at the next UI message")
+    check(rd(cl["cl_wref"], 2) == 0 and rec(act, 2) == r3 and sigof(P, 2) is None, "cl_wref cleared, T3 unchanged")
+    wr(RUNNING, 0, 4)
     shutil.rmtree(OCTABAM / tree, ignore_errors=True)
     print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
     return 1 if fails else 0
