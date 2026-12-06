@@ -75,6 +75,14 @@ updated accordingly (a total of 256 sequences are available per track per projec
 - **FULL** (hold [FUNC]) also brings the sound the sequence was made with: that track's machine, sample, levels,
   FX and settings from the source pattern's Part.
 
+**Machine limits.** Some machines allow only so many per Part: in KYOTI V1.8BC, one BLKPYRAMD per DSP core (T1–4 and
+T5–8), and in octabam builds the machine modules' own limits. A FULL load that would go past one is refused with that
+machine's own message (`ONE 303 PER CORE!`, `MAX 2 MACHINES`, …), and nothing changes. A load from the card is checked
+once the card has been read, so its toast and header come just after that read; a refused one shows only the
+machine's message. If a load is waiting for its cue and you pick a machine in the meantime that leaves no room
+for it, the waiting load is cancelled: `T3 LOAD CANCELLED` (several: `2 LOADS CANCELLED`) over the machine's message.
+The machine you picked stays.
+
 **Cued or legato.** This decides *when* you hear a change.
 - **Cued** is stock's own timing. Bringing in something new works like a stock pattern change: it respects the
   CHAIN AFTER settings.
@@ -424,6 +432,9 @@ A Multi group lets one gesture load several tracks, each with its own clip or al
   Holding [CUE], or using it with another key, never hides it. [NO] hides it too, and Clyps stays open; the next
   [NO] closes Clyps. A hidden Multi is remembered for the next time you open Clyps. A project load or
   power-off forgets the Multi.
+- **Bringing it back:** the active track stays where you are when you're on a member, even one you moved to while
+  the Multi was hidden or Clyps was closed. If you're on a track outside the Multi, it goes back to the member you
+  last had it on. The active track only moves by itself while you build a Multi, or in that one case.
 - **Note:** [CUE] held with no members loads nothing.
 
 ## 8. Banks, patterns and Direct Jump Kyoti
