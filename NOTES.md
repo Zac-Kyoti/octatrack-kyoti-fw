@@ -41704,3 +41704,18 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   alone; allowed card reload's toast / header / flash after the read; waiting load refused with "T2 LOAD CANCELLED" /
   "ONE 303 PER CORE!" (T1's pick stays, T2 stays FLEX); allowed waiting load lands; Multi re-entry -> T3. All pass.
   Not promoted yet (awaiting the author's word).
+
+## 2026-12-05 (`clyps-port`, CLYPS) — machine limits, refused loads, Multi re-entry PROMOTED FINAL; octabam #1353 re-pinned
+
+- The author: "Yes, promote to final" (after OBCLYPS12 and BC_MULTI2 passed on the unit). Re-pinned (mainos): CLYPS
+  `590c59cc…` (syx `ec2c024f…`), V1.8C `db09ff4b…` (syx `4f5e1114…`), V1.8BC `62f33ac8…` (syx `123a6a27…` =
+  BC_MULTI2, flashed); V1.8 rebuilt byte-identical. Published main e3a40c7 (+ manual 96ec8dc, manifest docstring
+  e78416c); the main checkout's out/ carries the three new finals (hashes checked against kyoti_status).
+- Manual: a "Machine limits" paragraph (refused FULL loads, card feedback after the read, LOAD CANCELLED) and
+  "Bringing it back" for the Multi.
+- octabam PR sambanks/octabam#1353: CLYPS mount -> `e78416c`, rebased onto `ad1523f2` (THIRD_PARTY conflict: main had
+  moved VARISPEED to `3cec1cf`, kept), usage page "Machine limits" + the waiting message + card check, test remix
+  `clyps-machines` + its selftest row, a second Evidence (CLYPS-MC 12, 2026-12-05). Gates on the rebased tree: make bus
+  clyps / clyps-bp / clyps-machines / hooks-clyps (41,804 / 42,012 B match), make docs (no change), verify-docs 127 /
+  172 / 0, selftest OK, verify_hooks 84 pass, verify_dram_boot clyps-bp + clyps-machines PASS, mkdocs --strict OK.
+  Head 25aab2d3, still DRAFT; CI not started yet (ready only on the author's word).
