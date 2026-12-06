@@ -41699,3 +41699,8 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   clyps-machines and clyps-bp.
 - Test images, NOT flashed: OBCLYPS12 syx 7b47b0c2… (supersedes OBCLYPS10), BC_MULTI2 (KYOTI V1.8BC) syx 123a6a27…
   (supersedes BC_CARD1; carries its card / waiting-load changes).
+- **Hardware (an MKI), 2026-12-05:** OBCLYPS12 -- the Multi re-entry steps pass (non-member -> where the Multi was
+  left, a member stays, Clyps closed both ways). BC_MULTI2 (V1.8BC) -- refused card reload shows ONE 303 PER CORE!
+  alone; allowed card reload's toast / header / flash after the read; waiting load refused with "T2 LOAD CANCELLED" /
+  "ONE 303 PER CORE!" (T1's pick stays, T2 stays FLEX); allowed waiting load lands; Multi re-entry -> T3. All pass.
+  Not promoted yet (awaiting the author's word).
