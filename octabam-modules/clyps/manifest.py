@@ -44,9 +44,12 @@ message that machine's list shows (MAX 2 MACHINES, MAX 2 OCTA-303 with OCTA303 a
 its own tracks bring a machine past a limit. Which machines the remix has is read from weak references to
 their globals (o3_validate, wc_validate, fm_validate, ml_limits), so one unit serves every selection.
 A load with its sound that waits for the pattern change is asked again with every other waiting one: at the UI
-loop's tail after each message (cl_mcwait: the moment the Part changed, the limit's message at once) and in the
+loop's tail after each message (cl_mcwait: the moment the Part changed, the message at once) and in the
 sequencer tick before any of them can land (cl_wguard, the message at the next tail; BLACKPYRAMIDS_303's rule
-there too, cl_bpq). Refused, all of them go, before a step of them sounds.
+there too, cl_bpq). Refused, all of them go, before a step of them sounds; the message is CLYPS' own two lines
+(cl_wmsg): "T3 LOAD CANCELLED" (several: "2 LOADS CANCELLED") over the limit's message. A reload with its sound
+from the card is checked once the card has been read (cl_rqarm); with a limit in the remix its toast, header
+and flash wait for that check (cl_rqdef), so a refused one shows the limit's message alone.
 
 The standalone image is tools/build_clyps.py (CLYPS with DIRECT JUMP KYOTI built in), and KYOTI
 V1.8C / V1.8BC carry the same code. reference.py prints this unit's reference and checks REFERENCE.
