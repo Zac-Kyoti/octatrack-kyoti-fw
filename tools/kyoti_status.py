@@ -63,11 +63,11 @@ FINAL = {
         "mainos_varispeed_emus.bin":                         "d6fa45429aaadfb97de96b3846f0e4cbd376fd03b4ff70a602034e5480f36594",
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
-    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI, the author 2026-12-03
+    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05
         "mainos_kyoti_v1.8.bin":                             "a41d9975bcb6c3d97ef63b7144460eeb90946499ac3c5f40eff75ffaefc3f111",
-        "mainos_kyoti_v1.8c.bin":                            "d864407a4f02f89674b0e601900e2e7efdbff6307cea4344d60e4f9c9cf6ffd4",
-        "mainos_clyps.bin":                                  "96a216b7147b8e55848a8b3f67f5ec84f12794292f88d6c898e2c5e1ecac4ab1",
-        "mainos_kyoti_v1.8bc.bin":                           "b4e53ac7d158f89b57b8ff80855e19b26334319da84eeeee4223a76d51928686",
+        "mainos_kyoti_v1.8c.bin":                            "db09ff4b70b1998acf3ad2f7cb873f6e3ac1d8cdf65c5e41d729f6974a40416f",
+        "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
+        "mainos_kyoti_v1.8bc.bin":                           "62f33ac88add2db1cad260885beca60a200458fa1d0daaff210c1530150d8123",
     },
     "build_blackpyramids_303.py":          "06fc1d3f76640756511f15ea17481e03247d7e908b79547a0c8867707266cf74",
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",

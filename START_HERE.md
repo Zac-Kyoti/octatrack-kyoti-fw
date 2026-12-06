@@ -158,6 +158,10 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-05: CLYPS machine limits / refused loads / Multi re-entry PROMOTED FINAL** (the author's word, after
+  `OBCLYPS12` and V1.8BC `BC_MULTI2` passed on the unit). Re-pinned (mainos): CLYPS `590c59cc…`, V1.8C `db09ff4b…`,
+  V1.8BC `62f33ac8…` (= BC_MULTI2); V1.8 unchanged. octabam references 41,804 B / BP 42,012 B; TEMPORARY build guard
+  CHECKED_MACHINES until MACHINES has an admit hook (sambanks/octabam#1364). PR #1353 re-pinned. NOTES 2026-12-05.
 - **2026-12-03: CLYPS C2-AG..AI PROMOTED FINAL + the octabam form** (the author's word, after the octabam form
   `OBCLYPS5` passed on the unit). A new project is a clean slate (no names, no temp saves); temp saves are never filled
   for you; SAVE AS NEW retakes the originals; a save's retake redraws an open view; a lone [NO] hides a showing Multi

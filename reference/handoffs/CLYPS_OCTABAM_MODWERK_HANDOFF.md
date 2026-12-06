@@ -34,13 +34,13 @@ Parts of it keep their own case: "Clyps View", the Clyps manual, and so on. The 
    The user says it is not. Check what happened with `gh` as Zac-Kyoti (`gh auth status` first; never the
    personal account), fix START_HERE §6, and note it in NOTES.
 
-## 1. What CLYPS is today (all FINAL; CLYPS 2 main `ce499b4`, re-promoted with C2-AG..AI 2026-12-03)
+## 1. What CLYPS is today (all FINAL; CLYPS 2 main `ce499b4`, re-promoted with C2-AG..AI 2026-12-03 and machine limits + Multi re-entry 2026-12-05)
 
 | Image | Builder | mainos pin | Contents |
 |---|---|---|---|
-| CLYPS | `build_kyoti.py --clyps-standalone` (via `build_clyps.py`) | `96a216b7…` | CLYPS + DIRECT_JUMP_KYOTI + BATCH_BUGFIXES |
-| KYOTI V1.8C | `build_kyoti.py --clyps` | `d864407a…` | KYOTI + CLYPS |
-| KYOTI V1.8BC | `build_kyoti.py --clyps-bp` | `b4e53ac7…` | V1.8C + BLACKPYRAMIDS_303 (flashed, HW-confirmed MKI) |
+| CLYPS | `build_kyoti.py --clyps-standalone` (via `build_clyps.py`) | `590c59cc…` | CLYPS + DIRECT_JUMP_KYOTI + BATCH_BUGFIXES |
+| KYOTI V1.8C | `build_kyoti.py --clyps` | `db09ff4b…` | KYOTI + CLYPS |
+| KYOTI V1.8BC | `build_kyoti.py --clyps-bp` | `62f33ac8…` | V1.8C + BLACKPYRAMIDS_303 (flashed, HW-confirmed MKI) |
 
 - **Sources:** `tools/clyps/patch_clyps.s` and `tools/clyps/clyps_reload.s`.
 - **Scopes:** `reference/handoffs/CLYPS_SCOPE.md` and `CLYPS_2_SCOPE.md`.

@@ -140,6 +140,17 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-05, CLYPS machine limits, refused loads, Multi re-entry (the author's word, after
+  `OBCLYPS12` and `BC_MULTI2` passed on the unit):** CLYPS, KYOTI V1.8C and V1.8BC. In builds with a machine limit
+  (V1.8BC, octabam machine modules) a FULL load past it is refused with the machine's message; a card reload's toast,
+  header and flash come after its read (a refused one shows the message alone); a waiting load that loses its room
+  is cancelled with `T3 LOAD CANCELLED` / `N LOADS CANCELLED` over the machine's message. A Multi brought back keeps
+  a member active track, and moves a non-member to the member it was last left on. What was confirmed on the unit (an
+  MKI): `OBCLYPS12` (octabam, CLYPS + OCTA303 / WAVE CF / CX OSC): refused / allowed card reloads, waiting loads
+  cancelled (one and two), the staged-copy refusal, Multi re-entry; V1.8BC = `BC_MULTI2` byte for byte (mainos
+  `62f33ac8…`, syx `123a6a27…`): ONE 303 PER CORE! card refusal, allowed card reload, `T2 LOAD CANCELLED`, an allowed
+  waiting load landing, Multi re-entry. CLYPS (`590c59cc…`) and V1.8C (`db09ff4b…`) carry the same Clyps code (no
+  machine limit there), route A only (`check_clyps_multi_last`), not flashed as such.
 - **PROMOTED FINAL 2026-12-03, CLYPS C2-AG..AI (the author's word, after `OBCLYPS5` passed on the unit):** CLYPS,
   KYOTI V1.8C and V1.8BC. CREATE EMPTY PROJECT (and every other route to stock's empty project) clears the names and
   temp saves; temp saves are never filled for you (TRACK + [NO] says `SAVE FIRST!` until a TRACK + [YES]); SAVE AS NEW
