@@ -41718,4 +41718,4 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   `clyps-machines` + its selftest row, a second Evidence (CLYPS-MC 12, 2026-12-05). Gates on the rebased tree: make bus
   clyps / clyps-bp / clyps-machines / hooks-clyps (41,804 / 42,012 B match), make docs (no change), verify-docs 127 /
   172 / 0, selftest OK, verify_hooks 84 pass, verify_dram_boot clyps-bp + clyps-machines PASS, mkdocs --strict OK.
-  Head 25aab2d3, still DRAFT; CI not started yet (ready only on the author's word).
+  Head 25aab2d3. CI run 47590143878: success (120 pass, 2 skipped); marked READY for review on the author's word.
