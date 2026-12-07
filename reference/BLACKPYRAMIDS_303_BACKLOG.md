@@ -29,6 +29,9 @@ author decides by ear (A/B pack, at most 10 comparisons).
 10. **OCTA303 and BP in one image** (seven-row machine list, merged seam handlers): ~3-5 days, nothing built.
 11. **Plain PTCH knob may skip detents** (ot_emu: 3 detents from rest gave +2). Never checked on the unit.
     NOTES 2026-10-14.
+30. **Trig Count is ignored** (the author, 2026-12-06): a BLKPYRAMD trig plays once whatever its Trig Count; it
+    should retrigger like stock tracks. Not investigated. The count lives in the trig word `TRAC + 0x89a + (s-1)*2`,
+    bits 15-13 = count-1 (file copy one byte earlier, `+0x899`): NOTES Session 90 continued.
 
 ## Bugs / robustness
 
