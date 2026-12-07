@@ -41719,3 +41719,13 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   clyps / clyps-bp / clyps-machines / hooks-clyps (41,804 / 42,012 B match), make docs (no change), verify-docs 127 /
   172 / 0, selftest OK, verify_hooks 84 pass, verify_dram_boot clyps-bp + clyps-machines PASS, mkdocs --strict OK.
   Head 25aab2d3. CI run 47590143878: success (120 pass, 2 skipped); marked READY for review on the author's word.
+
+## 2026-12-06 (`trkseq`) — Clyps manual restructured (the author's review)
+
+- New concepts (the author): Clyps gives at least two ways to do most things (§2, §3 "Two ways, same result" table);
+  arrows + [YES] = a trig's job chosen on screen by name (§3, §6); flipping three ways (§6: [YES] / the active
+  pattern's trig, a load + undo / redo, a temp save + temp reload).
+- Restructure: §5 opens with one source x target table; §5.3 where reloads come from (originals / card / temp);
+  §5.4 track reloads ORIG / TEMP / PROJ in one shape; §5.5 whole patterns CURRENT / ORIGINAL / PROJECT, the pattern
+  you're on first, another pattern second; machine limits moved to §5.2; header as a table; grid LEDs reds first;
+  repetition cut (§8 points to §5.5). "a performance-oriented clip launcher" (§1). Pushed on the author's word.
