@@ -41737,3 +41737,20 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   in (anywhere else, cued or legato)" stated once in §2; §3 is one grouped controls table (trig / [YES] pairs inline)
   and replaces the old quick reference; timing and cancelling only in §5; header / messages described by concept, not
   text by text; durations and minor permutations cut; old §8 (banks) folded into §4 / §5 / §7. ~6.8k -> ~4.1k words.
+
+## 2026-12-06 (`clyps-port`, CLYPS) — Modwerk port started: name settled, two asks to Jannik
+
+- **The author started the Modwerk port.** Modwerk worktree `~/Documents/modwerk/.claude/worktrees/clyps-port`
+  (branch `clyps-port` off origin/main ae8dd4d60), empty so far.
+- **The name.** @btzz5w8w5d-star (Endrew) holds the board claim `octatrack/clyps` for draft repeat98/modwerk#1997, an
+  MKII adaptation of our CLYPS code under the same name. Jannik on #1997 (2026-12-01): it gets no public release, "A
+  public CLYPS has to come from Zac". Endrew agreed to rename theirs ORBIS (Discord, 1-2 Dec, per the author). Board
+  question 0a1173ad to repeat98 asks for the claim.
+- **Research** (Modwerk main and base/octatrack-next): a module gets at most 512 KiB of image and bss.
+  `ot_sample_memory` lends at most 400 pages of 6,144 B, to one module (Kits). CLYPS's bss is 10,592,648 B (1,725
+  pages): 9,766,016 B are the 16 banks' originals. Modules may not depend on each other. Phase D 0x400a1f72 is the
+  Modwerk `direct-jump-kyoti` 0.2.0's site. The base owns SAVE PART's exit, the masked bank load and the new project's
+  reset (`ev_part_saved`, `ev_bank_load(ed)`, `ev_project_new` + 0x400909e2). Every other CLYPS site is free.
+- **The author's decisions:** ask for the full 10.6 MB; CLYPS carries Direct Jump Kyoti inside, conflicting with the
+  `direct-jump-kyoti` module. Kits conflicts today, but Kits compatibility is on CLYPS's roadmap. Posted as
+  repeat98/modwerk#2760. Waiting on Jannik (#2760, board 0a1173ad). Nothing built.
