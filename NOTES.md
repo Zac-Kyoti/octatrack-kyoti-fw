@@ -41729,3 +41729,11 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   §5.4 track reloads ORIG / TEMP / PROJ in one shape; §5.5 whole patterns CURRENT / ORIGINAL / PROJECT, the pattern
   you're on first, another pattern second; machine limits moved to §5.2; header as a table; grid LEDs reds first;
   repetition cut (§8 points to §5.5). "a performance-oriented clip launcher" (§1). Pushed on the author's word.
+
+## 2026-12-06 (`trkseq`) — Clyps manual reorganized and cut (the author's second review)
+
+- docs/clyps/MANUAL.md regrouped around two kinds of load (track / pattern) x three versions (CURRENT / ORIGINAL /
+  PROJECT), with temp saves and undo as their own sections; "put back (the pattern you're on, always legato) or bring
+  in (anywhere else, cued or legato)" stated once in §2; §3 is one grouped controls table (trig / [YES] pairs inline)
+  and replaces the old quick reference; timing and cancelling only in §5; header / messages described by concept, not
+  text by text; durations and minor permutations cut; old §8 (banks) folded into §4 / §5 / §7. ~6.8k -> ~4.1k words.
