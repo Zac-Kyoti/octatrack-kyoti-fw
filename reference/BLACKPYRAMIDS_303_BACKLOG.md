@@ -73,6 +73,11 @@ author decides by ear (A/B pack, at most 10 comparisons).
     its most expensive, one per core, without crashing (2026-12-07 the author also cleared bit-exact speed-ups for
     every form, as long as compatibility holds). Related: item 18, BLACKPYRAMIDS_303.md §4 table, item 23, the DSP
     LOAD GUARD scope (branch load-guard), NOTES 2026-12-08 (bp-opt).
+    **2026-12-08 status:** cause = SIDECHAIN's always-on ~45 cycles/core on top of a scene already at the edge.
+    SC idle gate built (tools/sc_idle_gate.py, SC_IDLE_GATE=1, WIP, off by default): V1.8BC BP+8 DJ EQ 3,909 / 3,585
+    (standalone 3,896 / 3,572); test image BC_SCIDLE1 not flashed; waiting on the author (the KEY-engage 1.8 ms
+    question). Still needed for a clean core 0: BP voice cycles (fork: bit-exact trims -15 saw / -18 square, 11 words,
+    out/bpcyc; A/B candidates listed in NOTES), BP's always-on DSP check (~10/sample with no BP track).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 

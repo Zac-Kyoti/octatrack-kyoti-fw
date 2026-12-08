@@ -41797,3 +41797,36 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
 - **Levers for item 31:** (1) SC's per-core work skipped while no COMPRESSOR is keyed: back to the standalone state
   (core 1 clean, core 0 crackle); (2) BP voice DSP cycles (saw ~451 incl. host): core 0 clean needs ~100-270 more;
   (3) DSP LOAD GUARD as the net. Launchers: cf-hotpath out/la/item31*.sh, runs/item31_*.
+- **SIDECHAIN idle gate (WIP, not promoted, NOT flashed; the author said yes to "skip SC's work while nothing is
+  keyed", with SC working in every form).** tools/sc_idle_gate.py rewrites patch_sc_dsp3.asm (left unedited, so
+  octabam's and Modwerk's copies and pins are untouched) for the standalone/KYOTI per-core form only, behind
+  `SC_IDLE_GATE=1` in build_sidechain_compressor.py (off = byte-identical: SC final 2d5a4016, V1.8BC final 62f33ac8
+  re-proven). Per core: WANT (slot +$3dfd, below GSEED; set to 32 by every keyed scdet, counted down by that core's
+  local-0 tap) and ACT (+$3dfc, 0 idle / 1..5 blocks published). Every word has one writing core, so Jannik's
+  lost-update objection to a cross-core want word (Modwerk docs/OCTATRACK_PACKAGE_DSP_HOOKS.md) does not arise. The
+  tap copies and moncommit runs only while ACT != 0; a keyed COMPRESSOR takes the bus only at ACT 5, else self-detects
+  (= KEY OFF) that block; the tap's first block after a DSP boot (GSEED seed) starts wanted + warm. +47 words, paid by
+  assembling the gated form with one-word branches (dsp_xasm STOCK_SHORT, as BP's voice): 682 words (677 final),
+  V1.8BC payload A 4 words spare.
+  - **Found on the way (ot_emu):** stock's per-track loop does not run at all before the first play after a project
+    load (no sctap / scdet arrival in 17 s of load), and a COMPRESSOR's proc starts ~3 blocks in. The first gate
+    (no boot seed) self-detected the first hit and its release carried the difference ~0.5 s; the seed fixed it.
+    Also: the stock OT DEMO project RIG's T1 FX2 COMPRESSOR comes up KEYED to T8 on our SC builds (page-2 bytes
+    RMS 0 / MON 2 / KEY 8 / KGN 0 from stock storage). FX page 2 in the Part: part + 0x304 + 30*t (FX2), lane
+    0x80000830 + 72t + 24, refreshed from the Part each frame (two cached copies 0x80001b80/0x80001bc0).
+  - **Verified:** emu_sc_dsp3 (gated, +22 gate checks incl. seed / wake / decay / garbage / warm-up / moncommit) and
+    _xcore ALL GOOD, ungated + octabam layout ALL GOOD. ot_emu renders (OT DEMO RIG with samples, out/scgate_render),
+    final vs gated V1.8BC: project FX as saved (keyed T8 cross-core) / KEY T2 same core / KEY OFF / all FX NONE:
+    **bit-identical**. KEY switched on mid-play (frame 1000): the key acts 5 blocks (1.8 ms) later, the release carries
+    it 219 ms, diff 31.7 dB below the signal (peak -13.8 dBFS): the one designed difference, for the author's ear
+    (out/scgate_render/ab/). Cycles (item 31 scenes): no BP DJ EQ x16 3,537 / 3,351 (final 3,570 / 3,383, stock
+    3,514 / 3,327); BP T2+T6 + 8 DJ EQ 3,909 / 3,585 (final 3,941 / 3,617). Residual +13 over stock = the hook calls.
+  - Test image (WIP): out/SC_IDLE_GATE/OCTATRACK_OS1.40C_KYOTI_V1.8BC_SCIDLE1.syx sha256 be1f043c06ce0166…
+    (OS VERSION BC_SCIDLE1; mainos e493467f2570eed4…). Not flashed.
+- **BP voice cycle breakdown (fork, bench model per sample, saw 450.6 / square 590.7):** 4x ladder 126, square fast
+  path 147 (square only), post filters 39, half-band 2 34, cutoff+coef 33, envelopes 26, half-band 1 26, saw+BLEP 26,
+  amp env 24, drive 22, glide 20, host ~42; a stock track's seam call 47.8 (~9-12/sample per core, always on).
+  Bit-exact trims prototyped + proven (host_check both payloads, engine_check 5 scenes): saw -15, square -18, -11
+  words (out/bpcyc/bitexact_trims.patch, proto/). A/B-only candidates: glide per block -18, envelopes/cutoff every
+  2nd sample -30, drop 7.5 Hz notch -25 / 14 Hz allpass -7, square tanh no interp -12, HB2 31 taps -6; 2x ladder -80
+  (not offered).
