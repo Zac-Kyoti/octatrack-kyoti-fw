@@ -41769,3 +41769,11 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   stale pair). Leads: what V1.8BC adds to each core's four-track loop next to the standalone image (SIDECHAIN tap /
   key bus, VARISPEED, MUTE MODES), and ColdFire frame time. Backlog item 31 rewritten; the 2026-12-02
   "Modwerk-only" rule for the bit-exact speed-ups is superseded (the author, 2026-12-07: every form, if compatible).
+- **First measurement (la_run, cf-hotpath out/la harness, launcher item31.sh, OTDEMO, DJ EQ in all 16 slots, no BP
+  placed, 3,000 frames; modelled DSP cycles/sample per core loop, mean / max):** stock core 1 3,514 / 3,674, core 0
+  3,327 / 3,569; standalone BP `950b77b0` 3,524 / 3,684, 3,338 / 3,579; V1.8BC `62f33ac8` 3,570 / 3,729, 3,383 / 3,625.
+  V1.8BC adds only ~+45 per core over the standalone image on the DSP side (the voice itself is the same code, 7396796:
+  relocated address words only). So either BP alone already sat at the edge with 8 DJ EQs (and +45 tips it from
+  crackle to a crash), or the cause is elsewhere (the voice's real cost with the scene's WAVE / playing tracks, or the
+  ColdFire side: frame max 39,236 V1.8BC vs 36,343 standalone vs 35,516 stock instructions in the same runs). Next:
+  the voice's net cost in the scene (a fixture with BLKPYRAMD placed), and the author's scene details.
