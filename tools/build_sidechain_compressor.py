@@ -263,7 +263,8 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
     def one(gt, ft):
         src = SC_SRC.read_text()
         if IDLE_GATE:
-            src = sc_idle_gate.gated_form(src, int(tok["sbase"][1:], 16), int(tok["fsbase"][1:], 16))
+            src = sc_idle_gate.gated_form(src, int(tok["sbase"][1:], 16), int(tok["fsbase"][1:], 16),
+                                          int(KEYBUS["keyb"][1:], 16) + 0x40 * int(tok["corebase"]))
         src = (src
                .replace("@COREBASE@", tok["corebase"]).replace("@FCOREBASE@", tok["fcorebase"])
                .replace("@SBASE@", tok["sbase"]).replace("@FSBASE@", tok["fsbase"])
