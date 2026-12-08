@@ -61,14 +61,18 @@ author decides by ear (A/B pack, at most 10 comparisons).
 19. **Not worth doing (recorded so nobody re-derives them)**: zsqb/zsqc unrolls, the output pointer, MEGS/RC1W.
     NOTES 2026-10-15.
 20. **The one-per-core net's repair-pass cost and the unit's real UI message rate**: never measured. NOTES 2026-11-18.
-31. **Core 0 BP + 8 DJ EQ crashes the sequencer** (the author, 2026-12-07, current final KYOTI V1.8BC, on the unit):
-    BLKPYRAMD on a core 0 track runs fine with up to 7 DJ EQs in the FX slots; the 8th stops the sequencer (the
-    UI keeps running), and only a restart recovers. Earlier builds only crackled with 8 DJ EQs, so something since
-    made it worse; which change is unknown. Goal: BP must run in KYOTI builds beside the otherwise stock FX set,
-    every slot at its most expensive, without crashing. Revisit the cost on both sides (DSP voice cycles, ColdFire
-    record/render path). The Modwerk-port trims may help: m64 + idle accent skip are bit-exact but Modwerk-only by
-    the author's 2026-12-02 decision (bringing them to card builds is the author's call). Related: item 18,
-    BLACKPYRAMIDS_303.md §4 table, item 23, the DSP LOAD GUARD scope (branch load-guard).
+31. **BP + 8 DJ EQ crashes the sequencer on BOTH cores in V1.8BC -- the author's number one priority** (the
+    author, on the unit, current final KYOTI V1.8BC): BLKPYRAMD on a core 0 track (2026-12-07) and on a core 1 track
+    (2026-12-08) runs fine with up to 7 DJ EQs in the FX slots; the 8th stops the sequencer (the UI keeps running),
+    and only a restart recovers. Before (the author, 2026-11-17, summing up earlier tests): "BP303 runs fine with 8
+    DJ EQs per core, with a 303 on each core, with only minor crackle on Core 0 (none with 7 DJEQs)". BP joined KYOTI
+    only on 2026-11-17 (7396796, V1.8BC placement), so that result was most likely on the standalone image: find
+    which image it was, then what V1.8BC adds to each core's DSP loop (SIDECHAIN's tap / key bus, VARISPEED, MUTE
+    MODES, ...) and whether an overrun that used to crackle now stops the sequencer. Both cores lost about one DJ EQ
+    (~350 modelled cycles/sample) or more. Goal: BP runs in KYOTI beside the otherwise stock FX set, every slot at
+    its most expensive, one per core, without crashing (2026-12-07 the author also cleared bit-exact speed-ups for
+    every form, as long as compatibility holds). Related: item 18, BLACKPYRAMIDS_303.md §4 table, item 23, the DSP
+    LOAD GUARD scope (branch load-guard), NOTES 2026-12-08 (bp-opt).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 
@@ -138,7 +142,8 @@ author decides by ear (A/B pack, at most 10 comparisons).
 ## Done / dropped
 
 - 2026-12-02: the bit-exact speed-ups (m64, idle accent skip) are Modwerk-only by the author's decision; card builds
-  keep their bytes (2a85d72).
+  keep their bytes (2a85d72). Superseded 2026-12-07: the author clears optimizations for every form (KYOTI, octabam,
+  standalone, Modwerk) as long as they don't impinge on anything else or on compatibility.
 - 2026-12-02: Modwerk port re-imported at 2a85d72 with its own runtime (local cea9b6ba9).
 - VARISPEED_EMUS octabam form / VEM_BP wiring: closed (no varispeed-emus octabam module, author's rule).
 - octabam #1195, #1202 (and #814, #855, #972, #1028): merged.

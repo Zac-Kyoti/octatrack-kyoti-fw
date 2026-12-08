@@ -41754,3 +41754,18 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
 - **The author's decisions:** ask for the full 10.6 MB; CLYPS carries Direct Jump Kyoti inside, conflicting with the
   `direct-jump-kyoti` module. Kits conflicts today, but Kits compatibility is on CLYPS's roadmap. Posted as
   repeat98/modwerk#2760. Waiting on Jannik (#2760, board 0a1173ad). Nothing built.
+
+## 2026-12-08 (`bp-opt`, BLACKPYRAMIDS_303) — BP + 8 DJ EQ stops the sequencer on both cores in V1.8BC
+
+- **The author, on the unit (current final KYOTI V1.8BC):** BLKPYRAMD on a core 0 track (2026-12-07) and on a core 1
+  track (2026-12-08) is fine with 7 DJ EQs in the FX slots; the 8th stops the sequencer (UI keeps running), only a
+  restart recovers. Number one priority.
+- **Before:** the author on 2026-11-17 (session 11c7f476, summing up earlier tests): "BP303 runs fine with 8 DJ EQs
+  per core, with a 303 on each core, with only minor crackle on Core 0 (none with 7 DJEQs)". BP has been in KYOTI
+  only since 2026-11-17 (7396796, V1.8BC placement), so that was most likely the standalone image (to confirm).
+- **First reading:** both cores lost at least one DJ EQ of headroom (~350 modelled cycles/sample), or an overrun that
+  crackled now stops the sequencer. Since 2026-11-03 (936-word FINAL) BP's DSP voice words changed only in the
+  Modwerk form; the card-build changes since are ColdFire (one-per-core net, Part-switch carry, ties, VARI calls,
+  stale pair). Leads: what V1.8BC adds to each core's four-track loop next to the standalone image (SIDECHAIN tap /
+  key bus, VARISPEED, MUTE MODES), and ColdFire frame time. Backlog item 31 rewritten; the 2026-12-02
+  "Modwerk-only" rule for the bit-exact speed-ups is superseded (the author, 2026-12-07: every form, if compatible).
