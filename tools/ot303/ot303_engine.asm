@@ -78,7 +78,9 @@ NA1     equ     XW+49
 NA3     equ     XW+50           ; x 2^16
 NKK     equ     XW+51           ; k / 8
 TOPA    equ     XW+52
-XWM     equ     52              ; modulo - 1
+GD8     equ     XW+53           ; the output drive's gain / 8 (into the tanh table; 0: none); per frame
+OUTP    equ     XW+54           ; the output pointer (read with (r2), written back with (r2)+)
+XWM     equ     54              ; modulo - 1
 ; ---- the Y walker's block (r6), in reading order
 YW      equ     YS              ; 64-aligned
 INC_T   equ     YW+0
@@ -137,10 +139,8 @@ P_R3    equ     PTRS+0
 P_R7    equ     PTRS+1
 P_N2    equ     PTRS+2
 P_N7    equ     PTRS+3
-OUTP    equ     PTRS+4
-MEGS    equ     XB+$6d          ; the main envelope smoothed (soft attack, Open303's rc1)
-RC1W    equ     XB+$6e          ; its one-pole coefficient (0: none, MEGS = MEG2 exactly); per frame
-GD8     equ     XB+$6f          ; the output drive's gain / 8 (into the tanh table; 0: none); per frame
+MEGS    equ     XB+$a7          ; the main envelope smoothed (soft attack, Open303's rc1)
+RC1W    equ     XB+$a8          ; its one-pole coefficient (0: none, MEGS = MEG2 exactly); per frame
 GLT     equ     XB+$a4          ; MT15, the glide (host.asm's WB+52..54): ES8 and L0_16's targets, its gain
 ES8T    equ     GLT+0
 L016T   equ     GLT+1
@@ -162,20 +162,17 @@ THM     equ     TH+512          ; TH + 2*256: x = 0
 ; (hwprobe_image.py, host=False) empties them, so DIAG14 assembles as it always did
 SOFTATK macro
 ; ---- soft attack: MEGS = rnd(MEG2 + RC1 (MEGS - MEG2)), what moves the cutoff (the amp and rc2 keep MEG2)
-        move    x:>MEGS,a
-        sub     y0,a
-        move    a,x1                                            ; MEGS - MEG2
-        move    x:>RC1W,x0
-        tfr     y0,a
+        move    x:(r0)+,a                                       ; MEGS (r0 from GLIDE)
+        sub     y0,a            x:(r0)-,x0                      ; MEGS - MEG2 ; RC1W
+        tfr     y0,a            a,x1
         macr    x1,x0,a
-        move    a,x:>MEGS
+        move    a,x:(r0)
         move    a,y0                                            ; MEGS
         endm
 ODRIVE  macro
 ; ---- output drive: tanh(G yy) from the square's tanh table, x8 = (G / 8) yy; GD8 0: none, yy kept
 ; (MT10: the drive rides on VOL's top, clean below). y1 is free here (the loop reloads it).
-        move    y0,y1                                           ; yy
-        move    x:>GD8,x1
+        move    y0,y1                                           ; yy (x1 = GD8, read with TOPS)
         mpy     x1,y0,a
         move    a,x0                                            ; x8
         tfr     x0,a
@@ -205,7 +202,7 @@ GLIDE   macro
         tfr     b,a             x:(r0)+,x0                      ; ES8T
         sub     x0,a            x:(r0)+,y1                      ; ES8 - T ; L016T
         move    a,x1
-        move    x:(r0),y0                                       ; g
+        move    x:(r0)+,y0                                      ; g (r0 -> MEGS for SOFTATK)
         macr    -x1,y0,b
         move    b,x:(r2+4)
         move    y:(r6+6),b
@@ -511,12 +508,12 @@ zcpost:
         add     y1,a                                            ; v + tops
         move    a,y0                                            ; yy
         add     x0,a                                            ; yy + v
-        move    a,y:(r6)+                                       ; TOPS
+        move    x:(r2)+,x1      a,y:(r6)+                       ; GD8 ; TOPS
         ODRIVE
-        move    x:>OUTP,r0
+        move    x:(r2),r0                                       ; OUTP
         nop
         move    y0,x:(r0)+
-        move    r0,x:>OUTP
+        move    r0,x:(r2)+                                      ; OUTP (r2 back at XW)
 zsend:
         move    r3,x:>P_R3
         move    r7,x:>P_R7
@@ -610,7 +607,6 @@ zsqb:
         add     y0,b
         move    b,y:(r4)+n4                                     ; osc_k
 zsqc:
-        move    #>$ffffff,m0
 zsqf:
         move    a,y:(r6)+                                       ; PH
         bra     zosc

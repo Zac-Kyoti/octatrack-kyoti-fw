@@ -275,7 +275,7 @@ def main():
     ys = hb['A']['syms']
     stg = ys['XM'] + ys['D_STG']
     assert all(hb['B']['syms'][k] == ys[k] for k in ('XM', 'D_STG', 'YBEG', 'CB', 'CHH', 'HB1C')) and hb['B']['y'] == yimg
-    peek = ';'.join(f'{c}:Y:{ys["YBEG"]:#x},{len(yimg)};{c}:X:{stg:#x},4;{c}:X:{ys["RC1W"]:#x},2' for c in (1, 0))
+    peek = ';'.join(f'{c}:Y:{ys["YBEG"]:#x},{len(yimg)};{c}:X:{stg:#x},4;{c}:X:{ys["RC1W"]:#x},1;{c}:X:{ys["GD8"]:#x},1' for c in (1, 0))
     # MT10: the soft attack and the drive the records carry for the line's RES and VOL (not locked: the defaults)
     pc = open(os.path.join(ROOT, 'tools', 'ot303', 'cf', 'params_const.h')).read()
     tab = lambda n: [int(v) for v in re.search(rf'{n}\[\d+\] = \{{([^}}]*)\}}', pc).group(1).replace('\n', ' ').split(',')]
@@ -433,8 +433,9 @@ def main():
             print(f'   core {cc} Y image: {len(ws)} words read, its constants ({sum(const(ys["YBEG"] + i) for i in range(len(yimg)))}) '
                   f'equal to the image but {len(bad)} {bad[:6]}; STG {st}')
             ok &= len(ws) == len(yimg) and not bad and st == 2
-            m3 = re.search(rf'core {cc} X:0x0*{ys["RC1W"]:x}: ([0-9a-f]{{6}}) ([0-9a-f]{{6}})', res[('src-seq', core)][4])
-            rg = (int(m3.group(1), 16), int(m3.group(2), 16)) if m3 else None
+            # RC1W and GD8 are not adjacent since the 2026-12-08 word trims (GD8 rides the X walker)
+            m3 = [re.search(rf'core {cc} X:0x0*{ys[n]:x}: ([0-9a-f]{{6}})', res[('src-seq', core)][4]) for n in ('RC1W', 'GD8')]
+            rg = tuple(int(m.group(1), 16) for m in m3) if all(m3) else None
             print(f'   core {cc} soft attack / drive words {rg and [hex(v) for v in rg]} (RES {DEFAULTS[2]}, VOL {DEFAULTS[10]}: '
                   f'want {hex(want_rc1)} {hex(want_gd8)})')
             ok &= rg == (want_rc1, want_gd8)

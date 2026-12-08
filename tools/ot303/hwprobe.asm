@@ -47,7 +47,7 @@ HB1I    equ     PB+11           ; 16: the 15-tap's odd taps (YW's HB1C), copied 
 ; r5 = XM through the wrapper: one-word moves x:(r5+d), -64 <= d <= 63, reach the engine's host
 ; words below it and the wrapper's words above it. (Address registers take two words either way.)
 XM      equ     XB+$40
-MSAV    equ     XB+$35          ; m0..m7 on entry (the gap after XW)
+MSAV    equ     XB+$37          ; m0..m7 on entry (the gap after XW, past GD8 and OUTP)
 TPH     equ     XB+$49          ; the tone's phase (the gap after XC)
 TINC    equ     XB+$4a          ; the tone's increment
 T110    equ     $a3a3           ; 110 Hz: 2^24 * 110 / 44100
