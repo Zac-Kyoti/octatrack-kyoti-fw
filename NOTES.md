@@ -41777,3 +41777,23 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   crackle to a crash), or the cause is elsewhere (the voice's real cost with the scene's WAVE / playing tracks, or the
   ColdFire side: frame max 39,236 V1.8BC vs 36,343 standalone vs 35,516 stock instructions in the same runs). Next:
   the voice's net cost in the scene (a fixture with BLKPYRAMD placed), and the author's scene details.
+- **Cause found (desk, ot_emu, same harness; BLKPYRAMD placed by runtime pokes on T2 + T6: FLEX type, 'O','T',1,
+  default knobs, WAVE 0 = saw, the author's scene: the other tracks play samples, TSTR AUTO at their tempo).**
+  Modelled DSP cycles/sample, core loop mean, BP + DJ EQ x8 on BP's core:
+  | build | core 1 | core 0 | the author's result |
+  |---|---|---|---|
+  | standalone 3 Nov (`ca3089ca`, what was tested) = current standalone `950b77b0` | 3,896 | 3,572 | core 1 clean, core 0 crackle |
+  | V1.8BC `62f33ac8` | 3,941 | 3,617 | both stop the sequencer |
+  V1.8BC's +45 per core is SIDECHAIN_COMPRESSOR's always-on cost (sc2 = k18 = k18c = +45.3 over stock with DJ EQ
+  x16; VARISPEED, MUTE_MODES, CLYPS +0). BP's voice is the same code in both (7396796). The 7th -> 8th DJ EQ adds 369
+  on BP's core (3,572 -> 3,941) and NOTHING on the ColdFire (frame ISR identical with 0 / 7 / 8 DJ EQs), so the
+  threshold is the DSP on BP's core: core 1's stop lies between 3,896 and 3,941, core 0's between 3,572 and 3,617.
+  BP + 8 DJ EQs already sat at the edge; SC's 45 pushed it over. The grind-then-silence symptom (not the old squeal)
+  is not explained yet.
+- **ColdFire, same runs (frame-ISR instructions, p50 / max):** stock 24,116 / 35,516; with BP placed: 3 Nov standalone
+  27,844 / 43,976, current standalone 29,133 / 44,663 (BP's November additions +1,289), V1.8BC 29,613 / 47,572. Not
+  what sets item 31's threshold, but goal 2's lever (kyoti-m4-37: signed_track / play_part / forget_stale per FLEX
+  voice ~1,150 a frame with no BP track).
+- **Levers for item 31:** (1) SC's per-core work skipped while no COMPRESSOR is keyed: back to the standalone state
+  (core 1 clean, core 0 crackle); (2) BP voice DSP cycles (saw ~451 incl. host): core 0 clean needs ~100-270 more;
+  (3) DSP LOAD GUARD as the net. Launchers: cf-hotpath out/la/item31*.sh, runs/item31_*.
