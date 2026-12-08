@@ -61,6 +61,14 @@ author decides by ear (A/B pack, at most 10 comparisons).
 19. **Not worth doing (recorded so nobody re-derives them)**: zsqb/zsqc unrolls, the output pointer, MEGS/RC1W.
     NOTES 2026-10-15.
 20. **The one-per-core net's repair-pass cost and the unit's real UI message rate**: never measured. NOTES 2026-11-18.
+31. **Core 0 BP + 8 DJ EQ crashes the sequencer** (the author, 2026-12-07, current final KYOTI V1.8BC, on the unit):
+    BLKPYRAMD on a core 0 track runs fine with up to 7 DJ EQs in the FX slots; the 8th stops the sequencer (the
+    UI keeps running), and only a restart recovers. Earlier builds only crackled with 8 DJ EQs, so something since
+    made it worse; which change is unknown. Goal: BP must run in KYOTI builds beside the otherwise stock FX set,
+    every slot at its most expensive, without crashing. Revisit the cost on both sides (DSP voice cycles, ColdFire
+    record/render path). The Modwerk-port trims may help: m64 + idle accent skip are bit-exact but Modwerk-only by
+    the author's 2026-12-02 decision (bringing them to card builds is the author's call). Related: item 18,
+    BLACKPYRAMIDS_303.md §4 table, item 23, the DSP LOAD GUARD scope (branch load-guard).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 
