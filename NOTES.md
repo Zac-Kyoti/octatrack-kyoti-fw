@@ -41830,3 +41830,20 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   words (out/bpcyc/bitexact_trims.patch, proto/). A/B-only candidates: glide per block -18, envelopes/cutoff every
   2nd sample -30, drop 7.5 Hz notch -25 / 14 Hz allpass -7, square tanh no interp -12, HB2 31 taps -6; 2x ladder -80
   (not offered).
+- **Gate v2 + voice trims (the author: yes to a project-load-safe gate and the bit-exact trims).** The first gate's
+  warm-up (self-detect until ACT 5) could not be made exact for a load: ot_emu runs no track between a project load
+  and the first play, so a keyed COMPRESSOR's first blocks read whatever the bus held, which on the ungated build is
+  the tracks' last pre-FX input before the load (silence after a stop). v2: an idle tap clears its bus (keybus slots
+  + window half, 12 x $40 words, one chunk a block, ~4 cycles/sample while it lasts) and a reader takes the bus at
+  once. Boot seed: wanted. ACT: ON ($10000) publishing, -k clearing, 0 idle+clear. 696 words (dsp_xasm one-word
+  branches); V1.8BC fits only beside the trimmed voice (A 1 word spare, B 5). Voice: the fork's 4 bit-exact trims
+  (0f7fe24): host_check / hwprobe_check / engine_check (5 scenes) BIT-EXACT, saw 435.1, square 572.3;
+  verify_ot303.py now peeks RC1W and GD8 apart (not run this session: long ot_emu). ot_emu renders, final V1.8BC vs
+  BC_SCIDLE2: project FX (COMPRESSOR keyed T8 cross-core), KEY T2, KEY OFF, BLACKPYRAMIDS on T2 (default knobs):
+  **bit-identical**; KEY switched on mid-play: 201 ms of difference 46.0 dB below the signal, peak -25.8 dBFS (v1:
+  31.7 dB / -13.8 dBFS); clips out/scgate_render/ab/. Cycles: BP T2+T6 + 8 DJ EQ **3,895 / 3,576** (final 3,941 /
+  3,617, standalone 3,896 / 3,572); no BP DJ EQ x16 3,537 / 3,351.
+  Test image (WIP, NOT flashed): out/SC_IDLE_GATE/OCTATRACK_OS1.40C_KYOTI_V1.8BC_SCIDLE2.syx sha256
+  af6512f807f640e5386c83a03e6722c46bebeb5bb270ddff7eab877a6a8e8cba, OS VERSION BC_SCIDLE2 (mainos c9cf30e5…).
+  The 7.5 Hz notch is Open303's RBJ band-reject at 7.5164 Hz, 4.7 octaves wide: -3.8 dB at 32.7 Hz, -1.7 dB at
+  55 Hz, -0.5 dB at 110 Hz; removing it is the most audible of the parked candidates, not the least (backlog 31).

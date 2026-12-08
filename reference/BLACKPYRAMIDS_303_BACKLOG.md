@@ -78,6 +78,16 @@ author decides by ear (A/B pack, at most 10 comparisons).
     (standalone 3,896 / 3,572); test image BC_SCIDLE1 not flashed; waiting on the author (the KEY-engage 1.8 ms
     question). Still needed for a clean core 0: BP voice cycles (fork: bit-exact trims -15 saw / -18 square, 11 words,
     out/bpcyc; A/B candidates listed in NOTES), BP's always-on DSP check (~10/sample with no BP track).
+    **2026-12-08 later:** gate redesigned (clear on idle, no warm-up; 696 w) + the 4 bit-exact voice trims folded
+    in (0f7fe24): V1.8BC BP+8 DJ EQ 3,895 / 3,576 (standalone clean 3,896 / crackle 3,572). Test image BC_SCIDLE2,
+    not flashed. Next, in order: (a) SC per-track copy (only tracks a COMPRESSOR keys; ~-39 of 45 while SC is in
+    use; word budget is the limit: V1.8BC A has 1 word spare); (b) more bit-exact candidates: half-band
+    coefficient folding if the signal's headroom makes (a+b)*c exact (HB2 34 + HB1 26 cycles today), the stock
+    tracks' seam call (47.8 cycles/call, ~10/sample/core with no BP track), the 3 unbuilt trims (~-6);
+    (c) sound-changing, A/B only, PARKED in this order (least character change first): 14 Hz allpass (phase
+    only, -7); cutoff/envelopes every 2nd sample (-30, fast accent attacks); glide per block (-18, slides only);
+    HB2 31 taps (-6); square tanh without interpolation (-12, square); 7.5 Hz notch LAST: it is 4.7 octaves wide,
+    -3.8 dB at C1 / -1.7 dB at A1 today, so removing it fattens low notes (-25).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 
