@@ -160,6 +160,11 @@ DSP = {
               stub_init=0x00588, stub_proc=0x00589),
 }
 SC_SRC = ROOT / "tools/patch_sc_dsp3.asm"
+# SC_IDLE_GATE=1: the idle gate (tools/sc_idle_gate.py, BP backlog item 31) -- the key tap and MON
+# commit stop while no COMPRESSOR is keyed. WIP: off by default, so the FINAL image is unchanged.
+IDLE_GATE = os.environ.get("SC_IDLE_GATE") == "1"
+sys.path.insert(0, str(ROOT / "tools"))
+import sc_idle_gate
 DONOR_WORDS = 1063
 NOP = 0x000000
 
@@ -256,7 +261,10 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
     checked against the parsed `moncommit` entry so hook composition cannot
     silently drift when the wrapper changes."""
     def one(gt, ft):
-        src = (SC_SRC.read_text()
+        src = SC_SRC.read_text()
+        if IDLE_GATE:
+            src = sc_idle_gate.gated_form(src, int(tok["sbase"][1:], 16), int(tok["fsbase"][1:], 16))
+        src = (src
                .replace("@COREBASE@", tok["corebase"]).replace("@FCOREBASE@", tok["fcorebase"])
                .replace("@SBASE@", tok["sbase"]).replace("@FSBASE@", tok["fsbase"])
                .replace("@GCNT@", tok["gcnt"]).replace("@GSEED@", tok["gseed"])
@@ -270,6 +278,11 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
         for k, v in sc_keyfilt.asm_tokens().items():
             src = src.replace(k, v)
         a = ROOT / "out/patch_sc_dsp3.asm"; a.write_text(src)
+        if IDLE_GATE:
+            # the gated form is assembled with one-word branches (sc_idle_gate.py's "Size")
+            import dsp_xasm
+            w, syms = dsp_xasm.assemble(src, org, short_branches=dsp_xasm.STOCK_SHORT)
+            return list(w), dict(syms)
         o = ROOT / "out/patch_sc_dsp3.bin"
         sym = ROOT / "out/patch_sc_dsp3.sym"
         r = subprocess.run([str(DSP_ASM), "-in", str(a), "-org", f"{org:x}", "-out", str(o),
@@ -302,7 +315,7 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
         xw, _ = dsp_xasm.assemble((ROOT / "out/patch_sc_dsp3.asm").read_text(), org)
     except dsp_xasm.AsmError as e:
         sys.exit(f"dsp_xasm refused the cave: {e}")
-    if xw[:len(code)] != code:
+    if not IDLE_GATE and xw[:len(code)] != code:
         sys.exit("dsp_xasm and dsp_asm disagree on the cave's words")
     bad = dsp_asm_util.mnemonic_mismatches((ROOT / "out/patch_sc_dsp3.asm").read_text(), d)
     if bad:

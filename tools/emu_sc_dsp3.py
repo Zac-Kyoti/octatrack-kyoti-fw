@@ -52,6 +52,10 @@ DSP_HOST = ROOT / "vendor/dsp56300/build/source/dsp_host/dsp_host"
 DIS = ROOT / "vendor/dsp56300/build/source/disassemble/dsp56kDisassemble"
 MODMAP = ROOT / "refs/octabam/tools/build/dsp_modmap.py"
 SRC = ROOT / "tools/patch_sc_dsp3.asm"
+# SC_IDLE_GATE=1: test the idle-gated form (tools/sc_idle_gate.py; standalone layout only)
+import os as _os
+IDLE_GATE = _os.environ.get("SC_IDLE_GATE") == "1"
+import sc_idle_gate
 SCRATCH = ROOT / "out/dsp"
 SCRATCH.mkdir(parents=True, exist_ok=True)
 RTS_ADDR = 0
@@ -143,6 +147,7 @@ def addr(tok, payload="B"):
 
 
 KB_BASE = addr("@KEYB@")
+GATE_WORDS = sc_idle_gate.words(addr("@SBASE@"), addr("@FSBASE@"))   # SC_IDLE_GATE only
 KB_STRIDE = 0x40     # keybus slot(track) = KB_BASE + track*$40
 MON_BASE = addr("@MONB@")   # MON_ON/MON_FADE[track] = Y:MON_BASE + track*2
 assert addr("@KEYB1@") == KB_BASE + 0x20, "@KEYB1@ must be @KEYB@ + $20"
@@ -202,6 +207,8 @@ def assemble():
     def build(gt, ft):
         # payload B's layout tokens (LAYOUT: the standalone builder's or the manifest's)
         txt = SRC.read_text()
+        if IDLE_GATE:
+            txt = sc_idle_gate.gated_form(txt, addr("@SBASE@"), addr("@FSBASE@"))
         for tok in LAYOUT_TOKENS:
             txt = txt.replace(tok, LAYOUT["B"][tok])
         txt = txt.replace("$fab1e0", f"${gt:x}").replace("move    #>$fab2e0,r1", "lua     (r1+$10),r1\n        nop" if FTAB_LUA
@@ -212,6 +219,10 @@ def assemble():
         for k, v in sc_keyfilt.asm_tokens().items():
             txt = txt.replace(k, v)
         a = SCRATCH / "sc3_test.asm"; a.write_text(txt)
+        if IDLE_GATE:       # the builder's gated form: one-word branches (dsp_xasm)
+            import dsp_xasm
+            w, syms = dsp_xasm.assemble(txt, CAVE_ORG, short_branches=dsp_xasm.STOCK_SHORT)
+            return list(w), dict(syms)
         o = SCRATCH / "sc3_test.bin"
         sym = SCRATCH / "sc3_test.sym"
         sh(DSP_ASM, "-in", a, "-org", f"{CAVE_ORG:x}", "-out", o, "-sym", sym)
@@ -345,6 +356,12 @@ def base_mem(words, scdet, moncommit, patch_tail, xseed, yseed):
     mods.append([1, 0x20c, [15]])                      # n7 = frames (headless ctx = 0)
     for sp, addr, w in (xseed or []):
         mods.append([sp, addr, list(w)])
+    if IDLE_GATE:
+        # the steady keyed state (both taps warm, this core wanted) unless the caller seeds the gate
+        g = GATE_WORDS
+        for k, v in (("@WANT@", sc_idle_gate.TTL), ("@ACT@", sc_idle_gate.WARM), ("@FACT@", sc_idle_gate.WARM)):
+            if not any(sp == 2 and a <= g[k] < a + len(w) for sp, a, w in (yseed or [])):
+                mods.append([2, g[k], [v]])
     for sp, addr, w in (yseed or []):
         mods.append([sp, addr, list(w)])
     # KEY GAIN's own state (r7+$17, Session 76 continued yet again) is real,
@@ -807,10 +824,94 @@ def main():
           max(steps) <= Q23 // (16 * MON_N) + 1 and g[0] == Q23 // (16 * MON_N) and g[-1] == 0,
           f"max step 0x{max(steps):x}, first 0x{g[0]:x}, last 0x{g[-1]:x}")
 
+    if IDLE_GATE:
+        idle_gate_checks(words, sctap, scdet, sctail, P, pk, KEYV, MARK, DRY, KEYA, MYTRACK, MON_ADDR,
+                         MYSTASH, R0_IN, PBLK)
+
     print()
     if fails:
         print(f"FAIL -- {len(fails)}: " + ", ".join(fails)); sys.exit(1)
     print("ALL GOOD")
+
+
+def idle_gate_checks(words, sctap, scdet, sctail, P, pk, KEYV, MARK, DRY, KEYA, MYTRACK, MON_ADDR, MYSTASH,
+                     R0_IN, PBLK):
+    """SC_IDLE_GATE=1 (tools/sc_idle_gate.py): the tap's want/ACT state machine, the reader's warm-up
+    and moncommit's idle return, on payload B (core-local track 0 = track 0)."""
+    TTL, WARM = sc_idle_gate.TTL, sc_idle_gate.WARM
+    W, A, FW, FA = (GATE_WORDS[k] for k in ("@WANT@", "@ACT@", "@FWANT@", "@FACT@"))
+    SEEDV = 0x10000
+    MARKY = [0xDEAD00 + i for i in range(0x20)]
+    print(f"\nidle gate (WANT ${W:x} ACT ${A:x}, foreign ${FW:x}/${FA:x}; TTL {TTL}, warm {WARM}):")
+
+    def tap(track, want, act, fwant, fact=0):
+        ys = [(2, GSEED, [SEEDV]), (2, GCNT, [1]), (2, W, [want]), (2, A, [act]), (2, FW, [fwant]),
+              (2, FA, [fact]), (2, KB_BASE + track * KB_STRIDE, MARKY)]
+        mem = base_mem(words, scdet, sctail, False, [(1, 0x420, [track])], ys)
+        slot = KB_BASE + track * KB_STRIDE
+        (g, kb, x0) = run(mem, sctap, [('y', A, W + 1), ('y', slot, slot + 0x20), ('x', 0, 0x20)],
+                          "0,0,0,0,0,0,0,0,0,0,0,0")
+        return g[1], g[0], kb != MARKY, kb == x0     # want, act, written, faithful copy
+
+    def tcase(tag, track, want, act, fwant, exp_want, exp_act, exp_pub):
+        w, a, pub, faithful = tap(track, want, act, fwant)
+        check(f"{tag:52s}", (w, a, pub) == (exp_want, exp_act, exp_pub) and (faithful or not pub),
+              f"want {w:#x} act {a:#x} published {pub}  exp {exp_want:#x} {exp_act:#x} {exp_pub}")
+
+    ys = [(2, GSEED, [0]), (2, GCNT, [0]), (2, W, [0]), (2, A, [0]), (2, FW, [0]), (2, KB_BASE, MARKY)]
+    mem = base_mem(words, scdet, sctail, False, [(1, 0x420, [0])], ys)
+    (g, kb, gs) = run(mem, sctap, [('y', A, W + 1), ('y', KB_BASE, KB_BASE + 0x20), ('y', GSEED, GCNT + 1)],
+                      "0,0,0,0,0,0,0,0,0,0,0,0")
+    check("first block after boot (seed): wanted, warm, copies", (g[1], g[0], kb != MARKY, gs[0]) ==
+          (TTL - 1, WARM, True, SEEDV), f"want {g[1]:#x} act {g[0]:#x} copied {kb != MARKY} gseed {gs[0]:#x}")
+    tcase("idle (nothing wanted): no copy, ACT 0", 0, 0, 0, 0, 0, 0, False)
+    tcase("idle, another track: no copy", 2, 0, 0, 0, 0, 0, False)
+    tcase("wake by this core's want: counts down, ACT 1, copies", 0, TTL, 0, 0, TTL - 1, 1, True)
+    tcase("wake by the other core's want only: ACT 1, copies", 0, 0, 0, 5, 0, 1, True)
+    tcase(f"warm holds at {WARM}", 0, TTL, WARM, 0, TTL - 1, WARM, True)
+    tcase(f"ACT {WARM - 1} -> {WARM}", 0, TTL, WARM - 1, 0, TTL - 1, WARM, True)
+    tcase("last wanted block: want 1 -> 0, still copies", 0, 1, WARM, 0, 0, WARM, True)
+    tcase("want gone on both: idle, ACT -> 0", 0, 0, WARM, 0, 0, 0, False)
+    tcase("another track while ACT 2: copies, state untouched", 3, 7, 2, 0, 7, 2, True)
+    # garbage (the payload inits zero these words; guards only): out of range falls back to the
+    # ungated behaviour (publish) or to "not wanted", never to a stuck warm-up
+    tcase("garbage want above TTL: counts down, copies (ungated)", 0, 0x7FFFFF, 0, 0, 0x7FFFFE, 1, True)
+    tcase("negative want: not wanted, idle", 0, 0xFFFFF0, 0, 0, 0xFFFFF0, 0, False)
+    tcase("garbage foreign want: copies (ungated)", 0, 0, 0, 0x400000, 0, 1, True)
+    tcase("negative ACT while wanted: made positive, counts (-2 -> 3)", 0, TTL, 0xFFFFFE, 0, TTL - 1, 3, True)
+
+    # the reader: keyed scdet keeps its core wanted, and takes the key only once both taps are warm
+    def det(act, fact, key):
+        ys = [(2, W, [0]), (2, A, [act]), (2, FA, [fact]), (2, MON_ADDR - MYTRACK * 2, [0xBAD, 0])]
+        mem = base_mem(words, scdet, sctail, False, [(1, 0x40, [0xBEEF] * 0x20)], ys)
+        (x40, w) = run(mem, scdet, [('x', 0x40, 0x60), ('y', W, W + 1)], P(key=key), pokey=pk, audio=0)
+        return x40, w[0]
+
+    x40, w = det(WARM, WARM, KEYV)
+    exp = None
+    check("keyed, both warm: key taken (X:$40 written), want = TTL",
+          any(v != 0xBEEF for v in x40) and w == TTL, f"want {w:#x}")
+    x40, w = det(WARM, 0, KEYV)
+    check("keyed, this tap warm, the other's ACT 0: key taken (only this core's ACT gates)",
+          any(v != 0xBEEF for v in x40) and w == TTL, f"want {w:#x}")
+    for act, fact, tag in ((0, WARM, "this tap waking"), (WARM - 1, WARM, "this tap one block short")):
+        x40, w = det(act, fact, KEYV)
+        check(f"keyed, {tag}: self-detect (X:$40 untouched), want = TTL",
+              all(v == 0xBEEF for v in x40) and w == TTL, f"want {w:#x}")
+    r0 = read_r0(base_mem(words, scdet, sctail, False, [(1, 0x40, [0] * 0x20)],
+                          [(2, A, [0]), (2, FA, [WARM])]), scdet, P(key=KEYV), audio=0)
+    check("keyed, waking: r0 stays the track's own input (0), as KEY OFF", r0 == 0, f"got=0x{r0:x}")
+    x40, w = det(WARM, WARM, 0)
+    check("KEY OFF: want not written", w == 0 and all(v == 0xBEEF for v in x40), f"want {w:#x}")
+
+    # moncommit: idle core -> returns at once (audio and MON words untouched, r0 kept)
+    mem = base_mem(words, scdet, sctail, False, [(1, 0, DRY), (1, 0x206, [R0_IN]), (1, 0x208, [PBLK])],
+                   [(1, 0x420, [MYTRACK]), (2, MON_ADDR, [0x10000, 5]), (2, MYSTASH, KEYA), (2, A, [0])])
+    (x0, pub) = run(mem, sctail, [('x', 0, 0x20), ('y', MON_ADDR, MON_ADDR + 2)], P())
+    check("moncommit, ACT 0: audio and MON words untouched", x0 == DRY and pub == [0x10000, 5],
+          f"pub {pub}")
+    r0 = read_r0(mem, sctail, P())
+    check("moncommit, ACT 0: r0 == x:$206", r0 == R0_IN, f"got=0x{r0:x}")
 
 
 if __name__ == "__main__":
