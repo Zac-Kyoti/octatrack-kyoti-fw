@@ -20,9 +20,17 @@ apply: every word has one writing core):
            -k = idle, clearing its bus, k chunks to go; 0 = idle with its bus cleared.
   every track's tap copies only while its core's ACT is positive; moncommit returns at once otherwise.
 
-Wanted (either core's WANT positive): ACT = ON. Not wanted: ACT goes -11 .. 0 over 12 blocks, each
-block writing zeros over one $40-word chunk of this core's bus (its four tracks' keybus slots, then its
-half of the cross-core window; ~4 cycles a sample while it lasts). So an idle bus holds silence.
+Wanted (either core's WANT positive): ACT = ON. Not wanted: ACT goes -7 .. 0 over 8 blocks, each
+block writing zeros over one $40-word chunk of this core's half of the window (~4 cycles a sample
+while it lasts). So an idle bus holds silence.
+
+Window only: this form's tap writes each track's block once, into the window, not also into the
+same-core keybus; a same-core reader reads the window slot its key track last wrote. The dispatcher
+runs a core's tracks in ascending order, one pass a block (x:$420 = the core's first track, then +1:
+A P:$383 / P:$51b, B P:$310), so that is this block's generation when the key track is this track or
+runs before it, and the last block's when it runs after it: the words the keybus held. Saves about
+7 cycles a sample a core while anything is keyed (ot_emu, OT DEMO RIG as saved: 2,190 -> 2,183 / 1,496
+-> 1,489). The keybus keeps only gen 1, each COMPRESSOR's own MON stash.
 
 A keyed COMPRESSOR reads the bus at once, with no warm-up. What it finds:
   - after a DSP boot: the tap's first block (sctap's GSEED seed) starts wanted, as the ungated tap
@@ -30,6 +38,8 @@ A keyed COMPRESSOR reads the bus at once, with no warm-up. What it finds:
   - after a stop and a project load: in ot_emu stock runs no track between a load and the first play,
     so the ungated bus then holds the tracks' last pre-FX input before the load, silence once the
     transport has stopped; the gated bus holds silence too (cleared when it went idle).
+  - MON and the key engage one block later when the wake is that block's (the tap ran before the
+    reader set WANT), as part of the "KEY turned on" case below.
   - when KEY is turned on (or a keyed COMPRESSOR is picked, or a Part change brings one) after ~12 ms
     with nothing keyed: the key blocks the taps have not yet rewritten are silent -- none for a
     same-core key dispatched before the reader, one for one after it, about two for a key on the
@@ -59,7 +69,7 @@ voice is): 696 words (the ungated final 677). V1.8BC fits it only beside the wor
 
 TTL = 0x20
 ON = 0x10000            # ACT while publishing (`move #1,b`, q2)
-CHUNKS = 12             # 4 keybus slots + 8 window chunks, $40 words each
+CHUNKS = 8              # this core's window half, $40 words a chunk
 
 
 def _once(src, old, new, what):
@@ -105,8 +115,8 @@ zz92:
         move    y:>@FWANT@,b           ; the other core's want (read only: that core writes it)
         tst     b
         bgt     zz94                    ; wanted there -> publish
-; nobody keys a COMPRESSOR: idle. Clear this core's bus (its tracks' keybus slots and its window
-; half), one $40-word chunk a block, so a waking reader finds silence, as after a stop
+; nobody keys a COMPRESSOR: idle. Clear this core's window half, one $40-word chunk a block, so a
+; waking reader finds silence, as after a stop
         move    y:>@ACT@,b
         tst     b
         beq     zz91                    ; idle and cleared
@@ -118,18 +128,10 @@ zz95:
 zz96:
         add     #>1,b                   ; b = -c, c = the chunk cleared now (counts down to 0)
         move    b,y:>@ACT@
-        add     #>3,b                   ; b = 3 - c
-        bge     zz97                    ; c 0..3 : keybus slot 3 - c
-        not     b                       ; c 4..11 : b1 = c - 4, the window chunk
-        asl     #6,b,b
+        neg     b                       ; b = c
+        asl     #6,b,b                  ; chunk c of this core's window half
         move    b1,n1
         move    #>@SBASE@,r1
-        bra     zz98
-zz97:
-        asl     #6,b,b                  ; this core's tracks' keybus slots
-        move    b1,n1
-        move    #>@KEYBL@,r1
-zz98:
         lua     (r1)+n1,r1
         clr     b
         do      #<$40,>zz93
@@ -176,6 +178,56 @@ mc31:
         rts                            ; dry: the track's own audio, untouched
 """
 
+# Window only (2026-12-08): the tap no longer writes the same-core keybus; a same-core reader reads its
+# key from the window, the generation its key track last wrote (the dispatcher runs a core's tracks in
+# ascending order once a block, x:$420 from the core's first track: A P:$383 / $51b, B P:$310): this
+# block's when the key track is this track or one before it, the last block's after it. The same words
+# the keybus held; the copy loop is one instruction a word instead of two.
+_TAPCOPY = """; -- this track's keybus slot (gen 0) -> r1 --
+        move    x:>$420,a               ; a1 = track index 0..7
+        asl     #6,a,a                  ; a1 = index * $40
+        move    a1,n1
+        move    #>@KEYB@,r1
+        lua     (r1)+n1,r1              ; r1 -> keybus slot (gen 0)
+"""
+_TAPCOPY_NEW = """; -- (sc_idle_gate: no keybus copy; same-core readers read the window) --
+"""
+_TAPLOOP = """        do      #<$20,>zz01
+        move    a,y:(r1)+               ; keybus
+        move    x:(r0)+,a   a,y:(r6)+   ; window; a = next word
+"""
+_TAPLOOP_NEW = """        do      #<$20,>zz01
+        move    x:(r0)+,a   a,y:(r6)+   ; window; a = next word
+"""
+_SAME = """        move    r4,a
+        asl     #6,a,a
+        move    a1,n1
+        move    #>@KEYB@,r1
+        lua     (r1)+n1,r1            ; r1 -> keybus[abs] gen 0
+        bra     zz25
+"""
+_SAME_NEW = """; (sc_idle_gate) the window slot the key track last wrote: this block's generation if it runs
+; before this track or is this track, else the last block's
+        move    x:>$420,x0              ; my track
+        move    r4,a                    ; the key track
+        cmp     x0,a                    ; key - me (accumulator-pair cmp: dsp_xasm refuses it)
+        move    y:>@GCNT@,b             ; (moves leave the flags)
+        ble     zzs1
+        add     #>3,b                   ; key after me: GCNT - 1 (mod 4)
+zzs1:
+        and     #>3,b                   ; gen 0..3
+        move    b1,x0
+        move    r4,a
+        sub     #>@COREBASE@,a          ; the key's local index 0..3
+        asl     #2,a,a
+        add     x0,a                    ; local*4 + gen
+        asl     #5,a,a
+        move    a1,n1
+        move    #>@SBASE@,r1
+        lua     (r1)+n1,r1              ; r1 -> the key's window slot
+        bra     zz25
+"""
+
 
 def gated_form(src, sbase, fsbase, keyb_local):
     """patch_sc_dsp3.asm's text (layout tokens may still be unsubstituted) -> the idle-gated text.
@@ -185,10 +237,12 @@ def gated_form(src, sbase, fsbase, keyb_local):
     out = _once(out, _ADV_END, _ADV_END_NEW, "sctap's counter advance end")
     out = _once(out, _TAP_EXIT, _TAP_EXIT_NEW, "sctap's displaced exit")
     out = _once(out, _DET, _DET_NEW, "scdet's keyed path")
+    out = _once(out, _TAPCOPY, _TAPCOPY_NEW, "sctap's keybus pointer")
+    out = _once(out, _TAPLOOP, _TAPLOOP_NEW, "sctap's copy loop")
+    out = _once(out, _SAME, _SAME_NEW, "scdet's same-core source")
     out = _once(out, _MON, _MON_NEW, "moncommit's body")
     out = _once(out, _MON_RTS, _MON_RTS_NEW, "moncommit's dry return")
     tok = dict(words(sbase, fsbase), **{"@TTL@": TTL, "@NEGCH@": (-CHUNKS) & 0xFFFFFF})
-    tok["@KEYBL@"] = keyb_local
     for k, v in tok.items():
         out = out.replace(k, _hex(v))
     return out

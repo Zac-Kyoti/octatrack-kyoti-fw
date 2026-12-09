@@ -543,8 +543,16 @@ def main():
 
     MARK = [((0x10 + i) << 12) | 0xABC for i in range(0x20)]
     KEYV, K = 1, 0                       # KEY=1 -> abs track 0 (CORE_BASE 0)
-    SLOT = KB_BASE + K * KB_STRIDE
-    pk = ",".join(f"{SLOT + i:x}={MARK[i]:x}" for i in range(0x20))
+    SLOT = KB_BASE + K * KB_STRIDE         # the key track's keybus slot (+$20: its gen-1 MON stash)
+
+    def ksrc(k, me=None):
+        """where a same-core reader finds key track k's block: the keybus slot, or (SC_IDLE_GATE, window
+        only) the window slot of the generation k last wrote (GCNT 0 in these tests)"""
+        if not IDLE_GATE:
+            return KB_BASE + k * KB_STRIDE
+        return SBASE + ((k & 3) * 4 + (0 if me is None or k <= me else 3)) * 0x20
+    KSRC = ksrc(K)
+    pk = ",".join(f"{KSRC + i:x}={MARK[i]:x}" for i in range(0x20))
 
     def P(key=0, kgn=64, hp=0, lp=127, mon=False):
         # major version layout: 6 RMS, 7 MON (2 = OFF, 3 = ON since 2026-10-25),
@@ -623,7 +631,7 @@ def main():
             out += [v[k] & 0xFFFFFF, (v[k] // 2 + v[(k + 3) % 16] // 3) & 0xFFFFFF]
         return out
     sig = [((s24(a) + s24(b)) // 2) & 0xFFFFFF for a, b in zip(sine(0x20, 3), noise(0.3))]
-    pk_sig = ",".join(f"{SLOT + i:x}={sig[i]:x}" for i in range(0x20))
+    pk_sig = ",".join(f"{KSRC + i:x}={sig[i]:x}" for i in range(0x20))
     for hp, lp, tag in ((0, 127, "both OFF"), (1, 127, "KBAS 20 Hz"), (33, 127, "KBAS 115 Hz"),
                         (127, 127, "KBAS 19.6 kHz"), (0, 0, "KBAS OFF: LP 28 Hz"),
                         (0, 64, "KBAS OFF: LP 784 Hz"), (0, 126, "KBAS OFF: LP 19.6 kHz"),
@@ -648,7 +656,7 @@ def main():
     bad = []
     for i, (hp, lp) in enumerate(sched):
         src = noise()
-        pks = ",".join(f"{SLOT + k:x}={src[k]:x}" for k in range(0x20))
+        pks = ",".join(f"{KSRC + k:x}={src[k]:x}" for k in range(0x20))
         xs = [(1, 0x40, [0] * 0x20), (1, S17, [s17])] + ([(1, KFB, blk)] if blk else [])
         mem = base_mem(words, scdet, sctail, False, xs, None)
         (x40, blk, (s17,)) = run(mem, scdet, [('x', 0x40, 0x60), ('x', KFB, KFB + 15),
@@ -763,7 +771,7 @@ def main():
     # 6b. KEY declick (2026-10-19): while MON is audible a KEY change waits (old key runs,
     # MON forced off this block); with MON silent it is taken at once
     print("\nKEY declick (a KEY change waits for MON to fade out):")
-    SLOT2 = KB_BASE + 1 * KB_STRIDE
+    SLOT2 = ksrc(1)
     sig2 = [((s24(v) * 3) // 4) & 0xFFFFFF for v in sine(0x20, 7)]
     pk2 = pk_sig + "," + ",".join(f"{SLOT2 + i:x}={sig2[i]:x}" for i in range(0x20))
     exp1, _ = kf_ref(sig, 33, 64)
@@ -847,24 +855,26 @@ def idle_gate_checks(words, sctap, scdet, sctail, P, pk, KEYV, MARK, DRY, KEYA, 
     neg = lambda k: (-k) & 0xFFFFFF
     print(f"\nidle gate (WANT ${W:x} ACT ${A:x}, foreign want ${FW:x}; TTL {TTL}, {NCH} chunks):")
 
-    def tap(track, want, act, fwant, bus=None):
-        ys = [(2, GSEED, [SEEDV]), (2, GCNT, [1]), (2, W, [want]), (2, A, [act]), (2, FW, [fwant]),
-              (2, KB_BASE + track * KB_STRIDE, MARKY)] + (bus or [])
+    def tap(track, want, act, fwant, bus=None, mark=True):
+        loc = track & 3
+        gen = 2 if loc == 0 else 1                  # GCNT seeded 1; core-local track 0 advances it
+        tslot = SBASE + (loc * 4 + gen) * 0x20
+        ys = [(2, GSEED, [SEEDV]), (2, GCNT, [1]), (2, W, [want]), (2, A, [act]), (2, FW, [fwant])] + \
+             (bus or []) + ([(2, tslot, MARKY)] if mark else [])
         mem = base_mem(words, scdet, sctail, False, [(1, 0x420, [track])], ys)
-        slot = KB_BASE + track * KB_STRIDE
-        (g, kb, x0, kbl, win) = run(mem, sctap, [('y', A, W + 1), ('y', slot, slot + 0x20), ('x', 0, 0x20),
+        (g, ws, x0, kbl, win) = run(mem, sctap, [('y', A, W + 1), ('y', tslot, tslot + 0x20), ('x', 0, 0x20),
                                                  ('y', KBL, KBL + 0x100), ('y', SBASE, SBASE + 0x200)],
                                     "0,0,0,0,0,0,0,0,0,0,0,0")
-        return g[1], g[0], kb != MARKY and kb[:0x20] != MARKY, kb == x0, kbl, win
+        return g[1], g[0], ws != MARKY, ws == x0, kbl, win
 
     def tcase(tag, track, want, act, fwant, exp_want, exp_act, exp_pub):
         w, a, pub, faithful, _, _ = tap(track, want, act, fwant)
         check(f"{tag:52s}", (w, a, pub) == (exp_want, exp_act, exp_pub) and (faithful or not pub),
               f"want {w:#x} act {a:#x} published {pub}  exp {exp_want:#x} {exp_act:#x} {exp_pub}")
 
-    ys = [(2, GSEED, [0]), (2, GCNT, [0]), (2, W, [0]), (2, A, [0]), (2, FW, [0]), (2, KB_BASE, MARKY)]
+    ys = [(2, GSEED, [0]), (2, GCNT, [0]), (2, W, [0]), (2, A, [0]), (2, FW, [0]), (2, SBASE, MARKY)]
     mem = base_mem(words, scdet, sctail, False, [(1, 0x420, [0])], ys)
-    (g, kb, gs) = run(mem, sctap, [('y', A, W + 1), ('y', KB_BASE, KB_BASE + 0x20), ('y', GSEED, GCNT + 1)],
+    (g, kb, gs) = run(mem, sctap, [('y', A, W + 1), ('y', SBASE, SBASE + 0x20), ('y', GSEED, GCNT + 1)],
                       "0,0,0,0,0,0,0,0,0,0,0,0")
     check("first block after boot (seed): wanted, publishing, copies", (g[1], g[0], kb != MARKY, gs[0]) ==
           (TTL - 1, ON, True, SEEDV), f"want {g[1]:#x} act {g[0]:#x} copied {kb != MARKY} gseed {gs[0]:#x}")
@@ -884,13 +894,13 @@ def idle_gate_checks(words, sctap, scdet, sctail, P, pk, KEYV, MARK, DRY, KEYA, 
     junk = [0x5A5A00 + i for i in range(0x40)]
     bus = [(2, KBL + 0x40 * i, junk) for i in range(4)] + [(2, SBASE + 0x40 * i, junk) for i in range(8)]
     act, ok, order = ON, True, []
-    kbl_now = {i: list(junk) for i in range(4)}; win_now = {i: list(junk) for i in range(8)}
+    win_now = {i: list(junk) for i in range(8)}
     for blk in range(NCH + 1):
-        seed = [(2, KBL + 0x40 * i, kbl_now[i]) for i in range(4)] + [(2, SBASE + 0x40 * i, win_now[i]) for i in range(8)]
-        w, a, pub, _, kbl, win = tap(0, 0, act, 0, seed)
-        for i in range(4): kbl_now[i] = kbl[0x40 * i:0x40 * i + 0x40]
+        seed = [(2, KBL + 0x40 * i, junk) for i in range(4)] + [(2, SBASE + 0x40 * i, win_now[i]) for i in range(8)]
+        w, a, pub, _, kbl, win = tap(0, 0, act, 0, seed, mark=False)
+        ok &= kbl == junk * 4                   # the keybus is no longer the tap's
         for i in range(8): win_now[i] = win[0x40 * i:0x40 * i + 0x40]
-        cleared = [i for i in range(4) if not any(kbl_now[i])] + [4 + i for i in range(8) if not any(win_now[i])]
+        cleared = [i for i in range(8) if not any(win_now[i])]
         order.append((a, len(cleared)))
         act = a
         ok &= a == 0 or a >= 0x800000          # never back to publishing
@@ -912,6 +922,17 @@ def idle_gate_checks(words, sctap, scdet, sctail, P, pk, KEYV, MARK, DRY, KEYA, 
         exp, _ = (None, None)
         check(f"keyed, tap {tag}: key taken (X:$40 written), want = TTL",
               any(v != 0xBEEF for v in x40) and w == TTL, f"want {w:#x}")
+    # window-only same-core read: the generation the key track last wrote (GCNT 1 here)
+    def same(me, k, seed_gen):
+        sl = SBASE + ((k & 3) * 4 + seed_gen) * 0x20
+        ys = [(2, GCNT, [1]), (2, A, [ON]), (2, sl, MARK)]
+        mem = base_mem(words, scdet, sctail, False, [(1, 0x40, [0xBEEF] * 0x20), (1, 0x420, [me])], ys)
+        (x40,) = run(mem, scdet, [('x', 0x40, 0x60)], P(key=k + 1), audio=0)
+        return any(v not in (0, 0xBEEF) for v in x40)
+    for me, k, tag in ((2, 0, "key before me"), (2, 2, "key is me"), (0, 3, "key after me")):
+        right = 1 if k <= me else 0
+        check(f"same-core, {tag}: reads gen {right} (written), not gen {1 - right}",
+              same(me, k, right) and not same(me, k, 1 - right))
     x40, w = det(0)
     check("KEY OFF: want not written", w == 0 and all(v == 0xBEEF for v in x40), f"want {w:#x}")
 
