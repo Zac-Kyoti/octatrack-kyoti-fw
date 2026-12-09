@@ -58,7 +58,12 @@ mon_step:                               | as key_step, then kept on 2..3
     move.l  8(%sp),-(%sp)
     jsr     STEP_TALLY
     addq.l  #8,%sp
-    add.l   12(%sp),%d0
+    moveq   #3,%d1
+    cmp.l   12(%sp),%d1
+    beq.s   ms_add                      | ON (3) steps from 3
+    moveq   #2,%d1                      | anything else is shown OFF: it steps from 2
+ms_add:
+    add.l   %d1,%d0
     moveq   #2,%d1
     cmp.l   %d1,%d0
     bge.s   ms_lo
@@ -74,17 +79,21 @@ ms_hi:
     .balign 2
     .global mon_fmt
 mon_fmt:
-    moveq   #1,%d0
-    and.l   8(%sp),%d0
-    move.l  %d0,8(%sp)                  | bit 0: 2 -> OFF, 3 -> ON
+    moveq   #3,%d0
+    cmp.l   8(%sp),%d0
+    seq     %d0                         | 0xff if the value is 3, else 0
+    lsr.l   #7,%d0
+    move.l  %d0,8(%sp)                  | only 3 -> ON; 2, and an older save's 0/1, -> OFF
     jmp     FMT_ONOFF
 
     .balign 2
     .global mon_widget
 mon_widget:
-    moveq   #1,%d0
-    and.l   16(%sp),%d0
-    move.l  %d0,16(%sp)                 | bit 0: 2 -> left, 3 -> right
+    moveq   #3,%d0
+    cmp.l   16(%sp),%d0
+    seq     %d0
+    lsr.l   #7,%d0
+    move.l  %d0,16(%sp)                 | only 3 -> right; anything else -> left
     jmp     SWITCH_FN
 
     .balign 2
@@ -121,8 +130,10 @@ kf_fmt:
 |
 |  MON (slot 7): 2 = OFF (left), 3 = ON (right), default 2. 0 and 1 are what a compressor
 |  saved before holds (stock's hidden 1, or the inverted MON of 2026-10-19..25), so sc_norm
-|  turns them into OFF. The count is 4 (octabam writes min 0); mon_step keeps a turn on 2..3,
-|  and mon_fmt / mon_widget show bit 0 (the switch reads the raw value: 2 = left).
+|  turns them into OFF. The count is 4 (octabam writes min 0); mon_step keeps a turn on 2..3.
+|  Only 3 is ON, everywhere (mon_fmt, mon_widget, the DSP; 2026-12-09, Modwerk #2789): a 0/1
+|  that sc_norm has not reached yet (Modwerk runs it only behind a precheck) reads and plays
+|  OFF, and a turn steps from OFF.
 |
 |  hp_fmt: KBAS, the HP's frequency on the DSP's grid f = 20 Hz * 2^(g/16)
 |  (tools/sc_keyfilt.py): 0 = OFF, n = g round((n-1) * 159/126). Shown as "20".."990",

@@ -557,7 +557,9 @@ def main():
     def P(key=0, kgn=64, hp=0, lp=127, mon=False):
         # major version layout: 6 RMS, 7 MON (2 = OFF, 3 = ON since 2026-10-25),
         # 8 KEY, 9 KGN, 10 KBAS, 11 KWID (a base-width pair since 2026-10-21)
-        return f"0,0,0,0,0,0,0,{3 if mon else 2},{key},{kgn},{hp},{lp}"
+        # mon: True/False -> 3/2; an int is stored as it is (an older save's 0/1, garbage)
+        mv = mon if type(mon) is int else (3 if mon else 2)
+        return f"0,0,0,0,0,0,0,{mv},{key},{kgn},{hp},{lp}"
 
     def kf_ref(src, hp=0, lp=127, kf=None, kgn=64, prev=0):
         """the DSP's X:$40 after KEY GAIN and the key filters (sc_keyfilt's model)."""
@@ -750,6 +752,17 @@ def main():
     check("MON ON: keybus[my track] gen1 == processed X:$40", st == x40,
           f"st[:3]={[hex(v) for v in st[:3]]} x40[:3]={[hex(v) for v in x40[:3]]}")
     check("MON ON: the SOURCE track's gen1 is not written", all(v == 0 for v in src))
+
+    # only 3 is ON (2026-12-09, Modwerk #2789): stock's hidden 1 in slot 7, a 0, an odd
+    # garbage byte or 3 with RMS set above it must not, or must, arm MON
+    for mv, rms, want in ((1, 0, 0), (0, 0, 0), (0x7b, 0, 0), (0xff, 0, 0), (3, 1, 0x10000)):
+        mem = base_mem(words, scdet, sctail, False, [(1, 0x40, [0] * 0x20)],
+                       [(1, 0x420, [MYTRACK]), (2, MON_ADDR, [0xdead, 0])])
+        prm = P(key=KEYV, hp=33, lp=64, mon=mv).split(",")
+        prm[6] = str(rms)
+        (pub,) = run(mem, scdet, [('y', MON_ADDR, MON_ADDR + 2)], ",".join(prm), pokey=pk_sig, audio=0)
+        check(f"MON byte {mv:#x} (RMS {rms}): MON_ON {'armed' if want else 'OFF'}",
+              pub == [want, 0], f"got={pub}")
 
     for fade, want_stash in ((0, False), (2, True)):
         mem = base_mem(words, scdet, sctail, False, [(1, 0x40, [0] * 0x20)],

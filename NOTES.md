@@ -41908,3 +41908,24 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   A/B packs: https://claude.ai/artifact/MD2wGXSm3TtAHUQdmyicWx (A, filter/top, 10) and
   https://claude.ai/artifact/CWWK2nNcRr7GeXuedq3bVy (B, movement/bass/drive, 7). Next if wanted: square by blocks
   (~-24), amp envelope at the control rate (~-15), control rate /8 (~-20, a sound change for the pack).
+
+## 2026-12-09 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — only MON = 3 is ON (Modwerk #2789), on the idle-gated SC
+
+Modwerk #2789 (Andrey): a master COMPRESSOR turned MON ON by itself and silenced MAIN. Cause: his T8 rows
+hold stock's page-2 defaults with KEY clamped 127 -> 8 (1/8/0/0/0); slot 7's stock 1 read as ON because the
+page (mon_fmt/mon_widget) and the DSP (`and #>$1`) tested bit 0 and relied on sc_norm to turn 0/1 into 2.
+Modwerk runs sc_norm only behind `_SC_NORM_PRECHECK` (stock_hook_controllers.py), which fires on KEY > 8 only;
+our #971 (0.2.0) added sn_fix's MON branch without updating it. Reply: modwerk#2789 issuecomment-7545817777.
+- Fix here (built on the approved idle gate, d480b3e): only 3 is ON everywhere. DSP: `and #>$ff / cmp #<$3 /
+  bne` (same 3 words: payloads stay 696 w). CF: mon_fmt/mon_widget compare with 3 (seq + lsr #7); mon_step
+  steps from 2 unless the value is 3. sc_cf 698 -> 714 B; V1.8BC cave 368 -> 352 B left (ui_switch,
+  patch_trigscale, patch_mutemode, rtm_mask move up 16 B).
+- Tests: emu_sc_dsp3.py gains 5 MON-byte checks (1, 0, 0x7b, 0xff OFF; 3 with RMS 1 ON): ALL GOOD plain,
+  SC_IDLE_GATE=1 and --layout octabam; the old asm FAILS 3 of them (MON 1 arms = Andrey's unit). xcore ALL GOOD.
+  New tools/emu_sc_mon_cf.py runs the three CF handlers from an image under Unicorn: 23/23 on the new
+  V1.8BC and standalone; the BC_SCIDLE3 image fails 9 (MON 1 shows ON).
+- Image: BC_SCMON1 = BC_SCIDLE3 + this (SC_IDLE_GATE=1 KYOTI_ALLOW_WIP=1 KYOTI_VERSTR=BC_SCMON1
+  tools/build_kyoti.py --clyps-bp). Reference rebuild of BC_SCIDLE3 from HEAD reproduced 8565fca6 exactly;
+  every byte difference is the shift above, the 2x8 payload bytes and the version.
+- NOT pushed: with SC_IDLE_GATE off, builds now differ from the finals (the gate's "off = old final" property),
+  so it goes out with the idle-gate promotion. octabam/Modwerk copies not updated yet.
