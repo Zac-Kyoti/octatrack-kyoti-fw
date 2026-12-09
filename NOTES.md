@@ -41881,3 +41881,8 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   final always pays, and core 0's level is ~270 under where it overloads. The gate does not explain that stop;
   the likely cause is the unit's state after the first overload (no DSP reset on recovery). Author to repeat
   from a power cycle.
+- **Core 0's edge, from the author's report** (item31_fxi.sh, BC_SCIDLE3, BLKPYRAMD on T2 + T6, core 0 mean / peak
+  cycles per sample): 7 DJ EQ 3,247 / 3,676 (works), 7 DJ EQ + DARK 3,493 / 3,922 ("sometimes" stops), 8 DJ EQ
+  3,576 / 4,006 (stops). So core 0's limit sits near 3,490: the 8th DJ EQ needs ~85 off plus margin, call it ~100.
+  The 7.5 Hz notch alone (-25) is not enough; all small A/B candidates together (-98) only reach the DARK edge;
+  a reliable fit also needs the 2x ladder change (-80).
