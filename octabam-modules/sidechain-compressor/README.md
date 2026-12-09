@@ -87,6 +87,15 @@ without a step. Their state lives in COMPRESSOR's own r7 block (r7+$1c..$2d), wh
 COMPRESSOR leaves free (an r7 canary, emulator and hardware, 19 Oct 2026); `scinit` resets it,
 because another effect in the slot may have used those words.
 
+**A silenced key.** KGN is 0..127, so bit 7 of the KGN byte the ColdFire sends
+(`x:(r6+$d)` bit 15) is otherwise never set. A host that sets it says that the KEY track is
+silenced. `scdet`'s table index then lands on 16..31, where the KEY GAIN table holds 16 zero
+words, and the applied gain glides to 0 through the same 5 ms smoother a KGN move uses
+(-40 dB after about 23 ms, exactly 0 after about 49 ms). The detector then sees no key and the
+compressor releases. With the bit clear again, the gain goes back to the knob's value: at once
+from 0, else through the same glide. Nothing in this module sets the bit; octabam's SC MUTE KEY
+does, from the track's mute and solo state, when its setting is on.
+
 **For a composed caller:** `scmonbody` uses a, b, x0, x1, y1, r1, n1 and r3.
 
 ## Page 2

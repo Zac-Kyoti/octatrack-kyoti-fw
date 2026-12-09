@@ -54,6 +54,11 @@ FC_HI = 2200.0
 FC_HP_EDGE = 8.0
 Q23 = 1 << 23
 GAIN_N = 16
+# KGN's bit 7 (x:(r6+$d) bit 15) marks a silenced key: a host may set it on the KGN byte it
+# sends while the KEY track is muted. KGN itself is 0..127, so the bit is otherwise never set,
+# and scdet's `asr #3` index then lands on 16..31: the KEY GAIN table carries 16 zero words
+# there (key_gain_table), and the applied gain glides to 0 through the KGNA smoother.
+KEY_GAIN_N = 2 * GAIN_N
 FLT_N = 32
 BLOCK_SAMPLES = 16          # scdet's KEY GAIN loop runs once per 16-sample block
 KGN_SMOOTH_MS = 5.0         # one-pole time constant, block-rate (~14 blocks to ~95%)
@@ -72,6 +77,12 @@ def gain_table():
         g = 10.0 ** (db / 20.0)
         t.append(_q23(g / 64.0))
     return t
+
+
+def key_gain_table():
+    """the KEY GAIN table as scdet indexes it: gain_table(), then 16 zero words for a KGN
+    byte with bit 7 set (a silenced key)."""
+    return gain_table() + [0] * (KEY_GAIN_N - GAIN_N)
 
 
 def _one_pole_a(fc):

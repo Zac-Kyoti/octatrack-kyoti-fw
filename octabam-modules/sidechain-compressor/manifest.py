@@ -52,7 +52,7 @@ the filters' bit-exact model) runs from four DspHooks:
     scinit     COMPRESSOR init: the key filters start over (another effect in the slot may
                have used their r7 words)
 State at COMPRESSOR's r7+$1c..$2d (free while COMPRESSOR runs: an r7 canary, emulator and
-hardware, 2026-10-19). The 16 KEY GAIN words are the ptable and the 49 key-filter words the ptable2.
+hardware, 2026-10-19). The 32 KEY GAIN words (16 gains, then 16 zeros for a silenced key) are the ptable and the 49 key-filter words the ptable2.
 
 CLAIMS. Core-private Y $7f0-$9ff (MON words, keybus) on both cores, and the last $202 words of
 each core's half of the shared window (A $33dfe.., B $3bdfe..).
@@ -209,7 +209,7 @@ MODULE = Module(
         asm=os.path.join(_TOOLS, "patch_sc_dsp3.asm"),
         priority=30,
         ybase=YBase.NEVER,            # COMPRESSOR is on FX1; the bases come from subst
-        ptable=tuple(_sc.gain_table()),
+        ptable=tuple(_sc.key_gain_table()),
         ptable2=tuple(_kf.GT),
         hooks=(
             DspHook({"A": 0x004a7, "B": 0x0029c}, (0x66f000, 0x000208), "sctap",

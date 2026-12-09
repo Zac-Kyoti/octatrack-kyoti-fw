@@ -168,6 +168,7 @@ NW = 30                                 # dsp_host caps n7 at 15 frames = 30 wor
 
 fails = []
 GAIN_T = sc_tables.gain_table()
+KEY_GAIN_T = sc_tables.key_gain_table()   # as scdet indexes it: then 16 zeros (KGN bit 7)
 
 
 def sh(*a, **kw):
@@ -234,10 +235,10 @@ def assemble():
 
     code, _ = build(CAVE_ORG, CAVE_ORG)
     n = len(code)
-    gtab_off, ftab_off = n, n + sc_tables.GAIN_N
+    gtab_off, ftab_off = n, n + sc_tables.KEY_GAIN_N
     code, syms = build(CAVE_ORG + gtab_off, CAVE_ORG + ftab_off)
     assert len(code) == n, "code size shifted between sizing passes"
-    words = code + GAIN_T + sc_keyfilt.GT
+    words = code + KEY_GAIN_T + sc_keyfilt.GT
     total = len(words)
     if CAVE_ORG == SPRING_ORG and total > SPRING_WORDS:
         sys.exit(f"cave {total} words > SPRING REVERB donor's {SPRING_WORDS}")
@@ -391,7 +392,7 @@ def base_mem(words, scdet, moncommit, patch_tail, xseed, yseed):
     return m
 
 
-def run(mem, proc, dumps, params, pokey=None, frames=15, audio=None):
+def run(mem, proc, dumps, params, pokey=None, frames=15, audio=None, pword=None):
     """dumps: list of ('x'|'y', lo, hi). One dsp_host run per dump.
 
     `audio`, if given, overrides dsp_host's own r0 base (`-audio`, default
@@ -417,6 +418,8 @@ def run(mem, proc, dumps, params, pokey=None, frames=15, audio=None):
             a += ["-audio", f"{audio:x}"]
         if pokey:
             a += ["-pokey", pokey]
+        if pword:
+            a += ["-pword", pword]          # raw param words: -params keeps 7 bits only
         sh(*a)
         raw = df.read_bytes()
         res.append([int.from_bytes(raw[j:j + 4], "little") for j in range(0, len(raw), 4)])
@@ -466,7 +469,7 @@ def ref_kgn_applied(target, prev):
 
 def ref_gain(src, kgain, prev=0):
     idx = kgain >> 3
-    g = ref_kgn_applied(GAIN_T[idx], prev)
+    g = ref_kgn_applied(KEY_GAIN_T[idx], prev)
     out = []
     for s in src:
         acc = (s24(g) * s24(s) * 128) >> 24   # mpy (frac, <<1) then asl #6, take a1
@@ -618,6 +621,49 @@ def main():
           f"got[:2]={[hex(v) for v in x40[:2]]} smoothed[:2]={[hex(v) for v in exp_s[:2]]}")
     check("all 16 GAIN_T entries are strictly nonzero (0 is the cold sentinel)",
           all(v != 0 for v in GAIN_T))
+
+    # 2a. a silenced key (KGN bit 7, set by a host while the KEY track is muted): the index
+    # lands on the 16 zero words, so the applied gain glides to 0 and the detector sees none.
+    print("\nsilenced key (KGN bit 7):")
+    def KGNW(key, kgn):                  # x:(r6+$d) as the ColdFire sends it: KEY bits 16-23, KGN 8-15
+        return f"0:d={(key << 16) | (kgn << 8):x}"
+    check("KEY GAIN table: 16 gains, then 16 zero words",
+          len(KEY_GAIN_T) == 32 and KEY_GAIN_T[:16] == GAIN_T and not any(KEY_GAIN_T[16:]))
+    for kgain in (64 | 0x80, 0 | 0x80, 127 | 0x80):
+        mem = base_mem(words, scdet, sctail, False,
+                       [(1, 0x40, [0xBEEF] * 0x20), (1, S17, [0])], None)
+        (x40,) = run(mem, scdet, [('x', 0x40, 0x60)], P(key=KEYV, kgn=kgain & 0x7f), pokey=pk, audio=0,
+                     pword=KGNW(KEYV, kgain))
+        check(f"cold KGN {kgain & 0x7f:3d} + bit 7: X:$40 all zero", not any(x40),
+              f"got[:3]={[hex(v) for v in x40[:3]]}")
+    # warm at unity, then silenced block after block (the DSP's own r7+$17 carried): the
+    # model's glide, to exactly 0 (where the cold sentinel holds it)
+    g, n0 = GAIN_T[64 >> 3], 0
+    while g and n0 < 1000:
+        g, n0 = ref_kgn_applied(0, g), n0 + 1
+    g, s17, bad, db40 = GAIN_T[64 >> 3], GAIN_T[64 >> 3], [], None
+    for blk in range(n0 + 2):
+        mem = base_mem(words, scdet, sctail, False,
+                       [(1, 0x40, [0] * 0x20), (1, S17, [s17])], None)
+        (x40, (s17,)) = run(mem, scdet, [('x', 0x40, 0x60), ('x', S17, S17 + 1)],
+                            P(key=KEYV, kgn=64), pokey=pk, audio=0, pword=KGNW(KEYV, 64 | 0x80))
+        g = ref_kgn_applied(0, g)
+        if s17 != g:
+            bad.append((blk, hex(s17), hex(g)))
+        if db40 is None and s24(s17) * 100 <= GAIN_T[64 >> 3]:
+            db40 = blk + 1
+    check("warm unity -> silenced: the applied gain follows the model's glide, block by block",
+          not bad, f"{bad[:3]}")
+    check(f"... reaches exactly 0 after {n0} blocks ({n0 * 16 / 44.1:.0f} ms; -40 dB after "
+          f"{db40} blocks, {(db40 or 0) * 16 / 44.1:.0f} ms), and X:$40 is then silent",
+          s17 == 0 and not any(x40), f"r7+$17 = {hex(s17)}")
+    mem = base_mem(words, scdet, sctail, False,
+                   [(1, 0x40, [0xBEEF] * 0x20), (1, S17, [0])], None)
+    (x40, (s17,)) = run(mem, scdet, [('x', 0x40, 0x60), ('x', S17, S17 + 1)],
+                        P(key=KEYV, kgn=64), pokey=pk, audio=0)
+    exp, _ = kf_ref(MARK, kgn=64)
+    check("bit clear again after 0: snaps back to the knob's gain", x40 == exp and s17 == GAIN_T[8],
+          f"r7+$17={hex(s17)}")
 
     # 3. KEY FILTERS (major version), bit-exact against tools/sc_keyfilt.py. KGN 64 is an
     # exact identity (gain 1/64 then asl #6), so these compare every word.

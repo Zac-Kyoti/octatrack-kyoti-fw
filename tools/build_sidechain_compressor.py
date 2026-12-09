@@ -298,9 +298,9 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
 
     code, _ = one(org, org)
     n = len(code)
-    code, syms = one(org + n, org + n + sc_tables.GAIN_N)
+    code, syms = one(org + n, org + n + sc_tables.KEY_GAIN_N)
     assert len(code) == n, "cave size shifted between the two sizing passes"
-    words = code + sc_tables.gain_table() + sc_keyfilt.GT
+    words = code + sc_tables.key_gain_table() + sc_keyfilt.GT
     if len(words) > limit:
         sys.exit(f"cave {len(words)} words > the donor space's {limit}")
     # round-trip the code region; reject mpysu/macsu (dsp_asm's `mpy x0,y0` trap)

@@ -25,7 +25,8 @@
 ; each site, control returns via rts).  Build tokens, rewritten per payload:
 ;   the KEY GAIN table's base -- the one 6-hex-digit `fab1e0` literal below
 ;            (octabam's ptable marker, so it appears nowhere else in this file):
-;            absolute P addr of the 16-word KEY GAIN table (gain/64, Q23); the
+;            absolute P addr of the 32-word KEY GAIN table (gain/64, Q23: 16
+;            gains, then 16 zero words for a silenced key, KGN bit 7); the
 ;            49-word key-filter table follows it in the standalone
 ;   the key-filter table's base -- the one `fab2e0` literal below (octabam's ptable2
 ;            marker; the standalone builder writes its own address). It cannot come from
@@ -397,8 +398,9 @@ zz25:
         move    x:(r6+$d),b           ; (q1) KEY|KGN word
         asr     #$8,b,b
         move    b1,a                 ; (q3)
-        and     #>$ff,a               ; a = KEY GAIN 0..127
-        asr     #$3,a,a               ; a1 = gain table index 0..15
+        and     #>$ff,a               ; a = KEY GAIN 0..127, bit 7 = the key is silenced
+        asr     #$3,a,a               ; a1 = gain table index 0..15; 16..31 (silenced) are
+                                      ; zero words, so the applied gain glides to 0
         move    a1,n1
         move    #>$fab1e0,r1
         move    p:(r1+n1),x1          ; x1 = target gain/64 (Q23), this block

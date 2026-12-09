@@ -41908,3 +41908,26 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   A/B packs: https://claude.ai/artifact/MD2wGXSm3TtAHUQdmyicWx (A, filter/top, 10) and
   https://claude.ai/artifact/CWWK2nNcRr7GeXuedq3bVy (B, movement/bass/drive, 7). Next if wanted: square by blocks
   (~-24), amp envelope at the control rate (~-15), control rate /8 (~-20, a sound change for the pack).
+
+## 2026-12-09 (`sc-mute-key`) — SIDECHAIN_COMPRESSOR: KGN bit 7 silences the key (octabam's SC MUTE KEY)
+
+Sam asked for an option where muting the KEY track stops it ducking. Stock mutes a track by cutting
+its level words after the FX, and `sctap` publishes the key before them, so a muted key keeps
+keying (as MUTE_MODES' SC_KEY exemption relies on). The ColdFire knows the mute and solo state; the
+DSP only needs a per-slot flag.
+
+- The flag is bit 7 of the KGN byte in the voice record (`x:(r6+$d)` bit 15). KGN is 0..127, so the
+  bit is otherwise never set, and `scdet`'s KEY GAIN index (`asr #3`) lands on 16..31. The KEY GAIN
+  table is now 32 words (`sc_tables.key_gain_table()`: the 16 gains, then 16 zeros), so the applied
+  gain glides to 0 through the existing KGNA smoother. No DSP instruction changed.
+- `KEY_GAIN_N` sizes the table in the standalone builder, `sc_shared.TABLE_WORDS` and the octabam
+  manifest's `ptable`; `GAIN_N` and `gain_table()` (the light variant's) are unchanged.
+- Nothing here sets the bit. octabam's SC MUTE KEY module does, from `0x80000008`, after the
+  frame builder's `jsr 0x40004bd4` (the record writer that puts this frame's FX ids in place).
+- `tools/emu_sc_dsp3.py`: "silenced key" checks: cold, every KGN with bit 7 gives a silent X:$40; warm
+  from unity, r7+$17 follows the model block by block (-40 dB after 64 blocks, about 23 ms; 0 after
+  134, about 49 ms); with the bit clear it snaps back. The raw word goes in with `-pword`, since
+  `-params` keeps 7 bits. Both layouts: the new checks pass, and the failures are the same 20 as on
+  `6c9180d` (MON publish, KEY declick, moncommit, against the current octabam `dsp_host`).
+  `emu_sc_shared.py` and `emu_sc_sctap.py`: ALL GOOD.
+- No build of the standalone image; nothing to flash.
