@@ -41847,3 +41847,25 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   af6512f807f640e5386c83a03e6722c46bebeb5bb270ddff7eab877a6a8e8cba, OS VERSION BC_SCIDLE2 (mainos c9cf30e5…).
   The 7.5 Hz notch is Open303's RBJ band-reject at 7.5164 Hz, 4.7 octaves wide: -3.8 dB at 32.7 Hz, -1.7 dB at
   55 Hz, -0.5 dB at 110 Hz; removing it is the most audible of the parked candidates, not the least (backlog 31).
+- **Window-only tap (d480b3e; the author: non-sound-changing work only for now).** The gated form's tap writes
+  each track's block once, into the window; same-core readers take the generation the key track last wrote (the
+  dispatcher runs a core's tracks in ascending order once a block: x:$420 = the first track at A P:$383 / B P:$310,
+  +1 at A P:$51b). ~7 cycles/sample/core saved while anything is keyed (la_run, OT DEMO RIG as saved: core 1
+  2,190 -> 2,183, core 0 1,496 -> 1,489); 0 when nothing is keyed. Still 696 words. Test image (WIP, NOT
+  flashed): out/SC_IDLE_GATE/OCTATRACK_OS1.40C_KYOTI_V1.8BC_SCIDLE3.syx sha256
+  6a451f677fd5f7b36e75f3f43f10f2d09ee5a2cfe614833610ec41ae4247b782, OS VERSION BC_SCIDLE3 (replaces SCIDLE2).
+  **Renders vs the final V1.8BC, MON on so the key is heard** (FX2 COMPRESSOR, KEY T8, the only audible key in
+  RIG's pattern): on T5 (same core, key after), on T8 (key = itself), on T1 (other core), MON off on T1, the
+  project as saved, BLACKPYRAMIDS on T2: all **bit-identical**.
+  **Test-method lessons (cost an hour):** (1) a silent COMPRESSOR track hides every key difference: turn MON on so
+  the key itself is in the output; RIG's tracks 1-7 are silent keys in its pattern. (2) FX2 page 2 lives at
+  Part + 0x304 + 30t (store), shadow 0x100a6a84 + 30t, lane 0x80000848 + 72t, caches 0x80001b80 / 0x80001bc0 + 72t
+  (out/scgate_render/p2.py); a lane poke at the wrong offset (T5's FX1 lane) left the compressor unkeyed for
+  700 blocks until the Part store reached the lane, which looked like a gate bug (it was the designed
+  KEY-switched-on case: MON and the key one block late, then a -76 dBFS key-filter residue). Count keyed vs
+  KEY-OFF scdet calls (stopwatch on zz25 / zz20) before trusting a keyed render.
+  Ruled out as bit-exact savings: half-band coefficient folding (each tap is already one MAC with two parallel
+  loads; folding adds an add and a move per pair). Left: the stock tracks' seam call (~3 cycles/call, under 1
+  cycle/sample/core), the voice's L/R-in-engine output (~-2.8, changes the engine's exit contract for every host),
+  the square path's three passes merged (square only, costs words), and the per-track copy (now ~7-10/sample/core
+  while keyed, ~45 words V1.8BC does not have).

@@ -87,7 +87,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
     (c) sound-changing, A/B only, PARKED in this order (least character change first): 14 Hz allpass (phase
     only, -7); cutoff/envelopes every 2nd sample (-30, fast accent attacks); glide per block (-18, slides only);
     HB2 31 taps (-6); square tanh without interpolation (-12, square); 7.5 Hz notch LAST: it is 4.7 octaves wide,
-    -3.8 dB at C1 / -1.7 dB at A1 today, so removing it fattens low notes (-25).
+    -3.8 dB at C1 / -1.7 dB at A1 today, so removing it fattens low notes (-25); the author 2026-12-08: fuller lows
+    are not necessarily bad, so it stays a candidate to hear, not a negative.
+    **2026-12-08 night:** window-only tap (d480b3e): -7/sample/core while keyed, bit-exact (renders with MON
+    on); half-band folding ruled out; per-track copy now worth ~7-10 and needs ~45 words (V1.8BC A: 1 spare).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 
