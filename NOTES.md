@@ -41886,3 +41886,25 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   3,576 / 4,006 (stops). So core 0's limit sits near 3,490: the 8th DJ EQ needs ~85 off plus margin, call it ~100.
   The 7.5 Hz notch alone (-25) is not enough; all small A/B candidates together (-98) only reach the DARK edge;
   a reliable fit also needs the 2x ladder change (-80).
+- **BC_SCIDLE3 set aside (the author, 2026-12-08: a success; candidate to replace every final SIDECHAIN_COMPRESSOR
+  and BLACKPYRAMIDS_303 form incl. the combined builds, not promoted).** Tag ref/bc-scidle3-2026-12-08 (d480b3e),
+  files + rebuild line in out/SET_ASIDE/ (bp-opt worktree).
+- **The edge, re-read (la_run, core 0, frames with the voice rendering only: the emulator leaves T6's voice silent in
+  ~40 % of frames, so every earlier core 0 mean understated BP):** SCIDLE3 saw + 7 DJ EQ 3,535 (works), + DARK 3,781
+  (sometimes stops), 8 DJ EQ 3,865 (stops), square 8 DJ EQ 4,011. The "~100 cycles needed" of the morning was low.
+- **BLACKPYRAMIDS_303 lite voice (WIP, fc4ef1d, OT303_LITE=1; the author asked for one that is always safe on core 0
+  with the least sonic change).** 2x ladder (88.2 kHz; the first half-band gone; coefficients refitted to the 4x
+  response per (fc, RES): out/bplite fitlib/fitpts2/model2, tools/ot303/lite/lite_tables.h), control path every 4
+  samples (ColdFire sends 4th powers + weights / 4 under -DOT303_LITE in params.c), notch as two real one-poles, no
+  0.7 Hz pre-HP, square clamp fast path. Bench BIT-EXACT vs twin_lite.h both payloads; saw 435 -> 292, square
+  572 -> 345; 917 / 913 words (fits V1.8BC beside the gated SC). Image BC_LITE1: out/BP_LITE/
+  OCTATRACK_KYOTI_V1.8BC_LITE1.bin 2454db9e..., syx acf8a814..., NOT flashed. la_run voiced core 0, 8 DJ EQ:
+  saw 3,720 (61 under the DARK point), square 3,781 (at it): not yet "always safe" for the square.
+  vs the current voice (twin renders, compare.py spec mean dB): 0.08-0.57 on every scene, 1.0 only high square
+  notes (aliasing for fundamentals > 2 kHz). Tried and dropped: the 14 Hz allpass (it is -1 above its corner;
+  removing it flips polarity, and its sub-bass twist feeds the drive: measurable), a 31-tap HB2 (measurable top).
+  Lessons: Engine::init rebuilds the 4x table (apply the body's kp law after it); XY moves need r0-r3 / r4-r7;
+  no displacement modes in parallel moves; branches cost 4 either way.
+  A/B packs: https://claude.ai/artifact/MD2wGXSm3TtAHUQdmyicWx (A, filter/top, 10) and
+  https://claude.ai/artifact/CWWK2nNcRr7GeXuedq3bVy (B, movement/bass/drive, 7). Next if wanted: square by blocks
+  (~-24), amp envelope at the control rate (~-15), control rate /8 (~-20, a sound change for the pack).
