@@ -179,6 +179,30 @@ The ledger sees only byte/site overlaps, so behaviour clashes were checked by ha
   MUTE, MORPH (per project, per track), CHORDS (per bank), COPY PROJECT, STEM REC (memory fits), BRAIN, SCOPE,
   TUNER, TEMPO BUS and LAZY CHOP TEMPO.
 
+### 5b. Work plan: the next round of CLYPS changes (the author, 2026-12-09)
+
+Do these in the next CLYPS round. Read sambanks/octabam#1364 first for Sam's latest answer.
+1. **`cl_mc_after`** (#1364 item 4, shape agreed in our reply of 2026-12-09, issuecomment-7544523853): a weak
+   routine the machines' counts ask, `a0` = Part', `d0` = a track (0-7). It returns:
+   - -1: no waiting load writes that track, or `a0` is not the playing pattern's Part;
+   - 0: a waiting load writes it and the track won't be a machine (not FLEX, or unsigned);
+   - otherwise: the signature it lands with.
+
+   It covers everything `cl_wfull` counts as waiting and reads the waiting state with interrupts masked. HOOKS
+   counts twice: the Part now with the pick, and the Part after landing. Start once Sam writes his side.
+2. **Messages:** CLYPS's octabam limit messages `MAX 2 MACHINES` / `MAX 2 OCTA-303` / `CX OSC: 6 MAX` become
+   `MACHINE LIMIT`, the machines' own since #1380. BLACKPYRAMIDS_303's `ONE 303 PER CORE!` is BP's: leave it.
+   Update the octabam usage page's "Machine limits" to match.
+3. **Ask the machines instead of copying their rules:** #1380 (octabam `e24404a3`) added `o3_admit` /
+   `wc_admit` / `fm_admit`. Each takes `a0` = Part', `d0` = a track and `a1` = a signature's place, and returns
+   0 or the message, counting the OTHER tracks of Part' (FLEX and signed). For a load with its sound, CLYPS builds
+   a scratch copy of the Part with the load's slices applied and asks every present machine's admit routine for
+   each track the load writes. Then delete the copies (`cl_mcgate`'s OCTA303 / WAVE CF / CX OSC rules) and
+   `CHECKED_MACHINES` in `octabam-modules/clyps/manifest.py`, the author's condition for removing the build guard.
+   - `cl_bpq` / BLACKPYRAMIDS_303 stay as they are until BP is a MACHINES client (BP session).
+   - Check that `fm_admit` exists when CX OSC is alone (HOOKS' `paste_guard` is appended only with OCTA303 or
+     WAVE CF).
+
 ## 6. Modwerk
 
 - Start with the board routine: inbox, list, claims for the module, its hooks and any regions. Renew claims
