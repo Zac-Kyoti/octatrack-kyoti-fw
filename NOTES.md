@@ -41869,3 +41869,15 @@ The author on OBCLYPS5: "Flashed, all tests pass. Promote to final." -- then pub
   cycle/sample/core), the voice's L/R-in-engine output (~-2.8, changes the engine's exit contract for every host),
   the square path's three passes merged (square only, costs words), and the per-track copy (now ~7-10/sample/core
   while keyed, ~45 words V1.8BC does not have).
+- **The author, on the unit (BC_SCIDLE3, `OCTATRACK_KYOTI_V1.8BC_SCIDLE3.bin` 8565fca6…, 2026-12-08):** all sound
+  and behaviour checks pass. BLKPYRAMD on core 1 now runs with 8 DJ EQs (the goal, met). On core 0, 7 work; the
+  8th (or sometimes DARK in its place) still stops the sequencer. Once, after such a core 0 overload, recovered
+  without a power cycle (stop, remove the effect, play), with no BLKPYRAMD anywhere and a safe load on core 0,
+  turning T1's COMPRESSOR KEY to T5 stopped it again, sounding like a core 0 overload.
+  **Emulator check (out/scgate_render/keysw/run.sh):** RIG, DJ EQ in both FX slots of T5-T8, T1 FX2 COMPRESSOR KEY
+  OFF, then KEY T1..T5 one step per 10 frames at frame 1000 (a knob turn), per-block cycles, BC_SCIDLE3 vs final.
+  Core 0: 3,281 -> 3,307 on the first keyed block and flat after (final: 3,314 before and after); core 1 2,022
+  -> 2,115 -> 2,124 (final 2,055 -> 2,147 one block -> 2,131). No wake spike: the keyed cost stays 7 under what the
+  final always pays, and core 0's level is ~270 under where it overloads. The gate does not explain that stop;
+  the likely cause is the unit's state after the first overload (no DSP reset on recovery). Author to repeat
+  from a power cycle.
