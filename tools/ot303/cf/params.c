@@ -44,9 +44,26 @@ static int64_t expm1q(int64_t x, unsigned q, int sign) {
     }
     return s;
 }
+#ifdef OT303_LITE
+/* the lite voice (tools/ot303/lite/, WIP): its DSP steps the control path once every 4 samples, so the per-sample
+ * coefficients go out raised to the 4th power: c^4, and 1 - (1 - g)^4 for the slew (each product rounded, Q23) */
+static ot_w lite_pow4(int64_t c) {
+    int64_t c2 = (c * c + ((int64_t)1 << 22)) >> 23, c4 = (c2 * c2 + ((int64_t)1 << 22)) >> 23;
+    return (ot_w)(c4 > 0x7fffff ? 0x7fffff : c4);
+}
+static ot_w lite_ctl4(int64_t g) {
+    int64_t om = ((int64_t)1 << 23) - g, r;
+    if (om > 0x7fffff) om = 0x7fffff;
+    r = ((int64_t)1 << 23) - lite_pow4(om);
+    return (ot_w)(r > 0x7fffff ? 0x7fffff : r);
+}
+#endif
 /* the main envelope for a decay rate x = 1 / (0.001 tau fs) (Q41): c, and 0.5 / c (Q47, hi/lo) */
 static void meg(int64_t x, struct ot_note *n) {
     n->c_meg = q23(((int64_t)1 << 41) - expm1q(x, 41, -1), 41);
+#ifdef OT303_LITE
+    n->c_meg = lite_pow4(n->c_meg);
+#endif
     int64_t m = (((int64_t)1 << 41) + expm1q(x, 41, 1)) << 5;     /* 0.5 e^x, Q47 */
     n->m48h = (ot_w)(m >> 24);
     n->m48l = (ot_w)(m & 0xffffff);
@@ -66,6 +83,9 @@ void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
         int64_t x = ((int64_t)q1 << 8) + (((r << 8) + d / 2) / d);
         c->cs = q23(expm1q(x, 32, -1), 32);
     }
+#ifdef OT303_LITE
+    c->cs = lite_ctl4(c->cs);
+#endif
     /* cutoff 200 * 50^f Hz and env mod: Open303's measured mapping (scaler and offset lines), Q28 */
     /* Q24; with an integer knob (cut_q8 = CUT << 8) the same words as before MT24 */
     int64_t fc = (((uint32_t)cut_q8 << 16) + 63) / 127, e = (((uint32_t)env_q8 << 16) + 63) / 127;
@@ -112,6 +132,9 @@ void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
     }
     c->gd8 = k[OT_VOL] > 64 ? OT_GD8[(k[OT_VOL] & 127) - 65] : 0;
     c->rc1 = k[OT_RES] >= 115 ? 0 : OT_RC1[k[OT_RES] > 100 ? k[OT_RES] - 100 : 0];
+#ifdef OT303_LITE
+    c->rc1 = lite_pow4(c->rc1);
+#endif
     /* waveform: blend b = WAVE / 127; osc/2 = G (-(1 - b)/2 saw + b/4 tanh(..) + b sqDC / 4); MT29: G the WAVE
      * gain (Q14), which holds the saw's loudness across the blend (Open303 has none: the blends sound up to
      * 2-3 dB quieter) */
@@ -120,6 +143,10 @@ void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
     c->w1 = -(ot_w)(((int64_t)((((127 - w) << 22) + 63) / 127) * g + 8192) >> 14);
     c->w2 = (ot_w)(((int64_t)(((w << 21) + 63) / 127) * g + 8192) >> 14);
     c->w3 = -(ot_w)(((int64_t)((((w * (uint32_t)OT_SQDC4_MAG_Q30 + 63) / 127 + 64) >> 7)) * g + 8192) >> 14);
+#ifdef OT303_LITE
+    /* the lite voice's oscillator words are the ladder's input as they are: the weights a quarter (rounded) */
+    c->w1 = (ot_w)(((int32_t)c->w1 + 2) >> 2); c->w2 = (ot_w)(((int32_t)c->w2 + 2) >> 2); c->w3 = (ot_w)(((int32_t)c->w3 + 2) >> 2);
+#endif
     c->sq = w ? 1 : 0;
 }
 

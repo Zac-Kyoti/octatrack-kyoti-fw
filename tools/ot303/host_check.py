@@ -26,16 +26,23 @@ def w24(words):
 
 
 def main():
+    global OUT
     frames = sys.argv[1] if len(sys.argv) > 1 else '20352'
+    lite = os.environ.get('OT303_LITE') == '1'          # the lite voice (WIP): its engine against tools/ot303/lite/twin_lite.h
+    psrc = ROOT / ('tools/ot303/lite/host_probe_lite.cpp' if lite else 'tools/ot303/host_probe.cpp')
+    if lite:
+        OUT = ROOT / 'out' / 'ot303' / 'host_lite'
     OUT.mkdir(parents=True, exist_ok=True)
     probe = OUT / 'host_probe'
-    inc = [f'-I{VEND}/source', f'-I{VEND}/source/asmjit/src', f'-I{ROOT}/tools/ot303', '-DDSP56300_DEBUGGER=0', '-DASMJIT_STATIC']
+    inc = [f'-I{VEND}/source', f'-I{VEND}/source/asmjit/src', f'-I{ROOT}/tools/ot303', f'-I{ROOT}/tools/ot303/lite', '-DDSP56300_DEBUGGER=0', '-DASMJIT_STATIC']
     libs = [f'{VEND}/build/source/dsp56kEmu/libdsp56kEmu.a', f'{VEND}/build/source/dsp56kBase/libdsp56kBase.a',
             f'{VEND}/build/source/asmjit/libasmjit.a']
     cf = ROOT / 'tools/ot303/cf'
     body = []                                   # (the voice's DSP constants: hwprobe_image reads them at import)
     if os.environ.get('OT303_BASE'):
         body.append('-DOT303_BASE_RUNTIME')         # the base form's record.c (base_engine.py's runtime)
+    if lite:
+        body.append('-DOT303_LITE')                 # params.c: the lite voice's 4-sample coefficients
     H.write_ytab(OUT / 'ytab.c')
     objs = []
     for src in (cf / 'params.c', cf / 'record.c', OUT / 'ytab.c'):
@@ -45,7 +52,7 @@ def main():
         if r.returncode:
             sys.exit(f'{src.name} build failed:\n' + r.stderr[-3000:])
         objs.append(str(obj))
-    r = subprocess.run(['c++', '-std=c++17', '-O2', '-w', *body, *inc, f'-I{cf}', str(ROOT / 'tools/ot303/host_probe.cpp'), *objs, *libs,
+    r = subprocess.run(['c++', '-std=c++17', '-O2', '-w', *body, *inc, f'-I{cf}', str(psrc), *objs, *libs,
                         '-o', str(probe)], capture_output=True, text=True)
     if r.returncode:
         sys.exit('probe build failed:\n' + r.stderr[-3000:])

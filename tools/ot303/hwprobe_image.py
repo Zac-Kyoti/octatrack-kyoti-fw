@@ -100,6 +100,78 @@ def q23f(v):
 
 
 GLDW = q23f(1.0 - math.exp(-1.0 / 44.1))   # MT15: the glide's gain a sample (tau 1 ms)
+# OT303_LITE=1 (WIP, BP backlog item 31): the lite voice (tools/ot303/lite/: the 2x ladder, the control path at a quarter
+# rate; twin tools/ot303/lite/twin_lite.h) in the machine's host payloads. Off: every image exactly as before.
+LITE = os.environ.get('OT303_LITE') == '1'
+LITE_ASM = ROOT / 'tools' / 'ot303' / 'lite' / 'ot303_engine_lite.asm'
+
+
+def _sx(v):
+    v &= 0xffffff
+    return v - 0x1000000 if v & 0x800000 else v
+
+
+def _mpyr(a, b):
+    """twin.h str(mpy(a, b)): the fractional product, convergent rounding, the store's limit"""
+    acc = (_sx(a) * _sx(b)) << 1
+    lo, hi = acc & 0xffffff, acc >> 24
+    if lo > 0x800000 or (lo == 0x800000 and hi & 1):
+        hi += 1
+    return max(-0x800000, min(0x7fffff, hi))
+
+
+def lite_pow4(c):
+    """twin_lite.h pow4: c^4, each product rounded"""
+    c2 = _mpyr(c, c)
+    return _mpyr(c2, c2) & 0xffffff
+
+
+def lite_ctl4(g):
+    """twin_lite.h ctl4: 1 - (1 - g)^4, both differences stored (limited)"""
+    om = min(0x800000 - _sx(g), 0x7fffff)
+    return min(0x800000 - _sx(lite_pow4(om)), 0x7fffff) & 0xffffff
+
+
+def lite_square_clamps(T):
+    """the square shaper's clamps (twin.h tick: x8 = st((S70 s + C437) << 4), th from the tanh table at x8): the least s
+    with x8 $7fffff, the greatest with x8 -$800000, and th at each -- the lite engine's clamped fast path"""
+    s70, c437 = _sx(T['S70']), _sx(T['C437'])
+    th = [_sx(v) for v in T['TH']]
+    dth = [th[i + 1] - th[i] for i in range(512)] + [0]
+
+    def x8(sv):
+        acc = ((s70 * sv) << 1) + (c437 << 24)
+        hi = (acc << 4) >> 24
+        return max(-0x800000, min(0x7fffff, hi))
+
+    def bsearch(pred):                  # the least s in [-2^23, 2^23) with pred(s) (pred monotonic, false then true)
+        lo, hi = -0x800000, 0x7fffff
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if pred(mid):
+                hi = mid
+            else:
+                lo = mid + 1
+        return lo
+    shi = bsearch(lambda sv: x8(sv) == 0x7fffff)
+    slo = bsearch(lambda sv: x8(sv) > -0x800000) - 1
+    assert x8(shi) == 0x7fffff and x8(shi - 1) < 0x7fffff and x8(slo) == -0x800000 and x8(slo + 1) > -0x800000
+
+    def thv(v):
+        ti, tf = (v >> 15) + 256, (v & 0x7fff) << 8
+        acc = (th[ti] << 24) + ((tf * dth[ti]) << 1)
+        return max(-0x800000, min(0x7fffff, acc >> 24))
+    return shi & 0xffffff, slo & 0xffffff, thv(0x7fffff) & 0xffffff, thv(-0x800000) & 0xffffff
+
+
+def lite_table():
+    """the lite voice's Y table (tools/ot303/lite/lite_tables.h): 54 entries x 7 (value, slope) pairs, row by row"""
+    t = (ROOT / 'tools' / 'ot303' / 'lite' / 'lite_tables.h').read_text()
+    body = t[t.index('LITE_T['):]
+    rows = re.findall(r'\{([^{}]*)\}', body)
+    words = [int(v) for r in rows for v in r.split(',') if v.strip()]
+    assert len(words) == 54 * 14, len(words)
+    return words
 RC1W = round(math.exp(-1.0 / (0.001 * 44100.0)) * 8388608)
 GD8 = round(1.68 / 8.0 * 8388608)
 VARS = [  # C_MEG M_AMP AG8 AGFM K8
@@ -135,6 +207,10 @@ def yimage(T, S):
     assert len(th) == 513
     for i in range(513):
         put(S['TH'] + 2 * i, th[i]); put(S['TH'] + 2 * i + 1, th[i + 1] - th[i] if i < 512 else 0)
+    if LITE:
+        for i, v in enumerate(lite_table()):
+            put(S['LT'] + i, v)
+        return y
     b0 = [((v ^ 0x800000) - 0x800000) for v in T['B0']]
     kp = [((v ^ 0x800000) - 0x800000) for v in T['KP']]
     for i in range(215):
@@ -184,18 +260,34 @@ def source(tag, host=False):
     assert xb % 64 == 0 and xd % 64 == 0, f'payload {tag}: X block {xb:x} not 64-aligned'
     if xd:
         assert 0x7b08 <= xb - 0x1c and xb - 0x1c + 216 <= 0x8000, 'run 1 outside X:$7b00-$7fff'
-    eng = (ROOT / 'tools/ot303/ot303_engine.asm').read_text()
+    eng = (LITE_ASM if LITE else ROOT / 'tools/ot303/ot303_engine.asm').read_text()
+    if LITE and not host:
+        raise ValueError('OT303_LITE: the machine\'s host payloads only')
     if not host:                        # the hardware probe: without MT9's soft attack and drive, MT15's glide
         eng = re.sub(r'^(SOFTATK|ODRIVE|GLIDE)(\s+)macro\n.*?^\s+endm\n', r'\1\2macro\n        endm\n', eng, flags=re.M | re.S)
         eng = re.sub(r'^(MLIN)(\s+)macro\n.*?^\s+endm\n', 'MLIN macro\n' + ''.join(f'        move    #>$ffffff,m{i}\n' for i in range(8))
                      + '        endm\n', eng, flags=re.M | re.S)
     wrap = (ROOT / 'tools/ot303' / ('host.asm' if host else 'hwprobe.asm')).read_text()
+    if LITE:                            # the lite engine's X walker starts with M_AMP, K8; its Y walker with AMP2
+        for name, old, new in (('N_MAMP', '$34', '$40'), ('N_K8', '$33', '$3f'), ('E_AMP2', '8', '$10')):
+            wrap, n = re.subn(rf'^({name}\s+equ\s+){re.escape(old)}\b', rf'\g<1>{new}', wrap, flags=re.M)
+            assert n == 1, name
+        # and its Y control block in the control step's order (L0_16 first)
+        for name, old, new in (('E_INCT', '0', '1'), ('E_S48H', '1', '2'), ('E_S48L', '2', '3'), ('E_M48H', '3', '4'),
+                               ('E_M48L', '4', '5')):
+            wrap, n = re.subn(rf'^({name}\s+equ\s+){re.escape(old)}\b', rf'\g<1>{new}', wrap, flags=re.M)
+            assert n == 1, name
     if not d['rawp']:                   # host.asm's raw-path test is payload A's alone
         wrap = re.sub(r'^(RAWCHK)(\s+)macro\n.*?^\s+endm\n', r'\1\2macro\n        endm\n', wrap, flags=re.M | re.S)
     lay = dict(XD=xd, NXD=(-xd) & 0xffffff, CONT=d['cont'], RAWP=d['rawp'])
     if not host:
         lay['R2'] = d['xrun2'][0][0]
-    src = asm_macros.layout(eng, XB=xb, YS=YS, LT=LT, TH=TH) + asm_macros.layout(wrap, **lay)
+    if LITE:                            # the square's clamps as immediates (twin constants)
+        T0 = twin_constants(host)
+        sq = dict(zip(('SQHIV', 'SQLOV', 'SQTPV', 'SQTNV'), lite_square_clamps(T0)))
+        src = asm_macros.layout(eng, XB=xb, YS=YS, LT=LT, TH=TH, **sq) + asm_macros.layout(wrap, **lay)
+    else:
+        src = asm_macros.layout(eng, XB=xb, YS=YS, LT=LT, TH=TH) + asm_macros.layout(wrap, **lay)
     return src, asm_macros.yspace(eng)
 
 
@@ -246,10 +338,11 @@ def build(tag, host=False, org=None):
         # MT14 (listening round 13, the user's pick): the resonance feedback's high-pass 150 -> 350 Hz, so
         # less bass is fed back and cancelled as RES rises (about -5 dB at the top instead of -10); RES 0
         # is unchanged (no feedback). The hardware-probe build keeps Open303's 150 Hz.
-        fx = math.exp(-2.0 * math.pi * FB_HZ / 176400.0)
+        fo = 88200.0 if LITE else 176400.0    # the ladder's rate
+        fx = math.exp(-2.0 * math.pi * FB_HZ / fo)
         T = dict(T, FBB=q23f(0.5 * (1 + fx)), FBA=q23f(fx))
         if HP1_HZ is not None:
-            hx = math.exp(-2.0 * math.pi * HP1_HZ / 176400.0)
+            hx = math.exp(-2.0 * math.pi * HP1_HZ / fo)
             T = dict(T, HP1B=q23f(0.5 * (1 + hx)), HP1A=q23f(hx))
         if DECL_HZ is not None:                    # twin.h SVF::design(f, 44100, 1/sqrt(0.5), 0, 8, 1)
             g = math.tan(math.pi * DECL_HZ / 44100.0); k = 1.0 / math.sqrt(0.5)
@@ -270,10 +363,22 @@ def build(tag, host=False, org=None):
         assert a not in x or x[a] == v & 0xffffff, f'X:{a:x} written twice'
         x[a] = v & 0xffffff
     # the engine's X block: constants (engine_probe.cpp's list) and the Hot patch's host words
-    for n in ('LMAX', 'S70', 'C437', 'HP1B', 'HP1A', 'FBB', 'FBA', 'APB', 'APA', 'HP2B', 'HP2A', 'TOPA',
-              'NA1', 'NA2', 'NA3', 'NKK', 'DA1', 'DA2', 'DA3', 'DA2B'):
+    for n in ('LMAX', 'S70', 'C437', 'FBB', 'FBA', 'APB', 'APA', 'HP2B', 'HP2A', 'TOPA',
+              'NKK', 'DA1', 'DA2', 'DA3', 'DA2B') + (() if LITE else ('NA1', 'NA2', 'NA3', 'HP1B', 'HP1A')):
         X(n, T[n])
-    X('MASK4', 0xfffffc); X('LTBASE', S['LT']); X('MASKF', 0x7fffff); X('SEVENF', 0x7fffff)
+    if LITE:                            # the notch's band as two real one-poles (twin_lite.h notchPoles)
+        fb, f0 = 44100.0, 7.5164
+        w = 2 * math.pi * f0 / fb
+        k = 2.0 * math.sinh(0.5 * math.log(2.0) * 4.7 * w / math.sin(w)); g = math.tan(math.pi * f0 / fb)
+        r = math.sqrt(k * k - 4.0); p1, p2 = 0.5 * (k + r), 0.5 * (k - r)
+        X('NHB', q23f(1.0 / (1.0 + g * p2))); X('NHA', q23f((1.0 - g * p2) / (1.0 + g * p2)))
+        X('NLC', q23f(g / (1.0 + g * p1))); X('NLA', q23f((1.0 - g * p1) / (1.0 + g * p1)))
+    if LITE:
+        X('LTBASE', S['LT']); X('SEVENF', 0x7fffff)
+        c2w = q23f(math.exp(-1.0 / (C2_MS * 44.1))) if (host and C2_MS is not None) else HOST['C2']
+        X('GL4', lite_ctl4(GLDW)); X('C24', lite_pow4(c2w))      # the control step's constant coefficients
+    else:
+        X('MASK4', 0xfffffc); X('LTBASE', S['LT']); X('MASKF', 0x7fffff); X('SEVENF', 0x7fffff)
     X('MASKE', 0xfffffe); X('THMW', S['THM'])
     if host:
         X('RC1W', RC1W); X('GD8', GD8)
@@ -290,7 +395,10 @@ def build(tag, host=False, org=None):
     for n, v in zip(('W1', 'W2', 'W3', 'SQ'), SAW):
         X(n, v)
     X('W1A', SAW[0])
-    X('P_R3', S['HB1A']); X('P_R7', S['HB2A']); X('P_N2', S['HB1B']); X('P_N7', S['HB2B'])
+    if LITE:
+        X('P_R7', S['HB2A']); X('P_N7', S['HB2B'])
+    else:
+        X('P_R3', S['HB1A']); X('P_R7', S['HB2A']); X('P_N2', S['HB1B']); X('P_N7', S['HB2B'])
     y = None
     if host:
         # the machine: the record's words go to the engine through two address lists; the tables
@@ -337,6 +445,7 @@ def build(tag, host=False, org=None):
             x.setdefault(a, 0)
     # the Y footprint stays in the free region
     assert TH + 1026 <= LT and LT >= 0x800 and LT + 860 <= YS and S['YS'] + 0xab <= 0x1000 and TH >= 0x7a5
+    assert not LITE or LT + 54 * 14 <= YS
     return dict(org=d['org'], words=words, syms=S, ysyms=ysyms, x=x, y=y, xd=d['xd'], djeq_proc=d['djeq_proc'],
                 entry=S.get('hq_entry'), seam_entry=S['sg_entry'], seam=d['seam'], cont=d['cont'], rawp=d['rawp'])
 
