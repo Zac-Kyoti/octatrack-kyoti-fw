@@ -41997,3 +41997,19 @@ one) and +44 B (cave 48 -> 4 B). Dropped.
   neighbours, + instruction counts. ALL GOOD on BC_SCMK3; emu_sc_mon_cf.py ALL GOOD on BC_SCMK3 and the
   standalone.
 - Image BC_SCMK3 (= BC_SCMK2 + this): .bin 5de58068..., syx be2291c5..., NOT flashed.
+
+## 2026-12-09 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — MUTED SC KEY becomes MUTED SC KEY DUCKS (checkbox)
+
+Sam (PR #8, issuecomment-7571682887) read "MUTED SC KEY: ACTIVE" (the default = stock: a muted key still
+ducks) as the new behaviour switched ON. The author renamed it: PERSONALIZE "MUTED SC KEY DUCKS" with
+stock's checkbox (getter returns stock's "\x15" ticked / "\x16" empty at 0x400b5e8e / 0x400b5e90, as
+PREVIEW WITHOUT FX's 0x40068d38). Ticked = ducks = the word 0x800000d4 not 1 (default, unchanged storage);
+empty = word 1. The setter adds the delta to the tick like every stock checkbox row except QUANTIZE LIVE
+REC (which subtracts). Label 18 characters = stock's longest (PREVIEW WITHOUT FX, DISABLE YES/NO ARM).
+patch_sidechain 992 -> 990 B in KYOTI (the ACTIVE/INACTIVE strings go). Row order checked in the image:
+MUTE MODE, MUTED SC KEY DUCKS, ..., LED BRIGHTNESS last.
+- Also agreed with the author: the standalone SC build gets no setting (a muted KEY always ducks); octabam
+  sets the word from its BRAIN settings (Sam: octabam refuses a second module growing the PERSONALIZE
+  tables or the ANDY restore). README SC entry gets a note (reaches main with the promotion).
+- emu_sc_mutekey.py: getter (stock checkbox pointers + their bytes), setter (10 cases) -> ALL GOOD (51).
+- Image BC_SCMK4 (= BC_SCMK3 + this): .bin 48b61249..., syx 6ee5634b..., NOT flashed.

@@ -417,11 +417,12 @@ sn_done:
     .ifdef SC_MUTEKEY
 | =====================================================================
 |  MUTED SC KEY (2026-12-09; the author's most requested SIDE-CHAIN change): a PERSONALIZE
-|  row, MUTED SC KEY = ACTIVE / INACTIVE. ACTIVE (the default, and stock's way) = a muted KEY
-|  track keeps keying. INACTIVE = while the KEY track is silenced (muted, or cut by another
+|  row, MUTED SC KEY DUCKS = a checkbox. Ticked (the default, and stock's way) = a muted KEY
+|  track keeps keying. Empty = while the KEY track is silenced (muted, or cut by another
 |  track's solo: stock's rule at 0x40004db8), every COMPRESSOR keyed from it hears no key.
 |  KYOTI only (--defsym SC_MUTEKEY=1, set by build_kyoti.py with MUTE_MODES present: the row
-|  rides MUTE MODE's relocated PERSONALIZE arrays and its 0x64 -> 0x70 ANDY restore).
+|  rides MUTE MODE's relocated PERSONALIZE arrays and its 0x64 -> 0x70 ANDY restore). The
+|  standalone build has no setting (always ticked); octabam sets the word from BRAIN.
 |
 |  sc_mutekey runs once a frame, `jmp`-spliced over the frame builder's `jsr 0x40004bd4`
 |  (0x4000d0e4), which it replays: that call puts this frame's FX ids into the DSP voice
@@ -439,7 +440,7 @@ sn_done:
 |  MUTE_STATE 0x80000008: bits 0..7 solo, 8..15 mute.
 |
 |  SETTING 0x800000d4 (free: reference/kb/memory-map.md), shadow 0x100fff64. Only exactly 1 is
-|  INACTIVE; anything else (0, a word nothing maintained before this) is ACTIVE.
+|  DUCKS empty; anything else (0, a word nothing maintained before this) is ticked.
 | =====================================================================
     .equ SCKEY_MODE, 0x800000d4
     .equ SH_SCKEY,   0x100fff64         | battery shadow = 0x100fff00 + (0x800000d4 - 0x80000070)
@@ -457,7 +458,7 @@ sc_mutekey:
     movem.l %d0-%d3/%a0,(%sp)
     moveq   #1,%d0
     cmp.l   SCKEY_MODE,%d0
-    bne.s   mk_out                      | ACTIVE: stock
+    bne.s   mk_out                      | DUCKS ticked: stock
     move.l  MUTE_STATE,%d1
     move.l  %d1,%d2
     andi.l  #0xff,%d2                   | d2 = solo bits
@@ -510,32 +511,35 @@ mk_out:
     jmp     MK_BACK
 
 | ---- the PERSONALIZE row (label, getter, setter: as MUTE MODE's, patch_mutemode.s) ----
+| "MUTED SC KEY DUCKS" with stock's checkbox (as QUANTIZE LIVE REC / PREVIEW WITHOUT FX, getter
+| 0x40068d38): ticked = a muted key still ducks (the word not 1: today's behaviour, the default),
+| empty = it stops (the word 1).  2026-12-09: was "MUTED SC KEY" ACTIVE / INACTIVE, read the
+| wrong way round in review (Sam, PR #8).
+    .equ CHK_ON,  0x400b5e8e            | stock "\x15": ticked
+    .equ CHK_OFF, 0x400b5e90            | stock "\x16": empty
     .global lbl_sckey
 lbl_sckey:
-    .asciz  "MUTED SC KEY"
-mk_s_on:
-    .asciz  "ACTIVE"
-mk_s_off:
-    .asciz  "INACTIVE"
+    .asciz  "MUTED SC KEY DUCKS"
     .balign 2
-| getter: the right-hand column's text
+| getter: the right-hand column's text (d0 only, as stock's)
     .global get_sckey
 get_sckey:
-    lea     mk_s_on,%a0
     moveq   #1,%d0
     cmp.l   SCKEY_MODE,%d0
-    bne.s   gk_ret
-    lea     mk_s_off,%a0
-gk_ret:
-    move.l  %a0,%d0
+    beq.s   gk_off
+    move.l  #CHK_ON,%d0
     rts
-| setter: (delta @ 4(sp), wrap @ 8(sp)); index 0 ACTIVE, 1 INACTIVE; [YES] wraps, LEFT/RIGHT clamp
+gk_off:
+    move.l  #CHK_OFF,%d0
+    rts
+| setter: (delta @ 4(sp), wrap @ 8(sp)) on the tick, 1 = ticked, + as stock's checkbox rows
+| (0x40068cf8); [YES] wraps, LEFT/RIGHT clamp; stored as the word = 1 - tick
     .global set_sckey
 set_sckey:
     moveq   #1,%d0
     cmp.l   SCKEY_MODE,%d0
-    beq.s   sk_cur                      | 1: INACTIVE
-    moveq   #0,%d0                      | anything else is ACTIVE
+    bne.s   sk_cur                      | not 1: ticked
+    moveq   #0,%d0                      | 1: empty
 sk_cur:
     add.l   4(%sp),%d0
     tst.l   8(%sp)
@@ -553,6 +557,8 @@ sk_hi:
     ble.s   sk_store
     move.l  %d1,%d0
 sk_store:
+    moveq   #1,%d1
+    eor.l   %d1,%d0                     | tick -> word: 0 ducks, 1 does not
     move.l  %d0,SCKEY_MODE              | volatile runtime word
     move.l  %d0,SH_SCKEY                | battery shadow: the key handler re-checksums
     rts
