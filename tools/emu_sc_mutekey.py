@@ -163,5 +163,60 @@ for mode, delta, wrap, want in ((0, 1, 1, 1), (1, 1, 1, 0), (0, 1, 0, 1), (1, 1,
     _, m, sh = call(sym["set_sckey"], [delta, wrap], mode)
     check(f"setter: setting {mode:#x}, delta {delta:+d}, wrap {wrap} -> {want} (runtime and shadow)",
           m == want and sh == want, f"runtime {m:#x} shadow {sh:#x}")
+
+# ---- sc_norm (every SC build): the working store and the live lane, each judged by its own FX id ----
+DBPTR, CUR_PART, LIVE_IDS, LANE, BLOB = 0x46c82456, 0x80000003, 0x80000ec4, 0x80000810, 0x00300000
+
+
+def norm(store_rows, lane_rows=(), part=1):
+    """rows: (track, fx 1|2, fx id, [slot 6..11]). Runs sc_norm once; returns the store and lane
+    page-2 blocks per row afterwards."""
+    uc = machine()
+    uc.mem_map(0x46c82000, 0x1000)
+    uc.mem_map(BLOB, 0x100000)
+    uc.mem_write(DBPTR, struct.pack(">I", BLOB))
+    uc.mem_write(CUR_PART, bytes([part]))
+    store = BLOB + 0x8ed80 + part * 0x18b2
+    for t, fx, fid, blk in store_rows:
+        uc.mem_write(store + (fx - 1) * 8 + t, bytes([fid]))
+        uc.mem_write(store + 0x2f2 + t * 30 + (12 if fx == 1 else 18), bytes(blk))
+    for t, fx, fid, blk in lane_rows:
+        uc.mem_write(LIVE_IDS + (fx - 1) * 8 + t, bytes([fid]))
+        uc.mem_write(LANE + t * 72 + (0x32 if fx == 1 else 0x38), bytes(blk))
+    sp = STACK - 4
+    uc.mem_write(sp, struct.pack(">I", MAGIC))
+    uc.reg_write(UC_M68K_REG_A7, sp)
+    def hook(uc, addr, size, _):
+        if addr == MAGIC:
+            uc.emu_stop()
+    uc.hook_add(UC_HOOK_CODE, hook)
+    uc.emu_start(sym["sc_norm"], 0, count=20000)
+    s = [list(uc.mem_read(store + 0x2f2 + t * 30 + (12 if fx == 1 else 18), 6)) for t, fx, *_ in store_rows]
+    l = [list(uc.mem_read(LANE + t * 72 + (0x32 if fx == 1 else 0x38), 6)) for t, fx, *_ in lane_rows]
+    return s, l, uc.reg_read(UC_M68K_REG_A7) == STACK
+
+
+print("\nsc_norm (every SC build):")
+OFF = [0, 2, 0, 64, 0, 127]                        # RMS kept (0 here); the side-chain's defaults
+for blk, want, why in (
+        ([0, 1, 127, 0, 0, 0], OFF, "stock's own 1/127/0/0/0 (KEY > 8)"),
+        ([0, 1, 8, 0, 0, 0], OFF, "stock's, KEY pulled to 8 by the load (OT DEMO Part 2 T1 FX2)"),
+        ([0, 2, 8, 0, 0, 0], OFF, "the same, saved after MON was fixed"),
+        ([0, 3, 8, 0, 0, 0], OFF, "the same with MON ON (Andrey's silent master)"),
+        ([1, 2, 8, 0, 0, 0], [1] + OFF[1:], "RMS 1 is kept"),
+        ([0, 2, 8, 1, 0, 0], [0, 2, 8, 1, 0, 0], "KEY T8, KGN 1: the user's"),
+        ([0, 2, 8, 0, 1, 0], [0, 2, 8, 0, 1, 0], "KEY T8, KBAS 20 Hz: the user's"),
+        ([0, 2, 8, 0, 0, 1], [0, 2, 8, 0, 0, 1], "KEY T8, KWID 1: the user's"),
+        ([0, 3, 8, 64, 0, 127], [0, 3, 8, 64, 0, 127], "KEY T8 at the side-chain's defaults: the user's"),
+        ([0, 2, 7, 0, 0, 0], [0, 2, 7, 0, 0, 0], "KEY T7, the rest 0: the user's"),
+        ([0, 1, 8, 5, 0, 0], [0, 2, 8, 5, 0, 0], "KEY T8, KGN 5, MON 1: only MON -> OFF"),
+        ([0, 2, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], "KEY OFF, the rest 0: untouched")):
+    (s,), (l,), spok = norm([(1, 2, COMP, blk)], [(1, 2, COMP, blk)])
+    check(f"{why}: store {s == want and 'ok' or s}, lane {l == want and 'ok' or l}",
+          s == want and l == want and spok, f"want {want}")
+(s1, s2), (l1,), _ = norm([(2, 1, COMP, [0, 1, 8, 0, 0, 0]), (3, 2, DELAY, [0, 1, 8, 0, 0, 0])],
+                          [(4, 1, DELAY, [0, 1, 8, 0, 0, 0])])
+check("FX1 COMPRESSOR reset; a DELAY's identical bytes (store and lane) untouched",
+      s1 == OFF and s2 == [0, 1, 8, 0, 0, 0] and l1 == [0, 1, 8, 0, 0, 0], f"{s1} {s2} {l1}")
 print("\nALL GOOD" if not bad else f"\nFAIL -- {bad}")
 sys.exit(1 if bad else 0)

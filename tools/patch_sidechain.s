@@ -385,11 +385,23 @@ sn_lane:
 | a1 -> a page-2 block (slot 6).  KEY > 8 -> the major version's defaults: MON OFF (2),
 | KEY OFF, KGN 64, KBAS OFF (0), KWID OFF (127).  KEY 0..8 is the user's own setting; only a
 | MON other than 2/3 (saved before 2026-10-25) is set OFF.
+| 2026-12-09 (Modwerk #2789, the author's MKI): a stock COMPRESSOR's KEY 127 does not reach here.
+| Loading the project pulls it to KEY's last value, 8, before the first frame (factory OT DEMO:
+| Part 2 T1 FX2 stored 1/127/0/0/0, shows KEY T8), so it arrives as KEY 8 + KGN 0 + KBAS OFF +
+| KWID 0: keyed from T8 through a ~28 Hz key at -24 dB. That exact set is reset as KEY > 8 is.
 sn_fix:
     moveq   #0,%d1
     move.b  (2,%a1),%d1
     cmpi.l  #8,%d1
     bhi.s   sn_reset
+    bne.s   sn_mon                      | KEY 0..7: the user's
+    tst.b   (3,%a1)                     | KEY 8: stock's own, pulled from 127, if KGN, KBAS and
+    bne.s   sn_mon                      | KWID are all still stock's 0
+    tst.b   (4,%a1)
+    bne.s   sn_mon
+    tst.b   (5,%a1)
+    beq.s   sn_reset
+sn_mon:
     move.b  (1,%a1),%d1
     subq.l  #2,%d1
     cmpi.l  #1,%d1

@@ -41961,3 +41961,21 @@ The author chose a global switch, PERSONALIZE row **MUTED SC KEY = ACTIVE / INAC
   cave shuffle, arrays/refs/count, the detour, both payloads (table +1 shifts the voice), DRAM refs.
 - Not done: standalone SC row (needs its own PERSONALIZE relocation + 0x70 restore); octabam (BRAIN setting
   writing the same byte: Sam's module would write 0x80 exactly) and Modwerk forms; V1.8 / V1.8C images.
+
+## 2026-12-09 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — sc_norm: a stock COMPRESSOR arrives as KEY 8 / KGN 0 / KBAS OFF / KWID 0
+
+The author, on the MKI (KYOTI, factory OT DEMO): Part 2 T1 FX2 COMPRESSOR shows KEY T8. The export stores
+it as stock's 1/127/0/0/0 (all six OT DEMO COMPRESSORs, bank01). Loading the project pulls KEY 127 to KEY's
+last value (8) before sc_norm's first frame (where is not located), so sc_norm's KEY > 8 rule never fired:
+every COMPRESSOR made on stock firmware (or before SC) came up keyed from T8 through a ~28 Hz key at -24 dB,
+i.e. compressing far less than on stock. Not noticed: nothing goes silent on our builds (sc_norm fixes the
+MON half; Modwerk's precheck skipped that too = Andrey's #2789 silence).
+- sn_fix: KEY 8 with KGN 0, KBAS 0 and KWID 0 resets as KEY > 8 does (MON OFF, KEY OFF, KGN 64, KBAS OFF,
+  KWID OFF; RMS kept). Any other value is the user's. Cost: that exact set (a near-silent sub-only T8 key)
+  cannot be kept. sc_cf 714 -> 734 B standalone (ui_switch stays 0x400d7300), 986 -> 1006 B KYOTI (cave 48 B
+  left). No DSP change. octabam links this source (gets it at its next pin); Modwerk's copy and Jannik's
+  precheck (needs the same rule) not yet.
+- tools/emu_sc_mutekey.py gains sc_norm checks (store + lane, each by its own FX id; 13 cases incl. the user's
+  near misses and a DELAY with the same bytes): ALL GOOD on BC_SCMK2; BC_SCMK1 FAILS 5 (KEY 8 kept).
+  emu_sc_mon_cf.py ALL GOOD on BC_SCMK2 and the standalone.
+- Image BC_SCMK2 (= BC_SCMK1 + this): .bin e4b936bc..., NOT flashed.
