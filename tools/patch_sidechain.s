@@ -439,11 +439,14 @@ sn_done:
 |  computes it); FX1 id +55, FX2 id +57; FX1's KEY +38, KGN +39; FX2's +50, +51.
 |  MUTE_STATE 0x80000008: bits 0..7 solo, 8..15 mute.
 |
-|  SETTING 0x800000d4 (free: reference/kb/memory-map.md), shadow 0x100fff64. Only exactly 1 is
-|  DUCKS empty; anything else (0, a word nothing maintained before this) is ticked.
+|  SETTING: the long at `sc_mutekey_word`, which the host binds (Sam, PR #8, 2026-12-09):
+|  KYOTI --defsym sc_mutekey_word=0x800000d4 (free: reference/kb/memory-map.md; kept by MUTE
+|  MODE's widened ANDY restore, shadow 0x100fff64); octabam binds it to its BRAIN setting's
+|  global (a long, Binary ON = 1). Only exactly 1 is DUCKS empty; anything else (0, a word
+|  nothing maintained before this) is ticked. The PERSONALIZE row below is KYOTI's only
+|  (SC_MUTEKEY_ROW); octabam drives the word from BRAIN instead.
 | =====================================================================
-    .equ SCKEY_MODE, 0x800000d4
-    .equ SH_SCKEY,   0x100fff64         | battery shadow = 0x100fff00 + (0x800000d4 - 0x80000070)
+    .equ SCKEY_MODE, sc_mutekey_word
     .equ MUTE_STATE, 0x80000008
     .equ VPING,      0x800000e0
     .equ VRECORDS,   0x80000110
@@ -511,6 +514,8 @@ mk_out:
     jmp     MK_BACK
 
 | ---- the PERSONALIZE row (label, getter, setter: as MUTE MODE's, patch_mutemode.s) ----
+    .ifdef SC_MUTEKEY_ROW
+    .equ SH_SCKEY,   0x100fff64         | battery shadow = 0x100fff00 + (0x800000d4 - 0x80000070)
 | "MUTED SC KEY DUCKS" with stock's checkbox (as QUANTIZE LIVE REC / PREVIEW WITHOUT FX, getter
 | 0x40068d38): ticked = a muted key still ducks (the word not 1: today's behaviour, the default),
 | empty = it stops (the word 1).  2026-12-09: was "MUTED SC KEY" ACTIVE / INACTIVE, read the
@@ -562,4 +567,5 @@ sk_store:
     move.l  %d0,SCKEY_MODE              | volatile runtime word
     move.l  %d0,SH_SCKEY                | battery shadow: the key handler re-checksums
     rts
-    .endif
+    .endif                              | SC_MUTEKEY_ROW
+    .endif                              | SC_MUTEKEY

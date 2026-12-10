@@ -42013,3 +42013,14 @@ MUTE MODE, MUTED SC KEY DUCKS, ..., LED BRIGHTNESS last.
   tables or the ANDY restore). README SC entry gets a note (reaches main with the promotion).
 - emu_sc_mutekey.py: getter (stock checkbox pointers + their bytes), setter (10 cases) -> ALL GOOD (51).
 - Image BC_SCMK4 (= BC_SCMK3 + this): .bin 48b61249..., syx 6ee5634b..., NOT flashed.
+
+## 2026-12-09 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — MUTED SC KEY: the host binds the setting word (Sam, PR #8)
+
+Sam (#8 issuecomment-7574819652): octabam owns the word and passes it in; BRAIN keeps each setting as a long
+global (brain_v_<store>_<key>), Binary ON = 1. So the hook reads the long at an external `sc_mutekey_word`:
+KYOTI assembles with --defsym sc_mutekey_word=0x800000d4; octabam binds it to BRAIN's global. The
+PERSONALIZE row (label, getter, setter, shadow 0x100fff64) is now under SC_MUTEKEY_ROW (KYOTI only); the
+hook alone (SC_MUTEKEY) assembles with one relocation to sc_mutekey_word. KYOTI rebuilt as BC_SCMK4:
+byte-identical (bin 48b61249...); standalone byte-identical (bef87239...). emu_sc_mutekey ALL GOOD.
+Next for octabam (with the octabam pin, after our PR): the manifest assembles SC_MUTEKEY, adds the
+0x4000d0e4 detour and binds sc_mutekey_word; octabam's SC MUTE KEY module goes, #1389 = re-pin + BRAIN setting.
