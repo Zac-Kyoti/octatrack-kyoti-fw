@@ -404,3 +404,147 @@ sn_reset:
     move.b  #127,(5,%a1)
 sn_done:
     rts
+
+    .ifdef SC_MUTEKEY
+| =====================================================================
+|  MUTED SC KEY (2026-12-09; the author's most requested SIDE-CHAIN change): a PERSONALIZE
+|  row, MUTED SC KEY = ACTIVE / INACTIVE. ACTIVE (the default, and stock's way) = a muted KEY
+|  track keeps keying. INACTIVE = while the KEY track is silenced (muted, or cut by another
+|  track's solo: stock's rule at 0x40004db8), every COMPRESSOR keyed from it hears no key.
+|  KYOTI only (--defsym SC_MUTEKEY=1, set by build_kyoti.py with MUTE_MODES present: the row
+|  rides MUTE MODE's relocated PERSONALIZE arrays and its 0x64 -> 0x70 ANDY restore).
+|
+|  sc_mutekey runs once a frame, `jmp`-spliced over the frame builder's `jsr 0x40004bd4`
+|  (0x4000d0e4), which it replays: that call puts this frame's FX ids into the DSP voice
+|  records, which the copy loop at 0x4000cb2a has just rewritten from the lane. Then, for each
+|  COMPRESSOR slot whose KEY (1..8) names a silenced track, the KGN byte becomes exactly 0x80:
+|  scdet's KEY GAIN index lands on the one zero word after the 16 gains (sc_tables.
+|  key_gain_table), and the applied gain glides to 0 (-40 dB in ~23 ms, 0 in ~49 ms). Only the
+|  record is touched, so the page, the Part and the lane keep the real KGN, and the next
+|  frame's copy brings it back. MUTE MODES reads only the record's KEY byte (+38 / +50), never
+|  KGN, so its behaviour does not change. The record walk is Sam's (sambanks, octabam#1389
+|  scmutekey.s); here the setting is this module's and the byte is written, not OR'd.
+|
+|  Voice record of track t: 0x80000110 + ping*0x200 + t*64 (ping 0x800000e0, as 0x40004bd4
+|  computes it); FX1 id +55, FX2 id +57; FX1's KEY +38, KGN +39; FX2's +50, +51.
+|  MUTE_STATE 0x80000008: bits 0..7 solo, 8..15 mute.
+|
+|  SETTING 0x800000d4 (free: reference/kb/memory-map.md), shadow 0x100fff64. Only exactly 1 is
+|  INACTIVE; anything else (0, a word nothing maintained before this) is ACTIVE.
+| =====================================================================
+    .equ SCKEY_MODE, 0x800000d4
+    .equ SH_SCKEY,   0x100fff64         | battery shadow = 0x100fff00 + (0x800000d4 - 0x80000070)
+    .equ MUTE_STATE, 0x80000008
+    .equ VPING,      0x800000e0
+    .equ VRECORDS,   0x80000110
+    .equ VWRITER,    0x40004bd4
+    .equ MK_BACK,    0x4000d0ea
+
+    .balign 2
+    .global sc_mutekey
+sc_mutekey:
+    jsr     VWRITER                     | displaced stock call: this frame's FX ids
+    lea     (-20,%sp),%sp
+    movem.l %d0-%d3/%a0,(%sp)
+    moveq   #1,%d0
+    cmp.l   SCKEY_MODE,%d0
+    bne.s   mk_out                      | ACTIVE: stock
+    move.l  MUTE_STATE,%d1
+    move.l  %d1,%d2
+    andi.l  #0xff,%d2                   | d2 = solo bits
+    lsr.l   #8,%d1                      | d1 = mute bits (low byte)
+    tst.l   %d2
+    beq.s   mk_nosolo
+    moveq   #-1,%d1                     | a solo: every track not soloed is cut
+mk_nosolo:
+    not.l   %d2
+    and.l   %d2,%d1
+    andi.l  #0xff,%d1                   | d1 = the silenced tracks
+    beq.s   mk_out
+    move.l  VPING,%d0
+    moveq   #9,%d2
+    lsl.l   %d2,%d0
+    movea.l %d0,%a0
+    adda.l  #VRECORDS,%a0               | track 0's voice record, this ping
+    moveq   #8,%d3
+mk_loop:
+    move.b  (55,%a0),%d0                | FX1 id
+    cmpi.b  #COMP_ID,%d0
+    bne.s   mk_fx2
+    mvz.b   (38,%a0),%d0                | its KEY: 0 OFF, 1..8 T1..T8
+    subq.l  #1,%d0
+    moveq   #7,%d2
+    cmp.l   %d2,%d0
+    bhi.s   mk_fx2                      | OFF (now -1) or out of range
+    btst    %d0,%d1
+    beq.s   mk_fx2
+    move.b  #0x80,(39,%a0)              | KGN byte: the zero word
+mk_fx2:
+    move.b  (57,%a0),%d0                | FX2 id
+    cmpi.b  #COMP_ID,%d0
+    bne.s   mk_next
+    mvz.b   (50,%a0),%d0
+    subq.l  #1,%d0
+    moveq   #7,%d2
+    cmp.l   %d2,%d0
+    bhi.s   mk_next
+    btst    %d0,%d1
+    beq.s   mk_next
+    move.b  #0x80,(51,%a0)
+mk_next:
+    lea     (64,%a0),%a0
+    subq.l  #1,%d3
+    bne.s   mk_loop
+mk_out:
+    movem.l (%sp),%d0-%d3/%a0
+    lea     (20,%sp),%sp
+    jmp     MK_BACK
+
+| ---- the PERSONALIZE row (label, getter, setter: as MUTE MODE's, patch_mutemode.s) ----
+    .global lbl_sckey
+lbl_sckey:
+    .asciz  "MUTED SC KEY"
+mk_s_on:
+    .asciz  "ACTIVE"
+mk_s_off:
+    .asciz  "INACTIVE"
+    .balign 2
+| getter: the right-hand column's text
+    .global get_sckey
+get_sckey:
+    lea     mk_s_on,%a0
+    moveq   #1,%d0
+    cmp.l   SCKEY_MODE,%d0
+    bne.s   gk_ret
+    lea     mk_s_off,%a0
+gk_ret:
+    move.l  %a0,%d0
+    rts
+| setter: (delta @ 4(sp), wrap @ 8(sp)); index 0 ACTIVE, 1 INACTIVE; [YES] wraps, LEFT/RIGHT clamp
+    .global set_sckey
+set_sckey:
+    moveq   #1,%d0
+    cmp.l   SCKEY_MODE,%d0
+    beq.s   sk_cur                      | 1: INACTIVE
+    moveq   #0,%d0                      | anything else is ACTIVE
+sk_cur:
+    add.l   4(%sp),%d0
+    tst.l   8(%sp)
+    beq.s   sk_clamp
+    moveq   #1,%d1
+    and.l   %d1,%d0                     | wrap over 0..1
+    bra.s   sk_store
+sk_clamp:
+    tst.l   %d0
+    bpl.s   sk_hi
+    moveq   #0,%d0
+sk_hi:
+    moveq   #1,%d1
+    cmp.l   %d1,%d0
+    ble.s   sk_store
+    move.l  %d1,%d0
+sk_store:
+    move.l  %d0,SCKEY_MODE              | volatile runtime word
+    move.l  %d0,SH_SCKEY                | battery shadow: the key handler re-checksums
+    rts
+    .endif

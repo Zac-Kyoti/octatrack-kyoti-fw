@@ -49,6 +49,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 DSP_ASM = ROOT / "vendor/dsp56300/build/source/dsp_host/dsp_asm"
 DSP_HOST = ROOT / "vendor/dsp56300/build/source/dsp_host/dsp_host"
+# SC_DSP_HOST: a dsp_host with -pxword (tools/build_dsp_host_pxword.sh, out/dsp_host_px/), which
+# writes raw param words after -params' 7-bit ones. The MUTED SC KEY checks need it (the KGN byte
+# 0x80); with the vendored host they are reported as skipped, never as passed.
+import os as _os2
+DSP_HOST = pathlib.Path(_os2.environ.get("SC_DSP_HOST", str(DSP_HOST)))
+PXWORD = "SC_DSP_HOST" in _os2.environ
 DIS = ROOT / "vendor/dsp56300/build/source/disassemble/dsp56kDisassemble"
 MODMAP = ROOT / "refs/octabam/tools/build/dsp_modmap.py"
 SRC = ROOT / "tools/patch_sc_dsp3.asm"
@@ -168,6 +174,7 @@ NW = 30                                 # dsp_host caps n7 at 15 frames = 30 wor
 
 fails = []
 GAIN_T = sc_tables.gain_table()
+KEY_GAIN_T = sc_tables.key_gain_table()   # as scdet indexes it: then one zero word (KGN byte 0x80)
 
 
 def sh(*a, **kw):
@@ -234,10 +241,10 @@ def assemble():
 
     code, _ = build(CAVE_ORG, CAVE_ORG)
     n = len(code)
-    gtab_off, ftab_off = n, n + sc_tables.GAIN_N
+    gtab_off, ftab_off = n, n + sc_tables.KEY_GAIN_N
     code, syms = build(CAVE_ORG + gtab_off, CAVE_ORG + ftab_off)
     assert len(code) == n, "code size shifted between sizing passes"
-    words = code + GAIN_T + sc_keyfilt.GT
+    words = code + KEY_GAIN_T + sc_keyfilt.GT
     total = len(words)
     if CAVE_ORG == SPRING_ORG and total > SPRING_WORDS:
         sys.exit(f"cave {total} words > SPRING REVERB donor's {SPRING_WORDS}")
@@ -391,7 +398,7 @@ def base_mem(words, scdet, moncommit, patch_tail, xseed, yseed):
     return m
 
 
-def run(mem, proc, dumps, params, pokey=None, frames=15, audio=None):
+def run(mem, proc, dumps, params, pokey=None, frames=15, audio=None, pxword=None):
     """dumps: list of ('x'|'y', lo, hi). One dsp_host run per dump.
 
     `audio`, if given, overrides dsp_host's own r0 base (`-audio`, default
@@ -417,6 +424,8 @@ def run(mem, proc, dumps, params, pokey=None, frames=15, audio=None):
             a += ["-audio", f"{audio:x}"]
         if pokey:
             a += ["-pokey", pokey]
+        if pxword:
+            a += ["-pxword", pxword]        # raw param words: -params keeps 7 bits only
         sh(*a)
         raw = df.read_bytes()
         res.append([int.from_bytes(raw[j:j + 4], "little") for j in range(0, len(raw), 4)])
@@ -620,6 +629,50 @@ def main():
           f"got[:2]={[hex(v) for v in x40[:2]]} smoothed[:2]={[hex(v) for v in exp_s[:2]]}")
     check("all 16 GAIN_T entries are strictly nonzero (0 is the cold sentinel)",
           all(v != 0 for v in GAIN_T))
+
+    # 2a. MUTED SC KEY (2026-12-09): while the KEY track is muted or solo-cut and the PERSONALIZE
+    # setting is INACTIVE, the ColdFire writes the KGN byte as exactly 0x80. scdet's index is
+    # then 16, the one zero word after the gains, and the applied gain glides to 0.
+    print("\nMUTED SC KEY (KGN byte 0x80 -> the zero word):")
+    check("KEY GAIN table: the 16 gains, then one zero word",
+          len(KEY_GAIN_T) == 17 and KEY_GAIN_T[:16] == GAIN_T and KEY_GAIN_T[16] == 0)
+    if not PXWORD:
+        print("  [skip] needs SC_DSP_HOST=out/dsp_host_px/dsp_host (tools/build_dsp_host_pxword.sh): "
+              "-params keeps 7 bits, so KGN 0x80 cannot be sent")
+    else:
+        KGNW = f"d={(KEYV << 16) | (0x80 << 8):x}"     # x:(r6+$d): KEY bits 16-23, KGN 8-15
+        mem = base_mem(words, scdet, sctail, False,
+                       [(1, 0x40, [0xBEEF] * 0x20), (1, S17, [0])], None)
+        (x40,) = run(mem, scdet, [('x', 0x40, 0x60)], P(key=KEYV, kgn=64), pokey=pk, audio=0,
+                     pxword=KGNW)
+        check("cold, KGN byte 0x80: X:$40 all zero", not any(x40), f"got[:3]={[hex(v) for v in x40[:3]]}")
+        # warm at unity, then silenced block after block (r7+$17 carried): the model's glide to 0
+        g, n0 = GAIN_T[64 >> 3], 0
+        while g and n0 < 1000:
+            g, n0 = ref_kgn_applied(0, g), n0 + 1
+        g, s17, bad, db40 = GAIN_T[64 >> 3], GAIN_T[64 >> 3], [], None
+        for blk in range(n0 + 2):
+            mem = base_mem(words, scdet, sctail, False,
+                           [(1, 0x40, [0] * 0x20), (1, S17, [s17])], None)
+            (x40, (s17,)) = run(mem, scdet, [('x', 0x40, 0x60), ('x', S17, S17 + 1)],
+                                P(key=KEYV, kgn=64), pokey=pk, audio=0, pxword=KGNW)
+            g = ref_kgn_applied(0, g)
+            if s17 != g:
+                bad.append((blk, hex(s17), hex(g)))
+            if db40 is None and s24(s17) * 100 <= GAIN_T[64 >> 3]:
+                db40 = blk + 1
+        check("warm unity -> 0x80: the applied gain follows the model's glide, block by block",
+              not bad, f"{bad[:3]}")
+        check(f"... exactly 0 after {n0} blocks ({n0 * 16 / 44.1:.0f} ms; -40 dB after {db40} blocks, "
+              f"{(db40 or 0) * 16 / 44.1:.0f} ms), X:$40 then silent", s17 == 0 and not any(x40),
+              f"r7+$17 = {hex(s17)}")
+        mem = base_mem(words, scdet, sctail, False,
+                       [(1, 0x40, [0xBEEF] * 0x20), (1, S17, [0])], None)
+        (x40, (s17,)) = run(mem, scdet, [('x', 0x40, 0x60), ('x', S17, S17 + 1)],
+                            P(key=KEYV, kgn=64), pokey=pk, audio=0)
+        exp, _ = kf_ref(MARK, kgn=64)
+        check("KGN back to 64 after 0: snaps to the knob's gain", x40 == exp and s17 == GAIN_T[8],
+              f"r7+$17={hex(s17)}")
 
     # 3. KEY FILTERS (major version), bit-exact against tools/sc_keyfilt.py. KGN 64 is an
     # exact identity (gain 1/64 then asl #6), so these compare every word.

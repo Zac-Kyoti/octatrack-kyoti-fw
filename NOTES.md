@@ -41929,3 +41929,35 @@ our #971 (0.2.0) added sn_fix's MON branch without updating it. Reply: modwerk#2
   every byte difference is the shift above, the 2x8 payload bytes and the version.
 - NOT pushed: with SC_IDLE_GATE off, builds now differ from the finals (the gate's "off = old final" property),
   so it goes out with the idle-gate promotion. octabam/Modwerk copies not updated yet.
+
+## 2026-12-09 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — MUTED SC KEY: a muted KEY track can stop ducking (PERSONALIZE)
+
+The author's most requested SC change (users: "mute the kick, the bass stops pumping"). Sam proposed it as
+Zac-Kyoti/octatrack-kyoti-fw#8 (KGN bit 7, KEY GAIN table 16 -> 32 w) + octabam#1389 (SC MUTE KEY, a BRAIN
+setting). Not merged: +16 DSP words cannot sit beside BP in V1.8BC, and the setting would be octabam-only.
+The author chose a global switch, PERSONALIZE row **MUTED SC KEY = ACTIVE / INACTIVE** (ACTIVE = today).
+- DSP: ONE zero word after the 16 gains (sc_tables.key_gain_table, 697 w). The ColdFire writes the KGN byte
+  as exactly 0x80 -> scdet's index 16 -> the zero; the KGNA smoother glides to 0 (-40 dB 23 ms, 0 at 49 ms);
+  back from 0 it snaps (r7+$17 = 0 is the cold sentinel). V1.8BC: payload A 0 w spare, B 4 (BP session freed
+  1 word on A in the lite voice for it; the FINAL 4x voice had A 1).
+- ColdFire (patch_sidechain.s, `.ifdef SC_MUTEKEY`, KYOTI with MUTE_MODES only; octabam/standalone sc_cf
+  unchanged): sc_mutekey jmp-spliced over the frame builder's `jsr 0x40004bd4` (0x4000d0e4), replays it, then
+  for each COMPRESSOR slot whose KEY track is silenced (stock 0x40004db8: a soloed track plays; others are cut
+  when muted or when anything is soloed) writes KGN := 0x80 in this ping's voice record only (Sam's record
+  walk). The Part, lane and page keep the real KGN. MUTE MODES reads only the record's KEY byte: unchanged.
+  Setting 0x800000d4 (free), shadow 0x100fff64, rides MUTE MODE's 0x70 ANDY restore; only exactly 1 is
+  INACTIVE. sc_cf 714 -> 986 B; V1.8BC cave 68 B left.
+- PERSONALIZE: build_mute_modes.py takes `pers_extra` rows (KYOTI_PLACE) after MUTE MODE; standalone MUTE
+  MODES unchanged (rebuilt = FINAL a37072c6). build_kyoti.py apply_mutekey: SC built before MM, arrays 68 -> 72
+  B, count moveq #17 (MKI 17 rows, LED BRIGHTNESS still last). SC builder: ui_switch follows a grown sc_cf when
+  unplaced (pass 1); standalone keeps 0x400d7300.
+- Tests: emu_sc_dsp3.py MUTED SC KEY checks (cold 0x80 silent, glide = model block by block, snap back) need
+  a dsp_host with -pxword: tools/build_dsp_host_pxword.sh builds a private one in out/ (the vendored binary is
+  shared, never rebuilt in place); SC_DSP_HOST=out/dsp_host_px/dsp_host. ALL GOOD plain, gated, octabam
+  layout; xcore, shared, sctap ALL GOOD. New tools/emu_sc_mutekey.py (Unicorn, from the image): hook (setting,
+  mute, solo incl. muted+soloed, FX1/FX2, both pings, KEY OFF/9/127, DELAY, exact 0x80, registers) + getter
+  and setter (runtime + shadow): ALL GOOD. emu_sc_mon_cf.py on the new image: ALL GOOD.
+- Image BC_SCMK1 (V1.8BC, SC_IDLE_GATE=1, 4x voice): .bin c05b7cc1..., NOT flashed. Diff vs BC_SCMON1 = the
+  cave shuffle, arrays/refs/count, the detour, both payloads (table +1 shifts the voice), DRAM refs.
+- Not done: standalone SC row (needs its own PERSONALIZE relocation + 0x70 restore); octabam (BRAIN setting
+  writing the same byte: Sam's module would write 0x80 exactly) and Modwerk forms; V1.8 / V1.8C images.

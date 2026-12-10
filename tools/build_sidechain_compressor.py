@@ -54,13 +54,19 @@ VERSTR = sys.argv[1] if len(sys.argv) > 1 else "140C_KYOTI"
 # sc_norm (2026-10-08): a COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot-8..11
 # defaults 0x7f/0/0/0 -> its side-chain comes up OFF (patch_sidechain.s). Spliced over the
 # first instruction of both page-2 copiers, `lea 0x80000a50,%a3`, which sc_norm replays.
+# MUTED SC KEY (2026-12-09): KYOTI with MUTE_MODES only (build_kyoti.py's sc_mutekey flag; the
+# PERSONALIZE row rides MUTE MODE's relocated arrays). patch_sidechain.s assembles it under
+# --defsym SC_MUTEKEY=1; sc_mutekey is jmp-spliced over the frame builder's `jsr 0x40004bd4`.
+MUTEKEY = bool(kyoti_place.at("sc_mutekey", False))
 CF_PATCHES = [
     ("patch_sidechain", kyoti_place.at("patch_sidechain", 0x400d7000), [
         (0x4000cae8, "sc_norm", "47f980000a50", 6, "jsr"),   # frame builder's copier
         (0x40003d1c, "sc_norm", "47f980000a50", 6, "jsr"),   # its twin
-    ]),
-    # the panel drawings shared with VARISPEED: KEY's rotary switch, KWID's link clip
-    ("ui_switch", kyoti_place.at("ui_switch", 0x400d7300), []),
+    ] + ([(0x4000d0e4, "sc_mutekey", "4eb940004bd4", 6, "jmp")] if MUTEKEY else [])),
+    # the panel drawings shared with VARISPEED: KEY's rotary switch, KWID's link clip. None =
+    # 0x400d7300, or just after patch_sidechain if that has grown past it (MUTED SC KEY, sized
+    # at the standalone addresses in build_kyoti.py's pass 1); a plain standalone build keeps 0x400d7300.
+    ("ui_switch", kyoti_place.at("ui_switch", None), []),
 ]
 CF_FREE_END = 0x400d7c3c
 E = 0x400d5a4a
@@ -241,7 +247,8 @@ def cf_jsr(t):
 
 
 def cf_assemble(name, at):
-    subprocess.run(["m68k-elf-as", "-mcpu=5407", "-o", f"out/{name}.o", f"tools/{name}.s"],
+    defs = ["--defsym", "SC_MUTEKEY=1"] if (MUTEKEY and name == "patch_sidechain") else []
+    subprocess.run(["m68k-elf-as", "-mcpu=5407", *defs, "-o", f"out/{name}.o", f"tools/{name}.s"],
                    check=True, cwd=ROOT)
     subprocess.run(["m68k-elf-ld", f"-Ttext=0x{at:x}", "-o", f"out/{name}.elf", f"out/{name}.o"],
                    check=True, cwd=ROOT, capture_output=True)
@@ -298,9 +305,9 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
 
     code, _ = one(org, org)
     n = len(code)
-    code, syms = one(org + n, org + n + sc_tables.GAIN_N)
+    code, syms = one(org + n, org + n + sc_tables.KEY_GAIN_N)
     assert len(code) == n, "cave size shifted between the two sizing passes"
-    words = code + sc_tables.gain_table() + sc_keyfilt.GT
+    words = code + sc_tables.key_gain_table() + sc_keyfilt.GT
     if len(words) > limit:
         sys.exit(f"cave {len(words)} words > the donor space's {limit}")
     # round-trip the code region; reject mpysu/macsu (dsp_asm's `mpy x0,y0` trap)
@@ -381,6 +388,8 @@ def main():
     syms = {}
     spans = []
     for name, at, detours in CF_PATCHES:
+        if at is None:                          # ui_switch: 0x400d7300, or after a grown patch_sidechain
+            at = max(0x400d7300, (max(b for _, b in spans) + 3) & ~3)
         blob, s = cf_assemble(name, at)
         syms[name] = s
         co = o(at)

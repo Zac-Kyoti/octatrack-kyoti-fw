@@ -74,6 +74,20 @@ def gain_table():
     return t
 
 
+# MUTED SC KEY (2026-12-09): one zero word after the 16 gains. While the KEY track is muted (or cut
+# by a solo) and PERSONALIZE > MUTED SC KEY is INACTIVE, the ColdFire (patch_sidechain.s sc_mutekey)
+# writes the KGN byte the DSP reads as exactly 0x80, so scdet's index (`asr #3`) is 16: this zero,
+# and the applied gain glides to 0 through the KGNA smoother. KGN itself is 0..127, so no knob
+# setting reaches it. One word, not Sam's sixteen (octabam#1389), so V1.8BC still fits beside BP.
+KEY_GAIN_N = GAIN_N + 1
+
+
+def key_gain_table():
+    """the KEY GAIN table as scdet indexes it: gain_table(), then one zero word (KGN byte 0x80,
+    a silenced key)."""
+    return gain_table() + [0]
+
+
 def _one_pole_a(fc):
     return 1.0 - math.exp(-2.0 * math.pi * fc / FS)
 

@@ -207,6 +207,10 @@ REFS = [(0x40068efe, OLD_LBL, "labels  move.l #imm,D5"),
         (0x4006903e, OLD_SET, "setters lea #2"),
         (0x40069056, OLD_SET, "setters lea #3")]
 COUNT_AT = 0x40068fb2                                       # moveq #15 -> #16
+# Rows another feature adds right after MUTE MODE, as [label, getter, setter] addresses: build_kyoti.py
+# passes SIDECHAIN_COMPRESSOR's MUTED SC KEY (2026-12-09). None (every standalone build) = the
+# arrays and the count exactly as before.
+PERS_EXTRA = [tuple(r) for r in (kyoti_place.at("pers_extra", None) or [])]
 
 
 def jmp(t):
@@ -275,14 +279,16 @@ def main():
     dst = {OLD_LBL: LBL_AT, OLD_GET: GET_AT, OLD_SET: SET_AT}
     for old in (OLD_LBL, OLD_GET, OLD_SET):
         ents = [int.from_bytes(img[o(old + i * 4):o(old + i * 4) + 4], "big") for i in range(N_OLD)]
-        ents = ents[:SPLICE_AT] + [new_entry[old]] + ents[SPLICE_AT:]      # 17 entries
+        extra = [r[(OLD_LBL, OLD_GET, OLD_SET).index(old)] for r in PERS_EXTRA]
+        ents = ents[:SPLICE_AT] + [new_entry[old]] + extra + ents[SPLICE_AT:]   # 17 (+ extra) entries
         d = dst[old]
         spans.append((d, d + len(ents) * 4, f"menu@{d:08x}"))
         if any(img[o(d):o(d + len(ents) * 4)]):
             sys.exit(f"menu array cave 0x{d:08x} not free")
         for i, v in enumerate(ents):
             img[o(d + i * 4):o(d + i * 4) + 4] = v.to_bytes(4, "big")
-        print(f"  array 0x{d:08x}: {len(ents)} entries (16 stock + MUTE MODE @ idx {SPLICE_AT})")
+        print(f"  array 0x{d:08x}: {len(ents)} entries (16 stock + MUTE MODE @ idx {SPLICE_AT}"
+              + (f" + {len(extra)} after it" if extra else "") + ")")
 
     for a, old, tag in REFS:
         if bytes(img[o(a):o(a) + 4]) != old.to_bytes(4, "big"):
@@ -292,8 +298,8 @@ def main():
 
     if bytes(img[o(COUNT_AT):o(COUNT_AT) + 2]) != b"\x72\x0f":
         sys.exit(f"count 0x{COUNT_AT:08x} is not moveq #15: {bytes(img[o(COUNT_AT):o(COUNT_AT)+2]).hex()}")
-    img[o(COUNT_AT):o(COUNT_AT) + 2] = b"\x72\x10"
-    print(f"  count   0x{COUNT_AT:08x}  moveq #15 -> #16")
+    img[o(COUNT_AT):o(COUNT_AT) + 2] = bytes([0x72, 16 + len(PERS_EXTRA)])
+    print(f"  count   0x{COUNT_AT:08x}  moveq #15 -> #{16 + len(PERS_EXTRA)}")
 
     # --- PERSONALIZE persistence: extend the 'ANDY' block restore 0x64 -> 0x70 so
     #     0x800000dc rides the boot restore (identical to build_mutemode.py, Session 19) ---

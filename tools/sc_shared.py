@@ -57,7 +57,7 @@ _kf = _load("kyoti_sc_keyfilt_shared", "sc_keyfilt.py")
 
 WINDOW_WORDS = 0x400                    # 8 tracks x 4 generations x 32 words
 COUNTER_WORDS = 2                       # WIN + $400 core B, WIN + $401 core A
-TABLE_WORDS = _sc.GAIN_N + len(_kf.GT)  # the KEY GAIN table and the key-filter table, behind the code
+TABLE_WORDS = _sc.KEY_GAIN_N + len(_kf.GT)  # the KEY GAIN table and the key-filter table, behind the code
 SHARED_PTABLE2_TAIL = (0,) * (WINDOW_WORDS + COUNTER_WORDS)   # appended to the ptable2 by the manifest
 
 # The per-core tokens the shared form no longer uses. A consumer may still pass them (octabam's

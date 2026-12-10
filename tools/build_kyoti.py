@@ -358,6 +358,14 @@ def flags_for(feat):
             f["vem_bp"] = True                   # vh_bptake / vh_bpback, which the voice's ot_assign calls
         if feat == "BLACKPYRAMIDS_303":          # pass 1 sizes with these; pass 2 gives VARISPEED's (built before it)
             f.update(bp_vari_take=0x40a95008, bp_vari_back=0x40a9500c)
+    if "SIDECHAIN_COMPRESSOR" in FEATURES and "MUTE_MODES" in FEATURES:
+        # MUTED SC KEY (2026-12-09): SIDE-CHAIN's PERSONALIZE row rides MUTE MODE's relocated arrays
+        # (and its 0x70 ANDY restore for the setting word 0x800000d4). Pass 1 sizes with stand-ins;
+        # pass 2 gives SIDE-CHAIN's own label/getter/setter (apply_mutekey builds it first).
+        if feat == "SIDECHAIN_COMPRESSOR":
+            f["sc_mutekey"] = True
+        if feat == "MUTE_MODES":
+            f["pers_extra"] = [MK_SIZING]
     if feat == "VARISPEED" and "SIDECHAIN_COMPRESSOR" in FEATURES:
         # QUAN's rotary switch is SIDE-CHAIN's ui_switch unit (no copy in VARISPEED's unit:
         # the proven cave cannot hold it). A stand-in address while sizing (a jmp's size does
@@ -365,6 +373,24 @@ def flags_for(feat):
         f["uis_sw9_at"] = UIS_SIZING_AT
     return f
 UIS_SIZING_AT = 0x400d7300          # ui_switch's standalone address (build_sidechain_compressor.py)
+MK_SIZING = [0x400d7000, 0x400d7004, 0x400d7008]   # MUTED SC KEY's label/getter/setter while sizing
+
+
+def apply_mutekey():
+    """MUTED SC KEY (2026-12-09): with SIDE-CHAIN and MUTE MODE both in the image, SIDE-CHAIN is built
+    first (MUTE MODE's PERSONALIZE arrays take its row's addresses in pass 2) and the three arrays
+    grow by one entry (68 -> 72 B)."""
+    if not ("SIDECHAIN_COMPRESSOR" in FEATURES and "MUTE_MODES" in FEATURES):
+        return
+    mm = FEATURES.pop("MUTE_MODES")
+    keys = dict(mm[3])
+    for k in ("personalize_labels", "personalize_getters", "personalize_setters"):
+        keys[k] = 72
+    items = list(FEATURES.items())
+    i = [k for k, _ in items].index("SIDECHAIN_COMPRESSOR") + 1
+    items.insert(i, ("MUTE_MODES", (mm[0], mm[1], mm[2], keys)))
+    FEATURES.clear()
+    FEATURES.update(items)
 # bytes two features may both write, with identical values (SPRING REVERB's removal)
 SHARED_OK = set()
 
@@ -690,6 +716,7 @@ def main():
     apply_with(sys.argv)
     apply_without(sys.argv)
     apply_clyps(sys.argv)
+    apply_mutekey()
     VERSTR = os.environ.get("KYOTI_VERSTR") or VERSTR   # a WIP test image's own OS VERSION (2026-11-13)
     move_pattern_led()
     # pairs that must never share an image (tools/feature_exclusions.py, the user 2026-11-07): Clyps
@@ -813,6 +840,9 @@ def main():
                      bp_vari_back=syms["vari_build/vem_5407"]["vh_bpback"])
         if "uis_sw9_at" in p:
             p["uis_sw9_at"] = uis_sw9
+        if "pers_extra" in p:                      # SIDECHAIN_COMPRESSOR is built before it (apply_mutekey)
+            sc = syms["patch_sidechain"]
+            p["pers_extra"] = [[sc["lbl_sckey"], sc["get_sckey"], sc["set_sckey"]]]
         if feat == "CLYPS" and "DIRECT_JUMP_KYOTI" in FEATURES:     # built after DJ: its real entries
             dj = syms["patch_directjump_v7"]
             p.update(dj_land=dj["dj_land"], dj_toggle=dj["dj_toggle"], dj_state=dj["dj_state"],
