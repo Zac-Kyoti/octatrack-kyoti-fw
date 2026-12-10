@@ -317,38 +317,35 @@ key_list_fix:
     .balign 2
     .global sc_norm
 sc_norm:
-    lea     (-24,%sp),%sp
-    movem.l %d0-%d2/%a0-%a2,(%sp)
+    lea     (-28,%sp),%sp
+    movem.l %d0-%d3/%a0-%a2,(%sp)
     moveq   #0,%d1
     move.b  CUR_PART,%d1
     mulu.w  #0x18b2,%d1
     movea.l DBPTR,%a2
     adda.l  %d1,%a2
     adda.l  #0x8ed80,%a2                | a2 = the current part's working store
+    moveq   #COMP_ID,%d3                | 2026-12-09 trim: compared straight from memory below
     lea     LIVE_IDS,%a0
     lea     LANE,%a1
     moveq   #0,%d0                      | d0 = track 0..7
 sn_track:
-    move.b  (0,%a2,%d0.l),%d1           | store: FX1 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (0,%a2,%d0.l),%d3      | store: FX1 id
     bne.s   sn_s2
     moveq   #12,%d2
     bsr.s   sn_store
 sn_s2:
-    move.b  (8,%a2,%d0.l),%d1           | store: FX2 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (8,%a2,%d0.l),%d3      | store: FX2 id
     bne.s   sn_l1
     moveq   #18,%d2
     bsr.s   sn_store
 sn_l1:
-    move.b  (0,%a0,%d0.l),%d1           | lane: live FX1 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (0,%a0,%d0.l),%d3      | lane: live FX1 id
     bne.s   sn_l2
     moveq   #0x32,%d2
     bsr.s   sn_lane
 sn_l2:
-    move.b  (8,%a0,%d0.l),%d1           | lane: live FX2 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (8,%a0,%d0.l),%d3      | lane: live FX2 id
     bne.s   sn_next
     moveq   #0x38,%d2
     bsr.s   sn_lane
@@ -357,8 +354,8 @@ sn_next:
     addq.l  #1,%d0
     cmpi.l  #8,%d0
     bne.s   sn_track
-    movem.l (%sp),%d0-%d2/%a0-%a2
-    lea     (24,%sp),%sp
+    movem.l (%sp),%d0-%d3/%a0-%a2
+    lea     (28,%sp),%sp
     lea     0x80000a50,%a3              | displaced
     rts
 

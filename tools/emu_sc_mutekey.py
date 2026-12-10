@@ -73,8 +73,10 @@ def frame(mode, mute=0, solo=0, ping=0, slots=(), regs=None):
     sp = STACK - 0x40
     uc.reg_write(UC_M68K_REG_A7, sp)
     calls = []
+    n = [0]
 
     def hook(uc, addr, size, _):
+        n[0] += addr not in (WRITER, BACK)
         s = uc.reg_read(UC_M68K_REG_A7)
         if addr == WRITER:                       # the stock record writer: here a plain rts
             calls.append(addr)
@@ -89,7 +91,7 @@ def frame(mode, mute=0, solo=0, ping=0, slots=(), regs=None):
     pc = uc.reg_read(UC_M68K_REG_PC)
     kgn = [after[rec(ping, t) - RECORDS + (39 if fx == 1 else 51)] for t, fx, *_ in slots]
     out_regs = {r: uc.reg_read(r) for r in regs}
-    return dict(kgn=kgn, before=before, after=after, regs=out_regs, want_regs=regs, calls=len(calls),
+    return dict(kgn=kgn, before=before, after=after, regs=out_regs, want_regs=regs, calls=len(calls), n=n[0],
                 sp=uc.reg_read(UC_M68K_REG_A7), sp0=sp, pc=pc)
 
 
@@ -168,15 +170,25 @@ for mode, delta, wrap, want in ((0, 1, 1, 1), (1, 1, 1, 0), (0, 1, 0, 1), (1, 1,
 DBPTR, CUR_PART, LIVE_IDS, LANE, BLOB = 0x46c82456, 0x80000003, 0x80000ec4, 0x80000810, 0x00300000
 
 
-def norm(store_rows, lane_rows=(), part=1):
+NCOUNT = []                                        # instructions of the last norm() run
+
+
+def norm(store_rows, lane_rows=(), part=1, ids=None, near=0):
     """rows: (track, fx 1|2, fx id, [slot 6..11]). Runs sc_norm once; returns the store and lane
-    page-2 blocks per row afterwards."""
+    page-2 blocks per row afterwards. ids: a background byte for all 32 FX ids (rows written over
+    it); near: a byte for the 8 bytes each side of the stored ids (the quick test's window)."""
     uc = machine()
     uc.mem_map(0x46c82000, 0x1000)
     uc.mem_map(BLOB, 0x100000)
     uc.mem_write(DBPTR, struct.pack(">I", BLOB))
     uc.mem_write(CUR_PART, bytes([part]))
     store = BLOB + 0x8ed80 + part * 0x18b2
+    if near:
+        uc.mem_write(store - 8, bytes([near]) * 8)
+        uc.mem_write(store + 16, bytes([near]) * 8)
+    if ids is not None:
+        uc.mem_write(store, bytes([ids]) * 16)
+        uc.mem_write(LIVE_IDS, bytes([ids]) * 16)
     for t, fx, fid, blk in store_rows:
         uc.mem_write(store + (fx - 1) * 8 + t, bytes([fid]))
         uc.mem_write(store + 0x2f2 + t * 30 + (12 if fx == 1 else 18), bytes(blk))
@@ -186,11 +198,15 @@ def norm(store_rows, lane_rows=(), part=1):
     sp = STACK - 4
     uc.mem_write(sp, struct.pack(">I", MAGIC))
     uc.reg_write(UC_M68K_REG_A7, sp)
+    n = [0]
     def hook(uc, addr, size, _):
         if addr == MAGIC:
             uc.emu_stop()
+        else:
+            n[0] += 1
     uc.hook_add(UC_HOOK_CODE, hook)
     uc.emu_start(sym["sc_norm"], 0, count=20000)
+    NCOUNT[:] = [n[0]]
     s = [list(uc.mem_read(store + 0x2f2 + t * 30 + (12 if fx == 1 else 18), 6)) for t, fx, *_ in store_rows]
     l = [list(uc.mem_read(LANE + t * 72 + (0x32 if fx == 1 else 0x38), 6)) for t, fx, *_ in lane_rows]
     return s, l, uc.reg_read(UC_M68K_REG_A7) == STACK
@@ -218,5 +234,38 @@ for blk, want, why in (
                           [(4, 1, DELAY, [0, 1, 8, 0, 0, 0])])
 check("FX1 COMPRESSOR reset; a DELAY's identical bytes (store and lane) untouched",
       s1 == OFF and s2 == [0, 1, 8, 0, 0, 0] and l1 == [0, 1, 8, 0, 0, 0], f"{s1} {s2} {l1}")
+
+# the quick test (2026-12-09 trim): every one of the 32 FX id positions, every part alignment, is
+# found; ids around and between that are not COMPRESSOR change nothing
+miss = []
+for part in (0, 1, 2, 3):
+    for src in ("store", "lane"):
+        for fx in (1, 2):
+            for t in range(8):
+                row = [(t, fx, COMP, [0, 1, 127, 0, 0, 0])]
+                s_, l_, _ = norm(row if src == "store" else [], row if src == "lane" else [],
+                                 part=part, ids=0x0f)
+                got = (s_ or l_)[0]
+                if got != OFF:
+                    miss.append((part, src, fx, t, got))
+check("quick test finds a COMPRESSOR at each of the 32 id positions, parts 0-3 (both alignments)",
+      not miss, miss[:4])
+for bg, near in ((0x00, 0), (0x17, 0x18), (0x19, 0x18), (0x98, 0)):
+    _, (l,), _ = norm([], [(2, 1, DELAY, [0, 1, 127, 0, 0, 0])], ids=bg, near=near)
+    check(f"no COMPRESSOR (ids {bg:#04x}, neighbours {near:#04x}): a DELAY's bytes untouched",
+          l == [0, 1, 127, 0, 0, 0], l)
+
+print("\ninstructions (Unicorn count, one call):")
+for part in (0, 1):
+    norm([], ids=0, part=part); q = NCOUNT[0]
+    print(f"  sc_norm, no COMPRESSOR, part {part}: {q}")
+norm([], ids=0x18, near=0); w = NCOUNT[0]
+print(f"  sc_norm, a COMPRESSOR in all 32 slots (worst case): {w}")
+norm([(1, 2, COMP, [0, 2, 3, 64, 0, 127])], ids=0); c1 = NCOUNT[0]
+print(f"  sc_norm, one keyed COMPRESSOR (store only): {c1}")
+for mode, mute in ((0, 0b1), (1, 0), (1, 0b1)):
+    r = frame(mode, mute=mute, slots=S)
+    print(f"  sc_mutekey, {'INACTIVE' if mode == 1 else 'ACTIVE  '} mute {mute:#04x}: {r['n']}")
+
 print("\nALL GOOD" if not bad else f"\nFAIL -- {bad}")
 sys.exit(1 if bad else 0)

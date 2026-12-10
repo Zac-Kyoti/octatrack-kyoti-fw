@@ -41979,3 +41979,21 @@ MON half; Modwerk's precheck skipped that too = Andrey's #2789 silence).
   near misses and a DELAY with the same bytes): ALL GOOD on BC_SCMK2; BC_SCMK1 FAILS 5 (KEY 8 kept).
   emu_sc_mon_cf.py ALL GOOD on BC_SCMK2 and the standalone.
 - Image BC_SCMK2 (= BC_SCMK1 + this): .bin e4b936bc..., NOT flashed.
+
+## 2026-12-09 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — sc_norm per-frame trim (CF hot-path item 3)
+
+The 2026-11-04 audit's "179 -> ~50 with one long compare per track" was wrong: a track's four FX ids are
+not adjacent (store FX1 ids [8] then FX2 ids [8]; the live ids the same at 0x80000ec4), so no per-track
+long compare exists. Tried a whole-Part quick test first (all 32 ids, 4 per long, zero-byte trick, full scan
+only on a hit): exact, 143 -> 83 per call with no COMPRESSOR, but 164 -> 234 with one (every SC user has
+one) and +44 B (cave 48 -> 4 B). Dropped.
+- Kept: each id compared straight from memory, `cmp.b (d8,An,Xi),%d3` with d3 = COMP_ID (stock uses this
+  form, 179 sites), instead of move.b + cmpi.b. Same result by construction. Per call (Unicorn count, KYOTI
+  image): no COMPRESSOR 143 -> 112, one keyed COMPRESSOR 164 -> 133, all 32 slots 783 -> 752. sc_cf 734 ->
+  720 B standalone (ui_switch stays 0x400d7300); KYOTI 1006 -> 992 B (cave 48 -> 64 B left). DSP unchanged.
+- MUTED SC KEY hook (same count): 9 instructions at its default ACTIVE, 19 INACTIVE with nothing silenced,
+  112 INACTIVE with a silenced KEY track.
+- emu_sc_mutekey.py: + the 32 id positions x parts 0-3 (both store alignments) and non-COMPRESSOR
+  neighbours, + instruction counts. ALL GOOD on BC_SCMK3; emu_sc_mon_cf.py ALL GOOD on BC_SCMK3 and the
+  standalone.
+- Image BC_SCMK3 (= BC_SCMK2 + this): .bin 5de58068..., syx be2291c5..., NOT flashed.
