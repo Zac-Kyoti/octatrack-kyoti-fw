@@ -40,8 +40,7 @@ THE MACHINES' LIMITS (cl_mcgate). A load with its sound skips the machine list, 
 playable: OCTA303 and WAVE CF allow two machines in a Part (every kind together beside each other or CX OSC,
 HOOKS' MC_LIMIT), CX OSC its own count (ml_limits). Before every load with sound CLYPS counts the signatures
 the Part will hold (Part + 0x3c + 30 * track, HOOKS' MACHINE_SIGS) and refuses the load whole, with the
-message that machine's list shows (MAX 2 MACHINES, MAX 2 OCTA-303 with OCTA303 alone, CX OSC: N MAX), when
-its own tracks bring a machine past a limit. Which machines the remix has is read from weak references to
+message the machine lists show (MACHINE LIMIT), when its own tracks bring a machine past a limit. Which machines the remix has is read from weak references to
 their globals (o3_validate, wc_validate, fm_validate, ml_limits), so one unit serves every selection.
 A load with its sound that waits for the pattern change is asked again with every other waiting one: at the UI
 loop's tail after each message (cl_mcwait: the moment the Part changed, the message at once) and in the
@@ -50,6 +49,9 @@ there too, cl_bpq). Refused, all of them go, before a step of them sounds; the m
 (cl_wmsg): "T3 LOAD CANCELLED" (several: "2 LOADS CANCELLED") over the limit's message. A reload with its sound
 from the card is checked once the card has been read (cl_rqarm); with a limit in the remix its toast, header
 and flash wait for that check (cl_rqdef), so a refused one shows the limit's message alone.
+The other way round, the machines' counts ask CLYPS' global cl_mc_after (their weak entry, octabam #1387): for a
+track of a Part', the signature a waiting load with its sound will land with (-1 none, 0 not a machine), so a
+pick in the list or a paste is refused when the Part now or the Part once the waiting loads land goes over.
 
 The standalone image is tools/build_clyps.py (CLYPS with DIRECT JUMP KYOTI built in), and KYOTI
 V1.8C / V1.8BC carry the same code. reference.py prints this unit's reference and checks REFERENCE.
@@ -94,8 +96,8 @@ DEFSYMS_BP = DEFSYMS + (("CL_BP", 1),)          # with BLACKPYRAMIDS_303 (select
 
 # ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
 # clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
-REFERENCE = (0x40A955E0, "b93cf62c03fb75f3be7744244849093104debe65b4d0c2dcb9e27c7b766e358f")
-REFERENCE_BP = (0x40A955E0, "4f6127eac57ab02402f4129585af5f262ca7310ebbe98525835fc91d010d6b6a")
+REFERENCE = (0x40A955E0, "80d1783d4c8c7e1b9a5c959b335cd82bcc4d6fe52500e67a59425d7cbbf8ee1a")
+REFERENCE_BP = (0x40A955E0, "27616618f739166cdac00ce37dcb9edabf6324e858101918406d82dbae49d621")
 BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
 
 
@@ -107,9 +109,9 @@ BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py check
 # answers for itself): the author's rule; see the octabam issue on machine limits and the handoff's section 5a.
 KIND_ENTRIES = (0x400D6438, 0x400D6458)        # the kind table's FLEX renderer and FLEX voice start
 CHECKED_MACHINES = {
-    "OCTA303": "MAX 2 MACHINES (HOOKS' MC_LIMIT): cl_mcgate",
-    "WAVE CF": "MAX 2 MACHINES (HOOKS' MC_LIMIT): cl_mcgate",
-    "CX OSC": "CX OSC: N MAX (ml_limits; SY DRUM is off in octabam): cl_mcgate",
+    "OCTA303": "MACHINE LIMIT (HOOKS' MC_LIMIT): cl_mcgate; its count asks cl_mc_after",
+    "WAVE CF": "MACHINE LIMIT (HOOKS' MC_LIMIT): cl_mcgate; its count asks cl_mc_after",
+    "CX OSC": "MACHINE LIMIT (ml_limits; SY DRUM is off in octabam): cl_mcgate; its guard asks cl_mc_after",
     "BLACKPYRAMIDS_303": "one per DSP core: bp_refuse_load at the press, cl_bpq in the tick",
     "ANALOG BD": "no limit (a MACHINES client; MACHINES refuses nothing)",
     "DRUMMER": "no limit (a MACHINES client; MACHINES refuses nothing)",

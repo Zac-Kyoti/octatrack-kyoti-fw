@@ -281,6 +281,8 @@
     .equ    BP_UITAIL, bp_uitail
     .endif
     .weak   o3_validate, wc_validate, fm_validate, ml_limits   | the machines present (cl_mcgate; 0 when absent)
+    .weak   mc_all_sigs                 | HOOKS: every machine signature the remix signs a track with (cl_mc_after)
+    .global cl_mc_after                 | the machines' counts ask it (octabam #1364 item 4, #1387)
     .equ    CL_GATE, 1                  | the load gate (cl_bpgate): the machines' limits always, BP's with CL_BP
     .else
     .ifdef DJ_MODE
@@ -3723,7 +3725,7 @@ mw_out:
     lea     8(%sp),%sp
     rts
 | cl_wmsg (d3 = the tracks that went): what went over the limit's message (the author, 2026-12-05) -- one track
-| "T3 LOAD CANCELLED" (MIDI "M2 ..."), several "3 LOADS CANCELLED"; line 2 cl_mcmsg (MAX 2 MACHINES, CX OSC: 6 MAX,
+| "T3 LOAD CANCELLED" (MIDI "M2 ..."), several "3 LOADS CANCELLED"; line 2 cl_mcmsg (MACHINE LIMIT,
 | ONE 303 PER CORE!). UI task. Keeps d2-d7/a2-a6.
 cl_wmsg:
     move.l  %d3,%d0
@@ -3920,8 +3922,8 @@ bq_out:
 | machine_rows) every kind together, alone their own. CX OSC allows ml_limits[0] CX OSC tracks. Each machine
 | signs a FLEX track at Part + 0x3c + 30 * track (HOOKS MACHINE_SIGS). As bp_refuse_load: a load whose own
 | tracks bring a machine and leave the Part past that machine's limit (counting FULL loads still cued) is
-| refused whole, with the message that machine's list shows: MAX 2 MACHINES (MAX 2 OCTA-303 with OCTA303
-| alone) or CX OSC: N MAX. The machines are weak references the runtime link binds (0: not in the remix).
+| refused whole, with the message the machine lists show: MACHINE LIMIT (octabam #1380; was MAX 2 MACHINES,
+| MAX 2 OCTA-303, CX OSC: N MAX). The machines are weak references the runtime link binds (0: not in the remix).
 | cl_mcgate (a0 = the playing pattern's Part, d0 = this load's tracks, a1 = the sources (cl_bpsv / cl_bpsv2),
 | d1 = 1 quiet: the message kept in cl_mcmsg, no toast) -> d0 = 1 refused (the toast shown), else 0. Keeps
 | d2-d7/a2-a6.
@@ -3990,12 +3992,7 @@ mg_n:
     moveq   #CL_MCMAX,%d0
     cmp.l   %d0,%d2
     bls.b   mg_fm
-    lea     cl_s_mc2m,%a0               | MAX 2 MACHINES ...
-    move.l  #wc_validate,%d0
-    bne.b   mg_toast
-    move.l  #fm_validate,%d0
-    bne.b   mg_toast
-    lea     cl_s_mc2o,%a0               | ... MAX 2 OCTA-303 with OCTA303 alone
+    lea     cl_s_mclim,%a0              | MACHINE LIMIT, the lists' own message (octabam #1380)
     bra.b   mg_toast
 |   CX OSC: ml_limits[0] CX OSC tracks
 mg_fm:
@@ -4007,9 +4004,7 @@ mg_fm:
     mvz.b   (%a0),%d0
     cmp.l   %d0,%d3
     bls.b   mg_ok
-    addi.l  #0x30,%d0                   | '0'
-    move.b  %d0,cl_s_cxmax+8            | its number, as its own message prints it
-    lea     cl_s_cxmax,%a0
+    lea     cl_s_mclim,%a0
 mg_toast:
     move.l  %a4,%d0
     beq.b   mg_show
@@ -4028,6 +4023,94 @@ mg_ok:
 mg_out:
     movem.l (%sp),%d2-%d7/%a2-%a4
     lea     36(%sp),%sp
+    rts
+
+| cl_mc_after (octabam #1364 item 4, #1387; the author, 2026-12-10) a0 = a Part', d0 = a track (0-7) -> d0 = -1
+| when no load waiting with its sound (cl_wfull's: a FULL load still cued) writes that track of that Part', 0 when
+| one does and the track will not be a machine, else the signature it lands with (three bytes, then 0). The
+| machines' counts ask it in the UI task -- OCTA303 o3_nafter, WAVE CF wc_nafter, CX OSC ml_guard_p / ml_guard_x
+| -- so a pick in the list or a paste keeps the room a waiting load needs: they count the Part now AND the Part
+| once the loads land. The waiting loads land in the playing pattern's Part only (a pattern change or a reload of
+| the track cancels them): any other Part' -> -1. A machine is a FLEX track signed with a signature the remix
+| has (HOOKS' mc_all_sigs; without HOOKS, the machines present: o3 / wc / fm_validate); a slice signed by a
+| machine the remix lacks plays as FLEX -> 0. The cue is read with interrupts masked: the sequencer tick lands and
+| drops them (cl_wdrop). The source is cl_bpgate's (cl_bpsrc). Keeps every other register.
+cl_mc_after:
+    lea     -32(%sp),%sp
+    movem.l %d1-%d4/%a0-%a3,(%sp)
+    move.l  %d0,%d3                     | d3 = t
+    movea.l %a0,%a2                     | a2 = the Part' asked about
+    moveq   #-1,%d4                     | d4 = the answer: no waiting load writes it
+    moveq   #8,%d0
+    cmp.l   %d0,%d3
+    bcc.w   ma_out                      | (unsigned) not an audio track
+    move.w  %sr,%d0
+    andi.l  #0xffff,%d0
+    movea.l %d0,%a3                     | a3 = the status register
+    move.w  #0x2700,%sr
+    moveq   #0,%d0
+    move.b  PLAY_BANK,%d0
+    moveq   #0,%d1
+    move.b  ACT_PAT,%d1
+    movea.l #BLOB,%a1
+    jsr     cl_partin                   | a0 = the playing pattern's Part
+    cmpa.l  %a0,%a2
+    bne.w   ma_sr                       | another Part': none of the loads lands there
+    lea     cl_cue,%a0
+    move.l  %d3,%d1
+    add.l   %d1,%d1
+    moveq   #0,%d2
+    move.w  (%a0,%d1.l),%d2             | d2 = t's cue (cl_bpsrc's code)
+    cmpi.l  #0xffff,%d2
+    beq.b   ma_sr                       | nothing waits for t
+    lea     cl_cuef,%a0
+    tst.b   (%a0,%d3.l)
+    beq.b   ma_sr                       | the sequence alone: t keeps its slice
+    jsr     cl_bpsrc                    | d0 = the Part t's slice comes from
+    tst.l   %d0
+    beq.b   ma_sr                       | none: t keeps its slice
+    movea.l %d0,%a0
+    move.l  %d3,%d0
+    bsr.w   cl_mcsig                    | d0 = its signature there (three bytes), 0 when not FLEX
+    moveq   #0,%d4                      | not a machine, until it is one
+    tst.l   %d0
+    beq.b   ma_sr
+    lsl.l   #8,%d0                      | the three bytes, then 0
+    move.l  #mc_all_sigs,%d1
+    beq.b   ma_own
+    movea.l %d1,%a0
+ma_l:
+    move.l  (%a0)+,%d1
+    beq.b   ma_sr                       | a signature the remix lacks: it plays as FLEX
+    cmp.l   %d1,%d0
+    bne.b   ma_l
+    bra.b   ma_yes
+ma_own:                                 | no HOOKS: the machines present
+    cmpi.l  #SIG_TB<<8,%d0
+    bne.b   ma_wv
+    move.l  #o3_validate,%d1
+    bra.b   ma_has
+ma_wv:
+    cmpi.l  #SIG_WV<<8,%d0
+    bne.b   ma_cx
+    move.l  #wc_validate,%d1
+    bra.b   ma_has
+ma_cx:
+    cmpi.l  #SIG_CX<<8,%d0
+    bne.b   ma_sr
+    move.l  #fm_validate,%d1
+ma_has:
+    tst.l   %d1
+    beq.b   ma_sr
+ma_yes:
+    move.l  %d0,%d4
+ma_sr:
+    move.l  %a3,%d0
+    move.w  %d0,%sr
+ma_out:
+    move.l  %d4,%d0
+    movem.l (%sp),%d1-%d4/%a0-%a3
+    lea     32(%sp),%sp
     rts
 
 .endif
@@ -11882,9 +11965,7 @@ cl_s_bp1:   .asciz "ONE 303 PER CORE!"      | BLACKPYRAMIDS_303's own message (o
 .endif
 .endif
 .ifdef CL_OCTABAM
-cl_s_mc2m:  .asciz "MAX 2 MACHINES"         | cl_mcgate: the machine lists' own messages
-cl_s_mc2o:  .asciz "MAX 2 OCTA-303"
-cl_s_cxmax: .asciz "CX OSC: 6 MAX"          | (+8: the limit, written from ml_limits)
+cl_s_mclim: .asciz "MACHINE LIMIT"          | cl_mcgate: the machine lists' own message (octabam #1380)
             .align 2
 .endif
 cl_obuf:    .space 8+PATSTRIDE-0x8e5c    | CLYPS 2: cl_origpat keeps the slab's unserialized live bytes here
