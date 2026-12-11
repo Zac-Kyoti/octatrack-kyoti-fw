@@ -27,16 +27,29 @@ standalone image. This octabam form: the key-filter table fix (ptable2) hardware
 (OCTABAM32, 2026-10-25); MON 2/3, KEY's step handler and the 256-sample fade (2026-10-25)
 hardware-confirmed in the standalone image (140C_SCKD3), not yet in this form.
 
-COLDFIRE. Two ROM units. sc_ui (tools/ui_switch.s, 616 B; shared with VARISPEED's QUAN): KEY's
+COLDFIRE. Two ROM units and a DRAM unit. sc_ui (tools/ui_switch.s, 616 B; shared with VARISPEED's QUAN): KEY's
 widget, a 9-position rotary switch (stock CHORUS TAPS's switch, as Spectrum's LADR, in 22.5-degree
 steps: stock's five glyphs and four of its own), and KWID's, the stock knob plus the link clip to
-KBAS, which the FX SETUP window does not draw itself. sc_cf (tools/patch_sidechain.s, 698 B): MON's step handler, label and switch, KEY's step handler and
+KBAS, which the FX SETUP window does not draw itself. sc_cf (tools/patch_sidechain.s, 730 B): MON's step handler, label and switch, KEY's step handler and
 formatter, KBAS's Hz and KWID's octave formatters, and sc_norm, reached by a
 `jsr` detour at the first instruction of both page-2 copiers (0x4000cae8, its twin
 0x40003d1c). A COMPRESSOR saved on stock firmware holds stock's slot 8..11 defaults
 0x7f/0/0/0, i.e. KEY 127; sc_norm resets any COMPRESSOR whose KEY is above 8 to MON OFF,
 KEY OFF, KGN 64, KBAS OFF, KWID OFF, in the current part's working store and in the live lane,
-each judged by its own FX id. A KEY of 0..8 is never touched.
+each judged by its own FX id. It also resets the exact set a stock-saved COMPRESSOR loads as here
+(KEY 8, KGN 0, KBAS OFF, KWID 0: the load clamps stock's 127 to the end of KEY's range). Any other
+KEY of 0..8 is never touched. MON: only 3 is ON (page, switch, step handler and DSP), so a
+stray 0 or 1 never switches it on; mon_widget hands stock's switch FMT_ONOFF for its label.
+
+MUTED SC KEY (sc_mk, tools/sc_mutekey.s, a DRAM unit; the setting MUTE STOPS): a `jmp` detour
+over the frame builder's `jsr 0x40004bd4` (0x4000d0e4) replays the call, then, with the setting
+on, writes KGN = 0x80 into this frame's voice record for every COMPRESSOR slot whose KEY track is
+silenced (muted, or cut by another track's solo: stock's rule at 0x40004db8). scdet's KEY GAIN
+index then lands on the zero word after the 16 gains and the key glides out (-40 dB in about
+23 ms); the page, the Part and the lane keep the real KGN. The record walk is Sam's (sambanks,
+octabam's SC MUTE KEY). The setting is read through remix.brain.read_macro: BRAIN's live long
+when the remix carries BRAIN, else the remix's value as a constant (off = stock: a muted key
+keeps ducking). KYOTI assembles the same source inside sc_cf with its own PERSONALIZE row.
 
 DSP. MenuEntry(replaces="COMPRESSOR", stock_dsp=True): the effect IS stock COMPRESSOR, its
 dispatch entry untouched. This module's code (tools/patch_sc_dsp3.asm; tools/sc_keyfilt.py is
@@ -67,8 +80,8 @@ import dataclasses
 import importlib.util
 import os
 
-from remix.schema import (Apply, Claims, Detour, DspHook, DspRange, DspSection, Kind, Linked,
-                          MenuEntry, Module, Option, Param, Setting, Store, YBase)
+from remix.schema import (Apply, Binary, Claims, Detour, DspHook, DspRange, DspSection, Kind, Linked,
+                          MenuEntry, Module, Option, Param, Scope, Setting, Store, YBase)
 
 # This module's own directory, relative to the build's cwd (octabam's repo root):
 # "modules/sidechain-compressor" checked out directly, or
@@ -105,11 +118,33 @@ _SAME = {"@KGNA@": f"${_sc.kgn_smooth_a():x}",
 LINKED = (
     Linked("sc_cf", os.path.join(_TOOLS, "patch_sidechain.s"),
            reference=(0x400d7000,
-                      "976f9f958bf378f54d92f66719f9f59388aec7170efbe78c80b74d7ac7771a35")),
+                      "345ab0446d929d10c81dcd9899052c065168aaedf0469dd26de6f0ceea379888")),
     Linked("sc_ui", os.path.join(_TOOLS, "ui_switch.s"),
            reference=(0x400d7300,
                       "b2c45834b780a1e8b361c1104fca7a875ad25fdcc89a578b6d13d2ec9d2d6978")),
 )
+
+STORE_ID = "octabam.sidechain-compressor"
+
+
+def _mk_inc(modules, remix):
+    """sc_mk's remix.inc: `mk_word reg` reads MUTE STOPS (BRAIN.md section 5); COMP_ID is
+    COMPRESSOR's FX id in this remix."""
+    import pathlib
+    import sys
+    from remix import schema
+    sys.path.insert(0, str(pathlib.Path(schema.__file__).resolve().parents[1]))
+    from remix import brain
+    mods = modules if isinstance(modules, dict) else {}
+    get = brain.read_macro(remix, mods, STORE_ID, "MUTE STOPS", "mk_word").rstrip("\n")
+    comp = mods["SIDECHAIN_COMPRESSOR"].menu.fx2_id if "SIDECHAIN_COMPRESSOR" in mods else 0x18
+    return ("| remix.inc -- SIDECHAIN_COMPRESSOR's sc_mk (MUTED SC KEY)\n" + get + "\n"
+            f"        .equ    COMP_ID, 0x{comp:02x}\n")
+
+
+# MUTED SC KEY's frame hook: a DRAM unit in every placement (it reads BRAIN's value table).
+MK = Linked("sc_mk", os.path.join(_TOOLS, "sc_mutekey.s"), dram=True, include=_mk_inc,
+            defsyms=(("SC_MUTEKEY_UNIT", 1),))
 
 # PLACE: where octabam links sc_cf and sc_ui. CAVE (the default) is the ColdFire free
 # region, as the standalone image; DRAM puts them in octabam's platform runtime
@@ -130,7 +165,7 @@ def _variant(values):
     """PLACE -> sc_cf's and sc_ui's placement."""
     over = {}
     if values["PLACE"] == "DRAM":
-        over["linked"] = tuple(dataclasses.replace(u, dram=True) for u in LINKED)
+        over["linked"] = tuple(dataclasses.replace(u, dram=True) for u in LINKED) + (MK,)
     if values.get("FORM", "PER_CORE") == "SHARED":
         over.update(_shared(MODULE))
     return over
@@ -194,7 +229,7 @@ MODULE = Module(
               formatter_word=("sc_cf", "lp_fmt"), widget_word=("sc_ui", "clip_knob"),
               doc="the key's low-pass, 12 dB/oct: 0.5-9.9 octaves above KBAS (20 Hz if OFF), then OFF"),
     ),
-    linked=LINKED,
+    linked=LINKED + (MK,),
     # sc_norm: a COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot 8..11 defaults
     # 0x7f/0/0/0 and comes up with its side-chain OFF. Both page-2 copiers; sc_norm replays
     # the displaced `lea 0x80000a50,%a3` and returns.
@@ -204,6 +239,8 @@ MODULE = Module(
                kind="jsr"),
         Detour(0x40003d1c, bytes.fromhex("47f980000a50"), "sc_cf", "sc_norm",
                "the copier's twin: the same check", kind="jsr"),
+        Detour(0x4000d0e4, bytes.fromhex("4eb940004bd4"), "sc_mk", "sc_mutekey",
+               "after the voice-record writer: a silenced KEY track's KGN -> 0x80 (MUTE STOPS on)"),
     ),
     dsp=DspSection(
         asm=os.path.join(_TOOLS, "patch_sc_dsp3.asm"),
@@ -238,13 +275,17 @@ MODULE = Module(
                                      "4 tracks x 4 generations x 32 words",
                  half_relative=True),
     )),
-    store=Store("octabam.sidechain-compressor"),
+    store=Store(STORE_ID),
     settings=(Setting(1, "PLACE", Option(*PLACES), default="CAVE", apply=Apply.BUILD,
                       doc="CAVE: sc_cf in the ColdFire free region (the standalone image's "
                           "placement); DRAM: in octabam's platform runtime"),
               Setting(2, "FORM", Option(*FORMS), default="PER_CORE", apply=Apply.BUILD,
                       doc="PER_CORE: one copy of the DSP code per payload, as every other build; "
                           "SHARED: one copy for both cores, with its key window behind its tables "
-                          "(octabam's demand loader, window placement only)"),),
+                          "(octabam's demand loader, window placement only)"),
+              Setting(3, "MUTE STOPS", Binary(), default=0, scope=Scope.CARD, apply=Apply.LIVE,
+                      doc="on: a KEY track that is muted, or cut by another track's solo, stops keying "
+                          "its compressors (the key fades out, -40 dB in about 25 ms); off: stock, a "
+                          "muted key keeps ducking"),),
     variant=_variant,
 )

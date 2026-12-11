@@ -162,8 +162,9 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   (the author's word, after `BC_SCMK5` and `C_SCMK5` passed on the unit). Re-pinned (mainos): SC unit `cb6ab51a…` /
   image `33117ec6…`, V1.8 `ca522069…`, V1.8C `429093f2…`. **V1.8BC NOT re-pinned** (the author: it goes with the next
   BLACKPYRAMIDS_303 promotion; until then `--clyps-bp` from main is WIP). The idle gate is always on
-  (the `SC_IDLE_GATE` switch is gone, the author 2026-12-10; the ungated form is in git history). Sam's PR #8 superseded (he agreed the design); next: octabam form
-  (SC_MUTEKEY + detour 0x4000d0e4 + external `sc_mutekey_word` for BRAIN; octabam#1389 becomes Sam's re-pin), then
+  (the `SC_IDLE_GATE` switch is gone, the author 2026-12-10; the ungated form is in git history). Sam's PR #8 superseded (he agreed the design). The octabam form
+  (hook in `tools/sc_mutekey.s` as DRAM unit `sc_mk`, BRAIN setting MUTE STOPS) passed on the unit 2026-12-11 (OB_SCMK1);
+  octabam#1389 becomes Sam's re-pin. Next:
   Modwerk SC 0.2.3 (#2789; precheck change waits on Jannik). NOTES 2026-12-10 (`sc-mon3`).
 - **2026-12-05: CLYPS machine limits / refused loads / Multi re-entry PROMOTED FINAL** (the author's word, after
   `OBCLYPS12` and V1.8BC `BC_MULTI2` passed on the unit). Re-pinned (mainos): CLYPS `590c59cc…`, V1.8C `db09ff4b…`,

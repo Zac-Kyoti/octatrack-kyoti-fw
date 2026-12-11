@@ -100,8 +100,24 @@ because another effect in the slot may have used those words.
 | 11 | KWID | `sc_cf:lp_fmt` | `sc_ui:clip_knob`: the stock knob and the link clip to KBAS |
 
 KEY stays in slot 8, so MUTE_MODES' muted-KEY exemption works as before. `sc_norm` resets a
-COMPRESSOR saved on stock firmware (KEY above 8) to MON OFF, KEY OFF, KGN 64, KBAS OFF, KWID
-OFF, and sets MON OFF wherever it is not 2 or 3 (a COMPRESSOR saved with an earlier version).
+COMPRESSOR saved on stock firmware to MON OFF, KEY OFF, KGN 64, KBAS OFF, KWID OFF: KEY above 8,
+or the KEY 8 / KGN 0 / KBAS OFF / KWID 0 a stock COMPRESSOR comes up with after the load clamps
+its 127. It sets MON OFF wherever it is not 2 or 3. Only 3 is ON, on the page and in the DSP.
+
+## A muted KEY track (MUTE STOPS)
+
+| setting | what it does |
+|---|---|
+| `MUTE STOPS` off (default) | stock: a muted KEY track keeps driving the compression (the key is tapped before the mute) |
+| `MUTE STOPS` on | a KEY track that is muted, or cut by another track's solo, stops the ducking: its key fades out (−40 dB in about 25 ms) and comes back when the track plays again. A soloed track keeps keying even while muted, as stock keeps it audible |
+
+`sc_mk` (`tools/sc_mutekey.s`, a DRAM unit) runs once a frame from a `jmp` at `0x4000d0e4`, after
+the frame builder's voice-record writer. With the setting on it writes KGN = `0x80` into that
+frame's voice record for each COMPRESSOR slot keyed from a silenced track; the DSP's KEY GAIN
+index then reads the zero word after the 16 gains. The Part, the lane and the page keep the
+real KGN. The setting is read through BRAIN when the remix carries it (BRAIN > SETTINGS, live),
+else it is the remix's value. KYOTI assembles the same source with a PERSONALIZE row,
+`MUTED SC KEY DUCKS` (ticked = MUTE STOPS off).
 A COMPRESSOR saved before 22 Oct 2026: see "Changed on 22 Oct 2026" above.
 
 ## Placement in octabam (PLACE)

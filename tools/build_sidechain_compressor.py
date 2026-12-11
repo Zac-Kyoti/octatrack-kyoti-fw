@@ -251,7 +251,7 @@ def cf_assemble(name, at):
     # sc_mutekey_word to its BRAIN setting and assembles the hook without the row)
     defs = (["--defsym", "SC_MUTEKEY=1", "--defsym", "SC_MUTEKEY_ROW=1",
              "--defsym", "sc_mutekey_word=0x800000d4"] if (MUTEKEY and name == "patch_sidechain") else [])
-    subprocess.run(["m68k-elf-as", "-mcpu=5407", *defs, "-o", f"out/{name}.o", f"tools/{name}.s"],
+    subprocess.run(["m68k-elf-as", "-mcpu=5407", "-I", "tools", *defs, "-o", f"out/{name}.o", f"tools/{name}.s"],
                    check=True, cwd=ROOT)
     subprocess.run(["m68k-elf-ld", f"-Ttext=0x{at:x}", "-o", f"out/{name}.elf", f"out/{name}.o"],
                    check=True, cwd=ROOT, capture_output=True)

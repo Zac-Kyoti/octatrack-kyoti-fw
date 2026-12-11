@@ -42074,3 +42074,24 @@ dsp_asm path for the ungated one is gone; dsp_xasm's plain assembly still has to
 emu_sc_dsp3.py gates the standalone layout and never the octabam one (no env). SC, V1.8, V1.8C and
 VARISPEED_EMUS rebuilt byte-identical to their pins; emu_sc_dsp3 ALL GOOD both layouts. Older NOTES and the
 BP backlog that say `SC_IDLE_GATE=1` describe builds made before this; drop the variable now.
+
+## 2026-12-10 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — the octabam form gets MUTED SC KEY (MUTE STOPS)
+
+Sam (PR #8): octabam owns the word and reads it from BRAIN. octabam's BRAIN values are DRAM globals,
+read through `remix.brain.read_macro` (a live load, or the remix's constant without BRAIN), and every
+reader in octabam is a DRAM unit (a ROM cave unit links before the runtime). So the hook moves to its
+own source, tools/sc_mutekey.s:
+- KYOTI: patch_sidechain.s `.include`s it under SC_MUTEKEY (the builder passes `-I tools`); SC, V1.8,
+  V1.8C rebuild byte-identical to their pins.
+- octabam: manifest Linked("sc_mk", tools/sc_mutekey.s, dram=True, include=_mk_inc,
+  defsyms SC_MUTEKEY_UNIT) + Detour(0x4000d0e4 -> sc_mk:sc_mutekey, jmp) + Setting(3, "MUTE STOPS",
+  Binary, default 0, CARD, LIVE) -- Sam's name and polarity (on = 1 = stops = our word 1). sc_cf's
+  reference re-pinned to the standalone's bytes (730 B, 345ab044...). Every SC remix now carries the
+  platform runtime (sc_mk is DRAM even without BRAIN; ~12 KB arena in test/sidechain-compressor).
+- Checked in a fresh octabam clone (b36e2da8, submodule = ac4efc7 + this): `make bus` OK for
+  test/sidechain-compressor, test/kyoti-mute-sidechain, octabam, octabam-verbs and a scratch BRAIN remix;
+  Sam's verify_sc_mute_key.py (from #1389), retargeted to sc_mutekey / key 3 / exact 0x80: PASS (11
+  cases + detour) with BRAIN, PASS (constant 0) without. brain.lock gains key 3 (Sam regenerates it).
+- Test image OB_SCMK1 = the official `octabam` remix (BRAIN, SHARED form, PLACE DRAM) built with this:
+  .bin 5ac69acd..., syx 00c85fda.... **Flashed 2026-12-11, all checks pass** (the author): MON label/audition,
+  KEY switch + KWID clip, OT DEMO P2 T1 FX2 KEY OFF, MUTE STOPS off/on, solo cases, survives power cycle, MUTE MODES.
