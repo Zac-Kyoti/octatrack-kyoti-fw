@@ -166,9 +166,10 @@ DSP = {
               stub_init=0x00588, stub_proc=0x00589),
 }
 SC_SRC = ROOT / "tools/patch_sc_dsp3.asm"
-# SC_IDLE_GATE=1: the idle gate (tools/sc_idle_gate.py, BP backlog item 31) -- the key tap and MON
-# commit stop while no COMPRESSOR is keyed. WIP: off by default, so the FINAL image is unchanged.
-IDLE_GATE = os.environ.get("SC_IDLE_GATE") == "1"
+# The idle gate (tools/sc_idle_gate.py, BP backlog item 31): the key tap and MON commit stop while no
+# COMPRESSOR is keyed. FINAL since 2026-12-10 (the author's word). SC_IDLE_GATE=0 builds the ungated
+# form for measurement only: a different image, so WIP.
+IDLE_GATE = os.environ.get("SC_IDLE_GATE", "1") == "1"
 sys.path.insert(0, str(ROOT / "tools"))
 import sc_idle_gate
 DONOR_WORDS = 1063

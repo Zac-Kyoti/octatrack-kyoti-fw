@@ -58,9 +58,12 @@ PXWORD = "SC_DSP_HOST" in _os2.environ
 DIS = ROOT / "vendor/dsp56300/build/source/disassemble/dsp56kDisassemble"
 MODMAP = ROOT / "refs/octabam/tools/build/dsp_modmap.py"
 SRC = ROOT / "tools/patch_sc_dsp3.asm"
-# SC_IDLE_GATE=1: test the idle-gated form (tools/sc_idle_gate.py; standalone layout only)
+# The idle-gated form (tools/sc_idle_gate.py) is the standalone/KYOTI final and the default here;
+# SC_IDLE_GATE=0 tests the ungated form. The octabam layout has no gate (off unless SC_IDLE_GATE=1).
 import os as _os
-IDLE_GATE = _os.environ.get("SC_IDLE_GATE") == "1"
+import sys as _sys
+IDLE_GATE = _os.environ.get("SC_IDLE_GATE", "0" if ("--layout" in _sys.argv or "--manifest" in _sys.argv)
+                            else "1") == "1"
 import sc_idle_gate
 SCRATCH = ROOT / "out/dsp"
 SCRATCH.mkdir(parents=True, exist_ok=True)

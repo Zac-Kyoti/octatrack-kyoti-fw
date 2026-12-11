@@ -158,6 +158,13 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-10: SIDECHAIN_COMPRESSOR idle gate + MON only-3 + sc_norm KEY-8 reset + MUTED SC KEY DUCKS PROMOTED FINAL**
+  (the author's word, after `BC_SCMK5` and `C_SCMK5` passed on the unit). Re-pinned (mainos): SC unit `cb6ab51a…` /
+  image `33117ec6…`, V1.8 `ca522069…`, V1.8C `429093f2…`. **V1.8BC NOT re-pinned** (the author: it goes with the next
+  BLACKPYRAMIDS_303 promotion; until then `--clyps-bp` from main is WIP). Idle gate now the default
+  (`SC_IDLE_GATE=0` = ungated, measurement only). Sam's PR #8 superseded (he agreed the design); next: octabam form
+  (SC_MUTEKEY + detour 0x4000d0e4 + external `sc_mutekey_word` for BRAIN; octabam#1389 becomes Sam's re-pin), then
+  Modwerk SC 0.2.3 (#2789; precheck change waits on Jannik). NOTES 2026-12-10 (`sc-mon3`).
 - **2026-12-05: CLYPS machine limits / refused loads / Multi re-entry PROMOTED FINAL** (the author's word, after
   `OBCLYPS12` and V1.8BC `BC_MULTI2` passed on the unit). Re-pinned (mainos): CLYPS `590c59cc…`, V1.8C `db09ff4b…`,
   V1.8BC `62f33ac8…` (= BC_MULTI2); V1.8 unchanged. octabam references 41,804 B / BP 42,012 B; TEMPORARY build guard

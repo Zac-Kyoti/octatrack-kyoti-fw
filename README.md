@@ -153,8 +153,9 @@ still uses it loads it as NONE.
 > [`tools/build_sidechain_compressor_light.py`](tools/build_sidechain_compressor_light.py)
 > builds it behind the WIP gate (`KYOTI_ALLOW_WIP=1`, see above); OS VERSION reads `140C_SCLT`.
 
-**Hardware:** the feature confirmed; the bug fixes confirmed (their latest change, the `[BANK]` LEDs, in
-the KYOTI V1.8BC / V1.8C release candidates); this image not flashed as such.\
+**Hardware:** the feature confirmed, this version in the KYOTI V1.8C and V1.8BC images (10 Dec 2026); the bug
+fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI V1.8BC / V1.8C release candidates); this
+image not flashed as such.\
 **Final build:** [`tools/build_sidechain_compressor.py`](tools/build_sidechain_compressor.py) →
 `out/SIDECHAIN_COMPRESSOR/OCTATRACK_OS1.40C_SIDECHAIN_COMPRESSOR`
 

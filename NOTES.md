@@ -42048,3 +42048,21 @@ key ducked with the box empty); (2) MON's label read OFF in both switch position
   set or not): a soloed track plays even while muted (code read; not checked on a stock unit).
 - Image BC_SCMK5 (= BC_SCMK4 + both fixes): .bin 20967107..., syx fa660b43..., NOT flashed. Cave 56 B left.
   emu_sc_mutekey ALL GOOD (51), emu_sc_mon_cf ALL GOOD (28) on BC_SCMK5; standalone 730 B, MON ALL GOOD.
+
+## 2026-12-10 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — PROMOTED FINAL: standalone, KYOTI V1.8, V1.8C (V1.8BC left for BP)
+
+The author's MKI: BC_SCMK5 (V1.8BC) all checks pass; C_SCMK5 (V1.8C, mainos 429093f2...) all pass, incl.
+VARISPEED QUAN's switch (shares the moved ui_switch unit) and the corrected solo checks: cleared + solo the
+ducked track -> stops; ticked -> pumps; cleared + solo both -> pumps; + mute T1 -> still pumps (stock: a
+soloed track plays while muted; the key ducks exactly when it is audible). Author's word: promote + push.
+- The idle gate is now the default (build_sidechain_compressor.py, emu_sc_dsp3.py; SC_IDLE_GATE=0 = the
+  ungated form, measurement only; the octabam layout stays ungated). emu_sc_dsp3 ALL GOOD both layouts.
+- Pins (mainos): SC unit cb6ab51a... / image 33117ec6...; V1.8 ca522069...; V1.8C 429093f2... (= C_SCMK5
+  byte for byte). V1.8BC NOT re-pinned (author: BP303 in active development; it is re-pinned with the next
+  BLACKPYRAMIDS_303 promotion, which the BP session builds on this commit); `--clyps-bp` from main = WIP.
+- Every other final rebuilt byte-identical (MUTE_MODES, VARISPEED, VARISPEED_EMUS, standalone CLYPS, DJK,
+  RELOAD, QLREC, ERASE, the three fixes, REC_TRIG_MUTE). The standalone BLACKPYRAMIDS_303 build is WIP on
+  8e64b23 too, same hash 3b338e81... with and without these commits: not ours, told the BP session.
+- Sam's PR #8 superseded by this design (he agreed: one zero word, KGN 0x80, host-owned word, checkbox).
+  Next: octabam form (manifest: SC_MUTEKEY, 0x4000d0e4 detour, external sc_mutekey_word), then Modwerk SC
+  0.2.3 (only-3 + mon_widget + KEY-8 + trim; MUTED SC KEY's host on Modwerk = ask Jannik; #2789 precheck).

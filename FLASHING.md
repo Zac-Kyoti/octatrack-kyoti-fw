@@ -140,6 +140,17 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-10, SIDECHAIN_COMPRESSOR idle gate, MON only-3, MUTED SC KEY DUCKS (the author's word,
+  after `BC_SCMK5` and `C_SCMK5` passed on the unit):** SIDECHAIN_COMPRESSOR, KYOTI V1.8 and V1.8C (V1.8BC is
+  re-pinned with the next BLACKPYRAMIDS_303 promotion). The key tap and MON commit idle while no COMPRESSOR is keyed;
+  only `MON` = ON (3) auditions; a stock-saved COMPRESSOR (KEY 127, or the KEY 8 / KGN 0 / KBAS OFF / KWID 0 a
+  load leaves) comes up KEY OFF; KYOTI's PERSONALIZE gains `MUTED SC KEY DUCKS` under MUTE MODE (ticked = stock).
+  What was confirmed on the unit (an MKI): `BC_SCMK4`/`BC_SCMK5` (V1.8BC): OT DEMO Part 2 T1 FX2 loads KEY OFF, a
+  user's T8 is kept, no silent master, the MON label follows the switch, the checkbox (RIGHT ticks, ticked ducks,
+  cleared stops on mute or solo-cut, a soloed muted key keeps ducking, survives power-off), every MUTE MODE, BP
+  sanity; `C_SCMK5` = V1.8C byte for byte (mainos `429093f2…`): the same plus VARISPEED QUAN's switch, KEY's switch,
+  KWID's clip, MUTE MODE row, REC_TRIG_MUTE, the empty-pattern LED, a CLYPS track and pattern load. V1.8
+  (`ca522069…`) and the standalone (`33117ec6…`) carry the same SC code, emulator-checked, not flashed as such.
 - **PROMOTED FINAL 2026-12-05, CLYPS machine limits, refused loads, Multi re-entry (the author's word, after
   `OBCLYPS12` and `BC_MULTI2` passed on the unit):** CLYPS, KYOTI V1.8C and V1.8BC. In builds with a machine limit
   (V1.8BC, octabam machine modules) a FULL load past it is refused with the machine's message; a card reload's toast,

@@ -43,7 +43,7 @@ ALLOW_ENV = "KYOTI_ALLOW_WIP"
 FINAL = {
     "build_mute_modes.py":                 "2ab1d82c7454d07d86b6156c63e91e31bb9a855b159cc817d319a2d51a63ce4f",
     "build_direct_jump_kyoti.py":          "7b48fdd6b6144f78e4f4966c8e6ef8c6912b3d83f0fd5f1f01730c1a9f4cd093",
-    "build_sidechain_compressor.py":       "44465569a6118a9a7936c83d0f728a5f8c81122c42433a7cdaf267206e99f2fc",
+    "build_sidechain_compressor.py":       "cb6ab51a8d57de6a66cd3650f0e145dba4756ec874b0c32b42c31c34e842ac77",
     "build_reload_from_project.py":        "0c799ca6dab99a6fedec26ea61ae3edb99bc610f75d2f22b2502555b0954c9c2",
     "build_quantize_live_rec_toggle.py":   "2012abd83f75336ddc73925f0a3ebb8de16ed3ea24b4c28d226e35ef99c2a6f4",
     "build_erase_empty_trigless_locks.py": "3d60c73153771bbab8920bc0be0a31bbd72286eca5e7293c2859d1436fc4b740",
@@ -53,7 +53,7 @@ FINAL = {
     "feature_image.py": {                         # each feature + the three bug fixes (out/<FEATURE>/)
         "mainos_mute_modes.bin":                             "a37072c6b0feef0d50312b3267470ad493cf96d1b374900082f38b6f50dcb7e5",
         "mainos_quantize_live_rec_toggle.bin":               "9b51ad03846acd3f3be2d286ce6f33eea948b2e37dd6c037dbe3bdda6466fa57",
-        "mainos_sidechain_compressor.bin":                   "2d5a401692894c50996201db525a177f19bb4f19d4a9f258a79ce52c6db604c2",
+        "mainos_sidechain_compressor.bin":                   "33117ec68b5dcf402cbb132a4a4953d4ea8272826680b3752c526191d6d91ab5",
         "mainos_erase_empty_trigless_locks.bin":               "0f9f1f6f1b34b87ecf7f5fba74c23af2b734932540d968b1095554dc8eb61d4a",
         "mainos_reload_from_project.bin":                    "086c7ee9e16ba454e231a89cba40560f905cb626d1543a321bf1ba380963c369",
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
@@ -63,9 +63,9 @@ FINAL = {
         "mainos_varispeed_emus.bin":                         "d6fa45429aaadfb97de96b3846f0e4cbd376fd03b4ff70a602034e5480f36594",
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
-    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05
-        "mainos_kyoti_v1.8.bin":                             "a41d9975bcb6c3d97ef63b7144460eeb90946499ac3c5f40eff75ffaefc3f111",
-        "mainos_kyoti_v1.8c.bin":                            "db09ff4b70b1998acf3ad2f7cb873f6e3ac1d8cdf65c5e41d729f6974a40416f",
+    "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05 + SIDECHAIN idle gate / MON only-3 / MUTED SC KEY DUCKS in V1.8 + V1.8C, the author 2026-12-10 (V1.8BC pin left for the BLACKPYRAMIDS_303 promotion)
+        "mainos_kyoti_v1.8.bin":                             "ca522069d6606b4886564931a92dc96d17ebc6c7b081f4d4df9c50dc4197bf30",
+        "mainos_kyoti_v1.8c.bin":                            "429093f275f737568a969b58a8406b1541cd2a4c2615bbc847c9b5e700fe4ca7",
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
         "mainos_kyoti_v1.8bc.bin":                           "62f33ac88add2db1cad260885beca60a200458fa1d0daaff210c1530150d8123",
     },
