@@ -94,6 +94,11 @@ mon_widget:
     seq     %d0
     lsr.l   #7,%d0
     move.l  %d0,16(%sp)                 | only 3 -> right; anything else -> left
+| The switch prints its own label through the formatter at 24(%sp) (the row's A, mon_fmt) with
+| THIS 0/1 (0x40046f78), so it gets stock's ON/OFF, which takes 0/1; mon_fmt (only 3 is ON) would
+| print OFF for both (BC_SCMK4 on the unit, 2026-12-10).
+    move.l  #FMT_ONOFF,%d0
+    move.l  %d0,24(%sp)
     jmp     SWITCH_FN
 
     .balign 2
@@ -516,12 +521,14 @@ mk_out:
 | ---- the PERSONALIZE row (label, getter, setter: as MUTE MODE's, patch_mutemode.s) ----
     .ifdef SC_MUTEKEY_ROW
     .equ SH_SCKEY,   0x100fff64         | battery shadow = 0x100fff00 + (0x800000d4 - 0x80000070)
-| "MUTED SC KEY DUCKS" with stock's checkbox (as QUANTIZE LIVE REC / PREVIEW WITHOUT FX, getter
-| 0x40068d38): ticked = a muted key still ducks (the word not 1: today's behaviour, the default),
-| empty = it stops (the word 1).  2026-12-09: was "MUTED SC KEY" ACTIVE / INACTIVE, read the
-| wrong way round in review (Sam, PR #8).
-    .equ CHK_ON,  0x400b5e8e            | stock "\x15": ticked
-    .equ CHK_OFF, 0x400b5e90            | stock "\x16": empty
+| "MUTED SC KEY DUCKS" with stock's checkbox (as PREVIEW WITHOUT FX, getter 0x40068d38: a set
+| value shows 0x400b5e90): ticked = a muted key still ducks (the word not 1: today's behaviour,
+| the default), empty = it stops (the word 1).  2026-12-09: was "MUTED SC KEY" ACTIVE / INACTIVE,
+| read the wrong way round in review (Sam, PR #8).  2026-12-10: BC_SCMK4 had the two glyphs
+| swapped (taken from QUANTIZE LIVE REC's getter, the one inverted stock row), so the box drew
+| empty while ducking and LEFT seemed to tick (the author's MKI).
+    .equ CHK_ON,  0x400b5e90            | stock "\x16": ticked
+    .equ CHK_OFF, 0x400b5e8e            | stock "\x15": empty
     .global lbl_sckey
 lbl_sckey:
     .asciz  "MUTED SC KEY DUCKS"

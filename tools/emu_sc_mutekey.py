@@ -157,9 +157,13 @@ def cstr(a):
 
 print("\nthe PERSONALIZE row:")
 check(f"label: {cstr(sym['lbl_sckey'])!r}", cstr(sym["lbl_sckey"]) == "MUTED SC KEY DUCKS")
-CHK_ON, CHK_OFF = 0x400b5e8e, 0x400b5e90           # stock's checkbox strings (PREVIEW WITHOUT FX's getter)
-check("stock checkbox strings: ticked \\x15, empty \\x16",
-      img[CHK_ON - BASE:CHK_ON - BASE + 2] == b"\x15\0" and img[CHK_OFF - BASE:CHK_OFF - BASE + 2] == b"\x16\0")
+# ticked / empty as stock's PREVIEW WITHOUT FX getter (0x40068d38) draws a SET / clear value:
+# move.l #<shown when set>,d0; tst.l 0x800000b0; bne.s rts; move.l #<shown when clear>,d0; rts
+g = img[0x40068d38 - BASE:0x40068d38 - BASE + 20]
+assert g[0:2] == b"\x20\x3c" and g[6:8] == b"\x4a\xb9" and g[12:13] == b"\x66" and g[14:16] == b"\x20\x3c", g.hex()
+CHK_ON, CHK_OFF = struct.unpack(">I", g[2:6])[0], struct.unpack(">I", g[16:20])[0]
+check(f"stock checkbox: set -> {CHK_ON:#x}, clear -> {CHK_OFF:#x} (from PREVIEW WITHOUT FX's getter)",
+      (CHK_ON, CHK_OFF) == (0x400b5e90, 0x400b5e8e))
 for mode, want in ((0, CHK_ON), (1, CHK_OFF), (2, CHK_ON), (0xffffffff, CHK_ON)):
     d0, _, _ = call(sym["get_sckey"], [], mode)
     check(f"getter, setting {mode:#x} -> {'ticked' if want == CHK_ON else 'empty'}", d0 == want, hex(d0))

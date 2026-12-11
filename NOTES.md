@@ -42024,3 +42024,27 @@ hook alone (SC_MUTEKEY) assembles with one relocation to sc_mutekey_word. KYOTI 
 byte-identical (bin 48b61249...); standalone byte-identical (bef87239...). emu_sc_mutekey ALL GOOD.
 Next for octabam (with the octabam pin, after our PR): the manifest assembles SC_MUTEKEY, adds the
 0x4000d0e4 detour and binds sc_mutekey_word; octabam's SC MUTE KEY module goes, #1389 = re-pin + BRAIN setting.
+
+## 2026-12-10 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — BC_SCMK4 on the unit: checkbox drawn inverted, MON label stuck at OFF
+
+The author's MKI, BC_SCMK4: (1) MUTED SC KEY DUCKS drew EMPTY while ducking (LEFT seemed to tick, a muted
+key ducked with the box empty); (2) MON's label read OFF in both switch positions.
+- (1) Glyphs swapped: stock checkbox rows show 0x400b5e90 ("\x16") for a SET value, 0x400b5e8e ("\x15")
+  for clear (PREVIEW WITHOUT FX 0x40068d38, MUTE FOCUSES TRK, CUE ... all the same); only QUANTIZE LIVE REC
+  (0x40068ce0, an inverted row) is the other way, and that is the getter the glyph meaning was copied from.
+  The emulator test had encoded the same wrong assumption. Fix: CHK_ON = 0x400b5e90. The setter already
+  added the delta to the tick like the stock rows, so after the fix RIGHT ticks, LEFT clears, ticked = ducks.
+  emu_sc_mutekey now takes ticked/empty from stock's PREVIEW WITHOUT FX getter: FAILS 4 on BC_SCMK4.
+- (2) Stock's switch widget (0x40046f10) prints its own label: it calls the formatter it is handed at
+  24(%sp) (the row's A = mon_fmt) with ITS value (0x40046f78), which mon_widget had already turned into
+  0/1. Bit-0 tests (before #2789) gave the same answer for 0/1 and 2/3; "only 3" does not. Fix: mon_widget
+  hands the switch stock's FMT_ONOFF (takes 0/1); mon_fmt keeps "only 3" for raw callers. +8 B.
+  emu_sc_mon_cf gains the composed path (mon_widget -> stock SWITCH_FN -> its formatter -> the sprintf'd
+  string): FAILS MON 3 on BC_SCMK4. The Modwerk copy still tests bit 0: port this with the "only 3" change.
+- Author's question (a), checked: stock's count routine 0x40068fa8 run under Unicorn: MKI 15 -> 17 rows,
+  MKII 16 -> 18; every stock row present, with its stock getter/setter; all 5 table references relocated;
+  the key handler (0x40068fd0) is generic (setter[cursor] with -1 / +1 / +1 wrap), no row-number cases.
+- Question (b): stock 0x40004db8 tests a track's SOLO bit before its mute bit in both branches (0x80000037
+  set or not): a soloed track plays even while muted (code read; not checked on a stock unit).
+- Image BC_SCMK5 (= BC_SCMK4 + both fixes): .bin 20967107..., syx fa660b43..., NOT flashed. Cave 56 B left.
+  emu_sc_mutekey ALL GOOD (51), emu_sc_mon_cf ALL GOOD (28) on BC_SCMK5; standalone 730 B, MON ALL GOOD.
