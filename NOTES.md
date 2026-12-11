@@ -42521,3 +42521,20 @@ VERSION `KYOTI 1.9C`), `--clyps-bp` = KYOTI_V1.9BC (`KYOTI1.9BC`).
 - V1.8BC (4× voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`. The kyoti_bc_check_* tools default to the
   V1.9BC file names; `emu_sc_mon_cf.py` / `emu_sc_mutekey.py` (SC thread) still name V1.8BC in their usage lines.
 - The CLYPS octabam work (#1364 item 4, OBCLYPS13) is octabam-only and not in these images.
+## 2026-12-10 (`clyps-port`, CLYPS) — octabam #1364 item 4: `cl_mc_after` + MACHINE LIMIT (OBCLYPS13; NOT flashed)
+
+- Sam merged his side (#1387): OCTA303 `o3_nsigned` / WAVE CF `wc_nsigned` take the larger of the Part now and the
+  Part once CLYPS' waiting loads land (`o3_nafter` / `wc_nafter`); CX OSC `ml_guard_p` / `ml_guard_x` a second pass;
+  a pick on the track a load waits for is judged on the Part now. They call the weak `cl_mc_after`.
+- 8c9108c (octabam form only, CL_OCTABAM): `cl_mc_after` (a0 = Part', d0 = track -> -1 / 0 / signature << 8): the
+  playing pattern's Part only (pattern changes and track reloads cancel waiting loads), the cue (`cl_cue` +
+  `cl_cuef`) read at 0x2700, the source as `cl_bpgate` (`cl_bpsrc`), `cl_mcsig`; a machine = a signature in HOOKS'
+  `mc_all_sigs` (else o3 / wc / fm_validate present), so a slice signed by an absent machine -> 0. Keeps every
+  other register. `cl_mcgate` refusals now `MACHINE LIMIT` (#1380). REFERENCE 80d1783d (41,980 B), REFERENCE_BP
+  27616618 (42,184 B). CLYPS 590c59cc and V1.8C 429093f2 rebuild byte-identical.
+- Route A `check_clyps_machines --mode all` ALL GOOD on OBCLYPS13 with new cases: `after` (cl_mc_after values and
+  register preservation; o3/wc_nsigned(P, T2) = 2, (P, T3) = 1) and `off` (a waiting FULL load taking a WAVE CF
+  off: cl_mc_after 0, o3_nsigned still counts the Part now = 2); `--mode none` ALL GOOD; verify_dram_boot PASS
+  for clyps-machines and clyps-bp; octabam make docs / verify-docs / verify_hooks pass.
+- octabam branch `clyps-mc-after` (d46e844c, local): upstream pin 8c9108c + usage page Machine limits.
+- Test image, NOT flashed: OBCLYPS13 (remix test/clyps-machines) syx 2d9c0514….

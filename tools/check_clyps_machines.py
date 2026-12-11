@@ -13,12 +13,12 @@ edited.
   setup     the playing Part P: T1 OCTA303, T2 WAVE CF. Slot q (another pattern) linked to another Part Q: T3
             OCTA303, T4 CX OSC, T5 OCTA303.
   single    T3, [FUNC] + trig q: refused (P would hold three) -- T3's sequence and slice unchanged, nothing cued,
-            no confirmation flash, ONE toast MAX 2 MACHINES
+            no confirmation flash, ONE toast MACHINE LIMIT
   group     a [CUE] group T3 + T6 (T6 alone would land), [CUE] + [FUNC] + trig q: refused whole, ONE toast
   seq       T3, trig q (the sequence alone): lands, no toast
   cx        T4, [FUNC] + trig q: brings a CX OSC -- the lists allow it (CX OSC's list has its own limit): lands
   cxmax     CX OSC's limit lowered to 1 in RAM (ml_limits[0]); T8 a CX OSC in Q; T8, [FUNC] + trig q: refused, ONE
-            toast CX OSC: 1 MAX (the number from ml_limits); the limit put back
+            toast MACHINE LIMIT (the lists' own message, octabam #1380); the limit put back
   under     T2 back to FLEX; T5, [FUNC] + trig q: T1 + T5 = two: lands, no toast
   temp      outside CLYPS: T6 a WAVE CF, TRACK 6 + [YES]; T6 FLEX again and T7 an OCTA303 (T1, T5, T7: the fixture
             already holds three, the gate only refuses a load that brings one); TRACK 6 + [NO] (the temp reload,
@@ -26,13 +26,20 @@ edited.
   wait      the transport marked running (RUNNING = 1; route A runs no sequencer, so a load waits): P holds T1 only;
             T3, [FUNC] + trig q waits (no toast); T2 made a WAVE CF in RAM as the list's commit would; the next UI
             message (a [FUNC] tap): the waiting load goes (cl_mcwait), T3 unchanged, ONE toast, CLYPS' two lines
-            "T3 LOAD CANCELLED" / "MAX 2 MACHINES" (cl_toast2; the list's pick stays)
+            "T3 LOAD CANCELLED" / "MACHINE LIMIT" (cl_toast2; the list's pick stays)
+  after     (octabam #1364 item 4) while T3's load waits, before the pick: cl_mc_after(P, T3) = OCTA303's
+            signature, -1 for T2 (nothing waits), for Q (not the Part they land in) and for a MIDI track, every
+            other register kept; the machines' counts: o3_nsigned / wc_nsigned(P, T2) = 2 (T1 now + T3 once
+            it lands: a pick on T2 is refused), (P, T3) = 1 (a load waits for T3 itself: the Part now decides)
   tick      T2 FLEX, T3's load waits again; T2 a WAVE CF; cl_wguard(1) called as the wrap calls it (before any UI
             message): the load goes, cl_wref = T3, no toast from the tick; the next UI message shows it, ONE toast
   card      stopped: T3 saved an OCTA303, now FLEX; [BANK] + [TRACK 3] (P T1 + T3 = two): nothing shown at the
             press, then the header, flash and "T3 FULL" / "RELOADED FROM PROJ"; with T2 a WAVE CF (three):
-            MAX 2 MACHINES alone
---mode o3 (CLYPS + OCTA303 alone): single only, the toast MAX 2 OCTA-303.
+            MACHINE LIMIT alone
+  off       running; T2 a WAVE CF, q's T2 plain FLEX; T2, [FUNC] + trig q waits (it takes the WAVE CF off):
+            cl_mc_after(P, T2) = 0 (not a machine); o3_nsigned(P, T6) = 2 (the Part now: T1 + T2) although
+            the Part once it lands holds one; [FUNC] + [NO] cancels it
+--mode o3 (CLYPS + OCTA303 alone): single only, the toast MACHINE LIMIT.
 --mode none (remixes/test/clyps: no machine): single only, it LANDS with no toast (the weak references are 0).
 
     python3 tools/check_clyps_machines.py IMAGE RUNTIME_ELF --mode all|o3|none [--loader-elf LOADER_ELF]
@@ -78,7 +85,7 @@ def main(argv):
     image = str(pathlib.Path(a.image).resolve())
     sy = syms(str(pathlib.Path(a.elf).resolve()))
     cl = {k: sy[k] for k in ("cl_bpno", "cl_cue", "cl_flk", "cl_grp", "cl_open", "cl_svalid", "cl_xc",
-                             "cl_s_mc2m", "cl_s_mc2o", "cl_s_cxmax", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait",
+                             "cl_s_mclim", "cl_mc_after", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait",
                              "cl_toast2", "cl_rqdef", "cl_hov", "cl_hovb", "cl_ctoast")}
     project = str(pathlib.Path(a.project).expanduser().resolve())
     loader = str(pathlib.Path(a.loader_elf).resolve()) if a.loader_elf else None
@@ -144,6 +151,24 @@ def main(argv):
         r_ = rt.call_as_main(addr, args=args, budget=budget)
         u.reg_write(er.eb.UC_M68K_REG_A7, sp0)
         return r_
+
+    R = er.eb
+    REGS = [getattr(R, f"UC_M68K_REG_D{i}") for i in range(8)] + [getattr(R, f"UC_M68K_REG_A{i}") for i in range(7)]
+
+    def reg_call(fn, a0, d0):
+        """fn(a0, d0) -> d0 (a register routine), from main's idle slot: every other register marked before and
+        checked after; main's own registers put back"""
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        saved = [u.reg_read(r_) for r_ in REGS]
+        marks = {r_: 0x5A000000 + 0x100 * i for i, r_ in enumerate(REGS)}
+        marks[R.UC_M68K_REG_A0], marks[R.UC_M68K_REG_D0] = a0, d0
+        for r_, v in marks.items():
+            u.reg_write(r_, v)
+        out = main_call_r(fn) & 0xFFFFFFFF
+        kept = all(u.reg_read(r_) & 0xFFFFFFFF == v for r_, v in marks.items() if r_ != R.UC_M68K_REG_D0)
+        for r_, v in zip(REGS, saved):
+            u.reg_write(r_, v)
+        return out, kept
 
     def key(code, ev, settle=60):
         rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
@@ -226,12 +251,12 @@ def main(argv):
         shutil.rmtree(OCTABAM / tree, ignore_errors=True)
         print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
         return 1 if fails else 0
-    want = cl["cl_s_mc2m"] if a.mode == "all" else cl["cl_s_mc2o"]
+    want = cl["cl_s_mclim"]
     check(rec(act, 2) == r3 and pslice(2, P) == s3 and sigof(P, 2) is None, "T3's sequence and Part slice unchanged")
     check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF and rd(cl["cl_bpno"], 1) == 1, "nothing cued for T3; cl_bpno set")
     check(all(rd(cl["cl_xc"] + 4 * k, 4) == 0xFFFFFFFF for k in range(16)), "cl_exec's codes all cleared")
     check(rd(cl["cl_flk"], 1) == 0, "no load confirmation flash")
-    one_toast(n0, want, "MAX 2 MACHINES" if a.mode == "all" else "MAX 2 OCTA-303")
+    one_toast(n0, want, "MACHINE LIMIT")
     print(f"   toast text: {bytes(u.mem_read(want, 15)).split(b'\\0')[0].decode()}")
     if a.mode == "o3":
         shutil.rmtree(OCTABAM / tree, ignore_errors=True)
@@ -273,9 +298,9 @@ def main(argv):
     r8, s8, n0 = rec(act, 7), pslice(7, P), toasts()
     key(FUNC, 1); tap(q); key(FUNC, 0)
     check(rec(act, 7) == r8 and pslice(7, P) == s8, "T8 unchanged")
-    one_toast(n0, cl["cl_s_cxmax"], "CX OSC")
-    txt = bytes(u.mem_read(cl["cl_s_cxmax"], 15)).split(b"\0")[0].decode()
-    check(txt == "CX OSC: 1 MAX", f"its text: {txt!r}")
+    one_toast(n0, want, "CX OSC")
+    txt = cstr(want)
+    check(txt == "MACHINE LIMIT", f"its text: {txt!r}")
     wr(sy["ml_limits"], lim)
     # ---- under
     print("under: T2 FLEX; T5, [FUNC] + trig q (T1 + T5 = two)")
@@ -311,6 +336,19 @@ def main(argv):
     check(rd(cl["cl_cue"] + 4, 2) != 0xFFFF and rd(cl["cl_cuef"] + 2, 1) == 1 and rec(act, 2) == r3,
           "T3's load with its sound waits")
     check(len(notes) == len(n0), "no toast")
+    # ---- after: the machines' counts ask CLYPS while T3's load waits (octabam #1364 item 4)
+    print("after: cl_mc_after and the machines' counts while T3's load (an OCTA303 from q) waits")
+    for (base, t, wantv, what) in ((P, 2, 0x54420100, "T3: OCTA303's signature, TB 1 then 0"),
+                                   (P, 1, 0xFFFFFFFF, "T2: -1, nothing waits for it"),
+                                   (Q, 2, 0xFFFFFFFF, "T3 of Q: -1, the loads land in P only"),
+                                   (P, 9, 0xFFFFFFFF, "a MIDI track: -1")):
+        got, kept = reg_call(cl["cl_mc_after"], base, t)
+        check(got == wantv and kept, f"cl_mc_after {what} (0x{got:08x}, other registers kept: {kept})")
+    for fn in ("o3_nsigned", "wc_nsigned"):
+        got, _ = reg_call(sy[fn], P, 1)
+        check(got == 2, f"{fn}(P, T2) = 2: T1 now + T3 once it lands, a pick on T2 refused ({got})")
+        got, _ = reg_call(sy[fn], P, 2)
+        check(got == 1, f"{fn}(P, T3) = 1: a load waits for T3 itself, the Part now decides ({got})")
     make(act, 1, "WV")
     n0, n2 = toasts(), len(toasts2)
     ui_message()
@@ -336,6 +374,19 @@ def main(argv):
     check(len(notes) == len(n0) and toasts2[n2:] == [WANT],
           f"its message at the next UI message: the same two lines ({toasts2[n2:]})")
     check(rd(cl["cl_wref"], 2) == 0 and rec(act, 2) == r3 and sigof(P, 2) is None, "cl_wref cleared, T3 unchanged")
+    # ---- off: a waiting load that takes a machine off -- the Part now still counts
+    print("off: T2 a WAVE CF, q's T2 plain FLEX; T2, [FUNC] + trig q waits")
+    make(q, 1, None)
+    tap(0x11)
+    key(FUNC, 1); tap(q); key(FUNC, 0)
+    check(rd(cl["cl_cue"] + 2, 2) != 0xFFFF and rd(cl["cl_cuef"] + 1, 1) == 1 and sigof(P, 1) == "WV",
+          "T2's load with its sound waits, T2 still a WAVE CF")
+    got, kept = reg_call(cl["cl_mc_after"], P, 1)
+    check(got == 0 and kept, f"cl_mc_after(P, T2) = 0: it lands as no machine (0x{got:08x})")
+    got, _ = reg_call(sy["o3_nsigned"], P, 5)
+    check(got == 2, f"o3_nsigned(P, T6) = 2: the Part now (T1 + T2), though once it lands it holds one ({got})")
+    key(FUNC, 1); tap(NO); key(FUNC, 0)
+    check(rd(cl["cl_cue"] + 2, 2) == 0xFFFF and sigof(P, 1) == "WV", "[FUNC] + [NO]: cancelled, T2 a WAVE CF")
     wr(RUNNING, 0, 4)
     # ---- card: a FULL reload from the project (stopped) -- its flash, header and toast wait for the read and its
     # check (cl_rqdef); refused, the limit's message alone (the author, 2026-12-05). Route A presses keys from the
@@ -393,7 +444,7 @@ def main(argv):
     at = card_press(0x12)
     check(at[:4] == (1, 0, 0, 0), f"at the press: nothing shown {at}")
     check(sigof(P, 2) is None and sigof(P, 1) == "WV", "T3 still FLEX")
-    one_toast(n0, want, "MAX 2 MACHINES")
+    one_toast(n0, want, "MACHINE LIMIT")
     check(rd(cl["cl_rqdef"], 1) == 0 and rd(cl["cl_hov"], 1) != 4 and rd(cl["cl_flk"], 1) == 0 and toasts2[n2:] == [],
           f"no flash, no PROJ TRK FULL header, no card toast ({toasts2[n2:]})")
     shutil.rmtree(OCTABAM / tree, ignore_errors=True)
