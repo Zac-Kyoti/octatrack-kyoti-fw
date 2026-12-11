@@ -58,12 +58,10 @@ PXWORD = "SC_DSP_HOST" in _os2.environ
 DIS = ROOT / "vendor/dsp56300/build/source/disassemble/dsp56kDisassemble"
 MODMAP = ROOT / "refs/octabam/tools/build/dsp_modmap.py"
 SRC = ROOT / "tools/patch_sc_dsp3.asm"
-# The idle-gated form (tools/sc_idle_gate.py) is the standalone/KYOTI final and the default here;
-# SC_IDLE_GATE=0 tests the ungated form. The octabam layout has no gate (off unless SC_IDLE_GATE=1).
-import os as _os
+# The standalone/KYOTI layout is always idle-gated (tools/sc_idle_gate.py); the octabam layout never is.
 import sys as _sys
-IDLE_GATE = _os.environ.get("SC_IDLE_GATE", "0" if ("--layout" in _sys.argv or "--manifest" in _sys.argv)
-                            else "1") == "1"
+IDLE_GATE = not ("--manifest" in _sys.argv or
+                 "--layout" in _sys.argv and _sys.argv[_sys.argv.index("--layout") + 1] == "octabam")
 import sc_idle_gate
 SCRATCH = ROOT / "out/dsp"
 SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -156,7 +154,7 @@ def addr(tok, payload="B"):
 
 
 KB_BASE = addr("@KEYB@")
-GATE_WORDS = sc_idle_gate.words(addr("@SBASE@"), addr("@FSBASE@"))   # SC_IDLE_GATE only
+GATE_WORDS = sc_idle_gate.words(addr("@SBASE@"), addr("@FSBASE@"))   # the gated (standalone) layout only
 KB_STRIDE = 0x40     # keybus slot(track) = KB_BASE + track*$40
 MON_BASE = addr("@MONB@")   # MON_ON/MON_FADE[track] = Y:MON_BASE + track*2
 assert addr("@KEYB1@") == KB_BASE + 0x20, "@KEYB1@ must be @KEYB@ + $20"
@@ -558,7 +556,7 @@ def main():
     SLOT = KB_BASE + K * KB_STRIDE         # the key track's keybus slot (+$20: its gen-1 MON stash)
 
     def ksrc(k, me=None):
-        """where a same-core reader finds key track k's block: the keybus slot, or (SC_IDLE_GATE, window
+        """where a same-core reader finds key track k's block: the keybus slot, or (gated layout, window
         only) the window slot of the generation k last wrote (GCNT 0 in these tests)"""
         if not IDLE_GATE:
             return KB_BASE + k * KB_STRIDE
@@ -914,7 +912,7 @@ def main():
 
 def idle_gate_checks(words, sctap, scdet, sctail, P, pk, KEYV, MARK, DRY, KEYA, MYTRACK, MON_ADDR, MYSTASH,
                      R0_IN, PBLK):
-    """SC_IDLE_GATE=1 (tools/sc_idle_gate.py): the tap's want/ACT state machine and its bus clearing,
+    """The gated layout (tools/sc_idle_gate.py): the tap's want/ACT state machine and its bus clearing,
     the reader's want, and moncommit's idle return, on payload B (core-local track 0 = track 0)."""
     TTL, NCH, ON = sc_idle_gate.TTL, sc_idle_gate.CHUNKS, sc_idle_gate.ON
     W, A, FW = (GATE_WORDS[k] for k in ("@WANT@", "@ACT@", "@FWANT@"))

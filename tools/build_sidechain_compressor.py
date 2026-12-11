@@ -167,9 +167,8 @@ DSP = {
 }
 SC_SRC = ROOT / "tools/patch_sc_dsp3.asm"
 # The idle gate (tools/sc_idle_gate.py, BP backlog item 31): the key tap and MON commit stop while no
-# COMPRESSOR is keyed. FINAL since 2026-12-10 (the author's word). SC_IDLE_GATE=0 builds the ungated
-# form for measurement only: a different image, so WIP.
-IDLE_GATE = os.environ.get("SC_IDLE_GATE", "1") == "1"
+# COMPRESSOR is keyed. Always on in this per-core layout (FINAL 2026-12-10, the author's word); the
+# ungated form is in git history only.
 sys.path.insert(0, str(ROOT / "tools"))
 import sc_idle_gate
 DONOR_WORDS = 1063
@@ -272,10 +271,8 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
     checked against the parsed `moncommit` entry so hook composition cannot
     silently drift when the wrapper changes."""
     def one(gt, ft):
-        src = SC_SRC.read_text()
-        if IDLE_GATE:
-            src = sc_idle_gate.gated_form(src, int(tok["sbase"][1:], 16), int(tok["fsbase"][1:], 16),
-                                          int(KEYBUS["keyb"][1:], 16) + 0x40 * int(tok["corebase"]))
+        src = sc_idle_gate.gated_form(SC_SRC.read_text(), int(tok["sbase"][1:], 16), int(tok["fsbase"][1:], 16),
+                                      int(KEYBUS["keyb"][1:], 16) + 0x40 * int(tok["corebase"]))
         src = (src
                .replace("@COREBASE@", tok["corebase"]).replace("@FCOREBASE@", tok["fcorebase"])
                .replace("@SBASE@", tok["sbase"]).replace("@FSBASE@", tok["fsbase"])
@@ -289,23 +286,11 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
                .replace("@KGNA@", f"${sc_tables.kgn_smooth_a():x}"))
         for k, v in sc_keyfilt.asm_tokens().items():
             src = src.replace(k, v)
-        a = ROOT / "out/patch_sc_dsp3.asm"; a.write_text(src)
-        if IDLE_GATE:
-            # the gated form is assembled with one-word branches (sc_idle_gate.py's "Size")
-            import dsp_xasm
-            w, syms = dsp_xasm.assemble(src, org, short_branches=dsp_xasm.STOCK_SHORT)
-            return list(w), dict(syms)
-        o = ROOT / "out/patch_sc_dsp3.bin"
-        sym = ROOT / "out/patch_sc_dsp3.sym"
-        r = subprocess.run([str(DSP_ASM), "-in", str(a), "-org", f"{org:x}", "-out", str(o),
-                            "-sym", str(sym)],
-                           capture_output=True, text=True, cwd=ROOT)
-        if r.returncode:
-            sys.exit(f"dsp_asm failed:\n{r.stdout}\n{r.stderr}")
-        raw = o.read_bytes()
-        syms = {name: int(addr, 16) for name, addr in
-                (line.split() for line in sym.read_text().splitlines() if line.strip())}
-        return ([int.from_bytes(raw[i:i + 3], "little") for i in range(0, len(raw), 3)], syms)
+        (ROOT / "out/patch_sc_dsp3.asm").write_text(src)
+        # the gated form is assembled with one-word branches (sc_idle_gate.py's "Size")
+        import dsp_xasm
+        w, syms = dsp_xasm.assemble(src, org, short_branches=dsp_xasm.STOCK_SHORT)
+        return list(w), dict(syms)
 
     code, _ = one(org, org)
     n = len(code)
@@ -321,14 +306,12 @@ def sc_assemble(tok, org, limit=DONOR_WORDS):
                         "-pc", f"{org:x}", "-le"], capture_output=True, text=True).stdout
     if " dc " in d or "InvalidInstruction" in d or "mpysu" in d or "macsu" in d:
         sys.exit(f"cave did not round-trip clean:\n{d}")
-    # and tools/dsp_xasm.py's operand-for-operand check: same words, or refuse
+    # and tools/dsp_xasm.py's plain (long-branch) assembly must accept the source too
     import dsp_xasm
     try:
-        xw, _ = dsp_xasm.assemble((ROOT / "out/patch_sc_dsp3.asm").read_text(), org)
+        dsp_xasm.assemble((ROOT / "out/patch_sc_dsp3.asm").read_text(), org)
     except dsp_xasm.AsmError as e:
         sys.exit(f"dsp_xasm refused the cave: {e}")
-    if not IDLE_GATE and xw[:len(code)] != code:
-        sys.exit("dsp_xasm and dsp_asm disagree on the cave's words")
     bad = dsp_asm_util.mnemonic_mismatches((ROOT / "out/patch_sc_dsp3.asm").read_text(), d)
     if bad:
         sys.exit("dsp_asm encoded instructions as something else:\n" +

@@ -42066,3 +42066,11 @@ soloed track plays while muted; the key ducks exactly when it is audible). Autho
 - Sam's PR #8 superseded by this design (he agreed: one zero word, KGN 0x80, host-owned word, checkbox).
   Next: octabam form (manifest: SC_MUTEKEY, 0x4000d0e4 detour, external sc_mutekey_word), then Modwerk SC
   0.2.3 (only-3 + mon_widget + KEY-8 + trim; MUTED SC KEY's host on Modwerk = ask Jannik; #2789 precheck).
+
+## 2026-12-10 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — the SC_IDLE_GATE switch removed
+
+The author: no old forms kept. build_sidechain_compressor.py always assembles the gated form (the
+dsp_asm path for the ungated one is gone; dsp_xasm's plain assembly still has to accept the source);
+emu_sc_dsp3.py gates the standalone layout and never the octabam one (no env). SC, V1.8, V1.8C and
+VARISPEED_EMUS rebuilt byte-identical to their pins; emu_sc_dsp3 ALL GOOD both layouts. Older NOTES and the
+BP backlog that say `SC_IDLE_GATE=1` describe builds made before this; drop the variable now.

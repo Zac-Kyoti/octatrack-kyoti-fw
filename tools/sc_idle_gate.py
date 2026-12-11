@@ -6,9 +6,9 @@ the key tap (`sctap`) and the MON commit (`moncommit`) stop copying while no COM
 keyed. Their per-track work is SIDECHAIN's whole always-on DSP cost, about 45 modelled cycles a sample
 on each core, paid in KYOTI and the standalone even in a project with no COMPRESSOR.
 
-Opt-in, like tools/sc_shared.py: tools/patch_sc_dsp3.asm is not edited, so octabam's and Modwerk's
-copies (and their pins of its text) are untouched. Only the per-core standalone/KYOTI layout uses it
-(build_sidechain_compressor.py IDLE_GATE); the words it needs are free there only.
+A rewrite, like tools/sc_shared.py: tools/patch_sc_dsp3.asm is not edited, so octabam's and Modwerk's
+copies (and their pins of its text) are untouched. The per-core standalone/KYOTI layout always uses it
+(build_sidechain_compressor.py, FINAL 2026-12-10); the words it needs are free there only.
 
 The design (Jannik's lost-update objection on Modwerk, docs/OCTATRACK_PACKAGE_DSP_HOOKS.md, does not
 apply: every word has one writing core):
