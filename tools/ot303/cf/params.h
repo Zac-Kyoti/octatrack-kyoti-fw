@@ -6,7 +6,7 @@
  * control record) and the native bench (tools/ot303/params_check.cpp holds it against Open303's
  * double-precision formulas; tools/ot303/host_probe.cpp drives the DSP and the twin with it).
  *
- * Knobs (0..127): SRC page   0 PTCH (0..96 only: a semitone a value, 0 C0, 36 C3, 96 C8; shown as
+ * Knobs (0..127): SRC page   0 PTCH (0..96 only (lite: 0..72, C6): a semitone a value, 0 C0, 36 C3, 96 C8; shown as
  *                              note names)                1 CUT (200 Hz..10 kHz, exp)
  *                            2 RES (0..100 %)             3 ENV (0..100 %)
  *                            4 DEC (200 ms..2 s, exp)     5 ACC (0..100 %; 0 = no accent)
@@ -31,6 +31,8 @@ typedef int32_t ot_w;
 /* read every frame (they act at once, as Open303's setters do) */
 struct ot_cont {
     ot_w cs, l0_16, es8, rs, ag_8, bg, sc, w1, w2, w3, sq, rc1, gd8;
+    ot_w w1b, w2b, w3b, scb, rc1b;  /* the lite voice: the oscillator words, the level and the soft attack before
+                                     * ot_params_lite_pitch */
 };
 /* latched at a note (Open303 reads them when a note starts or slides) */
 struct ot_note {
@@ -41,9 +43,20 @@ void ot_params_cont(const uint8_t k[12], struct ot_cont *c);
 /* the same with CUT and ENV in 8.8 (a fraction between knob values; MT24): k's CUT / ENV are ignored */
 void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c);
 void ot_params_note(const uint8_t k[12], struct ot_note *n);
+/* round 4 (OT303_LITE / OT303_MIXED / OT303_R4F, WIP): the words that follow the note, from c's (params.c); lite: the
+ * lite voice's (its square's slope too) */
+void ot_params_lite_pitch(const uint8_t k[12], unsigned res_knob, struct ot_cont *c, unsigned lite);
 /* the note PTCH plays: MIDI 12 (C0) + PTCH, the knob 0..96 (C0 .. C8, a semitone a value; MT13, the
- * user's choice); a larger value (a CC, an old project) plays C8 */
+ * user's choice); a larger value (a CC, an old project) plays C8.
+ * The lite voice (2026-12-11, the author): the knob ends at C6 (0..72, still a semitone a value), and a larger value
+ * (a CC, an LFO, an old project's knob or lock, a live note transposed up) folds down by octaves, as record.c plays it */
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+#define OT_PTCH_MAX 72u
+static inline unsigned ot_ptch_top(unsigned p) { while (p > OT_PTCH_MAX) p -= 12u; return p; }
+#else
 #define OT_PTCH_MAX 96u
+static inline unsigned ot_ptch_top(unsigned p) { return p > OT_PTCH_MAX ? OT_PTCH_MAX : p; }
+#endif
 unsigned ot_note_number(unsigned ptch);
 /* its name for the knob's display: "C3", "C#3" (NUL-terminated); returns the length */
 unsigned ot_note_name(unsigned ptch, char out[4]);

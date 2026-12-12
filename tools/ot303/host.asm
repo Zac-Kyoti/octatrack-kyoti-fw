@@ -63,7 +63,7 @@ CDST    equ     WB+32           ; 12: the continuous X words' addresses (CS .. G
 NDST    equ     WB+44           ; 6: the note words' X addresses (C_MEG AG8 AGFM K8, WB's MOFF, EVC)
 OLD1    equ     PB+XD           ; the loader's copy of PB..PB+215 (X run 1)
 SIGA    equ     XB-$3c          ; X:$7b04, below run 1 in the unreferenced region: the copy's mark
-TRF     equ     XB-$39          ; this frame's event bits (the record's w3); bit 7: an old record
+TRF     equ     XB+$75          ; this frame's event bits (the record's w3); bit 7: an old record (WB+5: x:(r5+d) reaches it)
 ; The claim and the record numbers live in run 1, in the engine block's gap after XC (XB+$49-$4f), as zeros
 ; in the loader's copy: RELOC's copy itself frees the voice and clears the numbers.
 OWN     equ     XB+$49          ; the core's voice: its track's x:$418 + 1 ($1 $21 $41 $61), 0 = none
@@ -87,6 +87,7 @@ D_EXP   equ     $31             ; the next chunk's Y address
 D_EVC   equ     $32             ; samples to the gate's end ($7fffff: none)
 D_HALF  equ     $33             ; 1: the gate is open
 D_MOFF  equ     $34             ; M_AMP for the gate's end
+D_TRF   equ     $35             ; TRF (XB+$75 = XM+$35)
 D_REM   equ     $3a             ; samples still to render in this call
 D_OUTA  equ     $3b             ; the audio block pointer (interleaved L/R)
 D_KCNT  equ     $3d             ; this render's sample count
@@ -106,8 +107,7 @@ E_AMP2  equ     8
 ; without the raw path (B, RAWP 0), so neither payload tests the constant at run time
 RAWCHK  macro
         move    x:(r2+$1e),b
-        btst    #18,b1
-        bcs     sg_noring
+        jset    #18,b1,sg_noring
         endm
 
 ; ---- the source seam (jsr from A P:$39c / B P:$1a2)
@@ -270,14 +270,13 @@ sg_voice:
         move    #>14,x1
         bsr     hq_unp
         move    #>$7fffff,a                     ; no note this frame
-        move    x:>TRF,b
-        btst    #2,b1                           ; a release: the gate's end now (hq_gateoff closes an
-        bcc     sg_noff                         ;  open gate, and does nothing to a closed one)
+        move    x:(r5+D_TRF),b
+        jclr    #2,b1,sg_noff                   ; a release: the gate's end now (hq_gateoff closes an
+                                                ;  open gate, and does nothing to a closed one)
         move    #0,x0
         move    x0,x:(r5+D_EVC)
 sg_noff:
-        btst    #0,b1
-        bcc     sg_notrig
+        jclr    #0,b1,sg_notrig
         move    #>11,x1                         ; r1 = NB
         bsr     hq_unp
         move    x:>$20c,a                       ; the note's sample in this frame
@@ -325,9 +324,8 @@ hq_start:                                       ; (a label only: the note start'
         move    y:(r1)+,x1                      ; M_AMP (the gate open)
         move    y:(r1)+,x0                      ; INC_T
         move    x0,y:(r4+E_INCT)
-        move    x:>TRF,a
-        btst    #1,a1
-        bcc     hq_trig
+        move    x:(r5+D_TRF),a
+        jclr    #1,a1,hq_trig
         move    x:(r5+D_HALF),b
         tst     b
         bne     hq_notrg                        ; a slide into an open gate

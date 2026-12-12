@@ -41,8 +41,7 @@ def main():
     body = []                                   # (the voice's DSP constants: hwprobe_image reads them at import)
     if os.environ.get('OT303_BASE'):
         body.append('-DOT303_BASE_RUNTIME')         # the base form's record.c (base_engine.py's runtime)
-    if lite:
-        body.append('-DOT303_LITE')                 # params.c: the lite voice's 4-sample coefficients
+    body += H.CF_DEFS                               # params.c: the lite voice's 4-sample coefficients (+ its listening switches)
     H.write_ytab(OUT / 'ytab.c')
     objs = []
     for src in (cf / 'params.c', cf / 'record.c', OUT / 'ytab.c'):

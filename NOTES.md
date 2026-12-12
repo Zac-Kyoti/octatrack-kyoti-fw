@@ -42095,3 +42095,362 @@ own source, tools/sc_mutekey.s:
 - Test image OB_SCMK1 = the official `octabam` remix (BRAIN, SHARED form, PLACE DRAM) built with this:
   .bin 5ac69acd..., syx 00c85fda.... **Flashed 2026-12-11, all checks pass** (the author): MON label/audition,
   KEY switch + KWID clip, OT DEMO P2 T1 FX2 KEY OFF, MUTE STOPS off/on, solo cases, survives power cycle, MUTE MODES.
+- **BLACKPYRAMIDS_303 lite voice, round 2 (2026-12-09, bp-opt; the author flashed BC_LITE1: saw + 8 DJ EQ on core 0 works,
+  square crackles more as WAVE rises, crashes near full square; the lite sound not adverse).** The square's cost does
+  not depend on WAVE (any WAVE > 0 takes the square path); its worst frames came from the BLEP path (~330 cycles a
+  sample) and the shaper's edge (the tanh's rising edge, every sample). la_run's item31 scene renders the voice in only
+  ~1 frame in 9, and at ~1 kHz (its trigs), so its "voiced" means do not isolate the voice; the bench is the measure.
+  - **Block oscillator (zcls, every control step, every call's start, and after each exact output sample):** a block
+    with no wrap runs `osc_k = C0 + k D` (zfst; th clamped = exact, or on the square's edge th linear from th(s_1) to
+    th(s_2N+1): the one sound change here); a block with one wrap (zwrp) runs the same except the output sample(s)
+    within 3 2x steps of the wrap, which take the exact path (zsqx: per sample, BLEP prefilter |p| >= 1 - INC2 before
+    zblep), then the block is classified again; both wrapping in one block (or the edge and the square's wrap): zsq2,
+    exact. The saw alone goes the same way (W2 = W3 = 0). Dispatch by `jmp (r0)` on the walker word BCLS.
+    BLEP's two branches share the divide (zdiv). twin_lite.h classify() mirrors it; bench BIT-EXACT (both payloads).
+  - **Control path every 8 samples** (OT303_LITE_N=8: CF powers c^8, 1-(1-g)^8; INC2 = s0 + s1 + (s1-s0)/8; r3
+    modulo 8): a sound change.
+  - **Listening switches** (ColdFire only, roll back by leaving them off): OT303_ATK05=1 the soft attack tau 1 -> 0.5 ms
+    (its RES 100..114 fade too); OT303_NO_RESGUARD=1 no resonance guard (record.c). Clipping (lite_pack.py renders,
+    9 scenes incl. extreme_saw/sq at RES 127, ENV/ACC full, VOL 127): 0 full-scale samples and 0 internal
+    saturations with either or both; peaks move by at most +/-0.4 dB (no guard: top_res -0.4 dB, the RES trim).
+  - Bench cycles/sample (high lines F4-E6 / lines transposed to ~C3): saw 283 / 276 (worst plain frame 315),
+    square 301 / 284 (worst 343; BC_LITE1 345 / 335, worst 420; BC_LITE1 saw 292 / 290, worst 303 = HW-OK).
+    The worst frames are square notes around 800 Hz (every frame has an edge or a wrap block).
+  - Words: 926 / 922 in BC_LITE2 (V1.8BC A 0 spare, B 4); then 925 / 921 (zced's tfr + parallel move): the word on A
+    goes to the "Modwerk issue 2789 sidechain" session's KEY-mute design (SC 696 -> 697, author-approved 2026-12-09). Next levers if the unit still crackles: half-band as a DO loop (-18 w,
+    +5 cyc), amp envelope at the control rate (~-13), reuse th(c) of the previous edge block (-30 a block).
+  - **Images (WIP, NOT flashed):** BC_LITE2 = V1.8BC (SC_IDLE_GATE=1, OT303_LITE=1, N=8, ATK05, NO_RESGUARD):
+    out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE2.bin a0085795..., syx f249f3d9.... The author's on-device A/B
+    (OT303_MIXED=1: payload A / T5-T8 the lite voice, payload B / T1-T4 the current voice; control.c sets ot_lite_now
+    per track, record.c picks the Y image; standalone BLACKPYRAMIDS_303, no load guard / Parts / CLYPS):
+    out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L2.bin 163f5132..., syx 04a6624f..., OS VERSION BP_AB_L2. Native
+    check: its ColdFire records equal the lite build's on T5-T8 and the plain build's on T1-T4 over 20,000 frames.
+    The final voice's ColdFire objects and Y image are unchanged by the switches (compiled and compared).
+  - **AB_L2 + BC_LITE2 on the unit (author, 2026-12-09):** BC_LITE2: square on core 0 with 8 DJ EQ, no crackle,
+    no crash. AB_L2: KEEP the 0.5 ms attack (ATK05) and the guard removal (NO_RESGUARD). Heard: the current voice a
+    bit more "3D", a touch louder, more high-frequency energy overall; LITE2 slightly grainier / less smooth on long
+    notes and long slides, most on square ("within acceptable range").
+    Measured (twin renders, scratch harness): flat RMS equal (+/-0.3 dB), but on square LITE2 is 1-2 dB down at 1-8 kHz
+    (A-weighted -0.6..-0.8 dB on acid_square / extreme_sq) and the 4-8 kHz band wobbles more on a slow square glide
+    (1.68 vs 1.17 dB rms). Cause: the edge block's straight line th(s_1)..th(c) smears the tanh transition over the
+    whole block, by an amount that changes with where the edge falls in the block. Saw: no measurable change. Control
+    every 4 instead of 8: no measurable effect on the glide grain. Fix candidate: the edge as a hard clip,
+    th = sat(0.7 x) (x = the tanh argument, linear in s within a block; the saturating move clamps): 1-12 kHz bands
+    within 0.31 dB mean of the current voice (exact shaper 0.30), glide wobble 1.30, A-weighted ~0 dB. Needs a per-sample
+    edge path (the block is no longer C0 + k D) but drops both zshp calls from zced; cost to be benched.
+  - **LITE3: the square as a hard clip (2026-12-09, the author: "go ahead, bench first"):** th = sat(u), u = 0.7 x (x = the
+    tanh's argument 128 (S70 s + C437)), everywhere in the lite voice: the exact paths (zsq4) lose the tanh lookup
+    (u / 2^8 = S70H s + C437H, asl #8, the move's limit; S70H / C437H in S70 / C437's X words), the edge block gets
+    its own per-sample path zedg (L_k = L0 + k D, 24 bits, + W2 sat(U0 + k DU); U kept / 2^8 in BLK), zced builds it
+    without zshp (gone), the clamps SQHIV/SQLOV from the clip (hwprobe_image.lite_square_clamps), SQTPV/SQTNV
+    $7fffff/$800000. A saw-wrap block with the edge in it: QOFF 1 (bit 0 sends zwrp's other samples to zed1, the
+    phase check moves 1 LSB); zcsw now sends a saw-wrap block whose edge is behind it (s_1 >= SQHI) to zchi.
+    BLK: D, DL|W2, C|L, CL|U, DU, QOFF. twin_lite.h mirrors it (usat, edge/edgeWrp, eD eW2 eL eU eDU): bench
+    BIT-EXACT both payloads. Cycles/sample (high lines / transposed): saw 282.4 / 276.2 (worst plain 311.7), square
+    297.1 / 282.9 (worst plain 324.6, note 353.3) -- was square 301.2 / 284.9, worst 342.3 / note 366.9. Words 924 / 920
+    (-1). Renders vs the current voice: the 1-8 kHz dip gone (bands within ~0.3 dB, A-weighted +0.02 / -0.04 dB on
+    acid_square / extreme_sq), slow square glide 4-8 kHz wobble 1.30 dB rms (LITE2 1.68, current 1.17); 0 full-scale
+    samples in the 10 clipping scenes, peaks within +/-0.35 dB of LITE2. Rollback: LITE2's sources in out/BP_LITE/src_lite2/.
+    Saw (author: the HF / "3D" difference is on saw too): the twin shows none on saw (0-8 kHz within +/-0.4 dB, A-weighted
+    within 0.3 dB, control-step images 77-105 dB down); AB_L2's payloads verified byte-identical to the final voice (B)
+    and LITE2 (A). Unexplained by the model: needs a recording from the unit (T1 vs T5, same settings).
+  - **LITE3 images (WIP, NOT flashed):** BC_LITE3 = V1.8BC on the 2789 session's local sc-mon3 at 3e0f6b7 (MUTED SC KEY,
+    SC 697 w; never push) + the bp-opt BP diff, built in the detached scratch worktree bp-opt/out/scratch-lite3 with
+    OT303_LITE=1 OT303_LITE_N=8 OT303_ATK05=1 OT303_NO_RESGUARD=1 SC_IDLE_GATE=1 KYOTI_ALLOW_WIP=1 KYOTI_VERSTR=BC_LITE3
+    tools/build_kyoti.py --clyps-bp: A SC 697 + voice 924 (1 spare), B 697 + 920 (5 spare);
+    out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE3.bin 9086d0a7..., syx feefd37d.... On-device A/B BP_AB_L3 (OT303_MIXED=1,
+    T1-T4 the final voice byte-identical, T5-T8 LITE3): out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L3.bin e1db8d7f...,
+    syx b68af4e4....
+  - **AB_L3 + BC_LITE3 HW (2026-12-09, the author):** AB_L3 flashed: "good changes" (LITE3's square accepted by ear);
+    BC_LITE3 passed the load test (core 0, 8 DJ EQ). Saw recording test postponed. Two observations, the final voice too:
+    (1) square and the blends sound quieter than the saw; (2) harsh / piercing at octave 6+ with high CUT and RES.
+  - **(1) WAVE loudness (twin, ISO 532-1 N5, 14 settings, tools as out/BP_LITE/exp_hinotes/loud.py):** with the MT29 gain
+    the blends average -0.0..-0.4 phon vs the saw, but by RES: RES 0 blends +0.3..+1.3 phon LOUDER, RES 64-110 -0.6..-1.4
+    phon quieter (WAVE 64-112 the most); LITE3 = final within 0.1 phon. OT_WGAIN is WAVE-only. Proposal: a RES-dependent
+    WAVE gain (ColdFire words only, no DSP cost), clipping-checked, A/B on the unit.
+  - **(2) high notes (twin, held notes PTCH 60..96, out/BP_LITE/exp_hinotes/harsh.py):** the square ALIASES, in both voices:
+    inharmonic / total at RES 0 CUT 127 final -46 (C5) .. -38 (C6) .. -28 (C7) .. -11 dB (C8), LITE3 -41 / -27 / -19 / -4
+    (CUT 90 worse: the aliases pass below the cutoff); the saw is clean (-50..-60). Cause: the square is th = shaper(u(blep(s'))):
+    the steep shaper re-sharpens the falling edge the BLEP smoothed, so the falling step is naive. The "cluster" seen at RES
+    127 around 2.6-2.9 kHz on square is aliasing too (gone with the fix). Fix B (twin): shape the plain phase, then add the
+    BLEP residual after the shaper (th += blep(s') - s'; the clipped step is full scale, so no scaling): final voice -50..-58
+    dB at every note, bands within 0.1 dB below C8. LITE3 also needs its rising edge at least 2 2x samples wide on the top
+    notes (E2: S70H / C437H scaled down per note, edge centre kept): B + E2 -49..-54 dB at every note, bands within 0.3 dB
+    below C6, 6 kHz+ -0.3..-1.4 dB at C6..C8. B alone: final yes; lite only below C6. E alone: no effect. Patch of the twin
+    experiment: out/BP_LITE/exp_hinotes/twin_sqbl_edgemin.patch (env SQBL / EDGEMIN). Separately: internal clipping (twin
+    saturations, y0 > 1) only at RES >= 118 on PTCH >= 84..90, both voices; RES <= 110 none (ease.py) -> a ColdFire RES
+    ease on the top notes would end it. Nothing built.
+  - **Saw at high notes (author: harsh too, a bit less; maybe the headphones):** twin, held saw PTCH 48..96, CUT 100..127, RES
+    0..127, both voices: spectrally clean -- outside +/-10 % of the fundamental -70..-100 dB. (The -32..-43 dB "inharmonic"
+    figures harsh.py gave saw at high RES are the note's DEC decay smearing the fundamental's line, not distortion: level-
+    independent under a 0.35..1 input trim, all within +/-10 % of f0. The square's figures stand: fix B removes them.)
+    What is real on saw: (a) internal clipping at RES >= 118 on PTCH >= 84 (gone with RES <= 110, or the oscillator words
+    x0.5 = -6 dB before the ladder: ColdFire-only); (b) loudness: with the resonance on the fundamental a top note peaks
+    -4..-5 dBFS against ~-13 for the same knobs two octaves down (+6..9 dB, all of it at 2-5 kHz, where the ear and many
+    headphones are most sensitive) = "piercing". Proposal: a top-note tamer on the ColdFire (above ~C6, by RES: trim the
+    oscillator words before the ladder, part-compensated after), no DSP cost.
+  - **Round 4 (2026-12-09, the author: "go ahead with all, bench first, no promotion"): LITE4 + the 4x voice's square
+    fix (OT303_R4F) + the ColdFire's blend gain and top-note tamer. WIP, not committed, nothing promoted.**
+    - Words (host.asm, both voices): RAWCHK + three event-bit tests as jclr/jset (they run on the unit in the lite engine
+      already; no short bcc/bcs encoding needed), TRF moved to XB+$75 (= XM+$35: 1-word x:(r5+d) at two sites): A -6,
+      B -5 words, bit-exact.
+    - Square falling edge (both voices): zblep returns its correction alone (b; 0 when none, a kept), the saw's callers
+      add it; the square is clipped / shaped from its plain phase and the correction added after (twin.h blepr). The
+      steep shaper no longer sharpens the BLEP'd falling step back into a naive one. Lite +2 words; 4x is a builder
+      transform (hwprobe_image.r4f_engine) under OT303_R4F, -1 word.
+    - Lite square's rising edge per note: the record's SQ word now carries S70H (params.c ot_params_lite_pitch; 0 = the
+      saw alone), the DSP's S70 takes it (CDST), C437's word holds KC = C437/S70 (u / 2^8 = S70H (s + KC): zsq4 and zced
+      use mpy + mac, 0 words). S70H <= 2^38 / INC2 so the edge spans >= 2 2x samples (from ~A#5 up); the clamps
+      SQHIV/SQLOV come from the widest edge (OT_LITE_S70HMIN, PTCH 96 TUNE 127). tools/ot303/cf/lite_tune.h, generated by
+      tools/ot303/lite/gen_lite_tune.py; the builder and the twin refuse a stale header.
+    - Found and fixed (lite, since LITE1): zcls kept L = 17 INC2 in y1, limited, so above ~D#7 (L > 1) a saw-wrap block
+      could miss the square's wrap (its falling edge late until the next control step): a glitch on the top notes. Now
+      y1 = L / 2, c = s0 + 2 (L / 2) (+4 words). The bench's 1-LSB "mismatches" at OT_PSHIFT=-20 (LITE3 too) were this.
+    - ColdFire (params.c ot_params_lite_pitch, record.c; lite tracks, and 4x tracks under OT303_R4F): the words that
+      follow the note are made again on a PTCH / TUNE change (they are not continuous knobs; the full cont stays as it
+      was), from the RES knob (not the taper: params' k[RES] is tapered, knob 127 -> 86). Blend gain x 1 + (RBOOST(RES)
+      - 1) WSHAPE(WAVE), up to +1.36 dB at WAVE 96 RES 127, never down (RES 0 untouched). Tamer t = TOPN(PTCH F#5..C7)
+      TOPR(RES 64..127): oscillator words x 10^(-6t/20), SC x 10^(+3t/20). struct ot_cont +4 words (w1b w2b w3b scb).
+    - Bench (host_check, LITE4, both payloads BIT-EXACT at OT_PSHIFT 24 / 0 / -10 / -20; host_probe.cpp got OT_PSHIFT;
+      host_probe_lite.cpp got OT_DBGST / OT_TRACEF diagnostics): saw 282.2 (worst plain 311.9, note 340.9), square 299.0
+      (worst plain 335.8, note 357.4) -- LITE3 297.2 / 324.0 / 347.1; at -10 square 314.3 / 366.6 / 369.6 (LITE3 312.4 /
+      363.8 / 367.8); at -20 square 342.0 / 403.3 / 410.9 (backlog 35). 4x with OT303_R4F BIT-EXACT 0 / -10 / -20: square
+      572.9 (worst 599.8; at -20 685.4 vs 679.4 without). Words: lite A 924 / B 921 (V1.8BC: 1 / 4 spare); 4x 919 / 916,
+      with R4F 918 / 915 (the final was 925 / 921).
+    - Twin renders (out/BP_LITE/exp_hinotes/: chk4.py, chk5.py, loud2.py, lite_render_l4.cpp): square aliasing at RES 0
+      CUT 127 C5..C8: LITE4 -51..-50 (C8 -50, CUT 90 -35), LITE3 -41..-4, final -46..-11, final+R4F -51..-23. Internal
+      ladder clips at RES 118/127 on PTCH 84-96: gone (LITE4: 126 left at C8 CUT 127 RES 127 square; final+R4F none);
+      those notes 1-3 dB lower. Blend loudness from RES 32 up within +/-0.1 phon of the saw (was -0.3..-1.4), both
+      voices. Saw scenes sample-identical to before; square scenes +0.8..+1.0 dB; 0 full-scale samples in 15 scenes.
+    - Images (WIP, NOT flashed): AB_L4 (OT303_MIXED: T1-T4 the current voice -- same sound, host words compacted --
+      T5-T8 LITE4) out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L4.bin af8521da..., syx b3118bfb...; AB_F4 (T1-T4 the 4x
+      voice with round 4, T5-T8 LITE4) ..._AB_F4.bin 01660a99..., syx ddec34f2...; both payloads checked in the main OS.
+      BC_LITE4 (V1.8BC on sc-mon3 3e0f6b7 + out/BP_LITE/bplite4.patch, scratch worktree out/scratch-lite3, as BC_LITE3
+      with KYOTI_VERSTR=BC_LITE4) out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE4.bin 2ba4be92..., syx b212ac83.... Rollback:
+      LITE3's sources out/BP_LITE/src_lite3/.
+  - **ColdFire: the renderer's front (2026-12-09, the author: "go ahead with the BP track optimization check"; WIP).**
+    `ot_render` (FLEX's kind-table slot) is now a ColdFire assembly front in cf/machine.s: when the engine Part is as last
+    seen (ot_eng_seen), the track was not an OT-303 (ot_was_ot) and is not one in the Part it plays (play_part +
+    signed_track, the same reads), it jumps straight to stock's FLEX renderer with its arguments untouched; anything else
+    jumps to control.c's `ot_render_full`, the old function verbatim (eng_seen / was_ot made global as ot_eng_seen /
+    ot_was_ot). A C-only split first: gcc still saved and shuffled the arguments (p99 -300 only). load_audit (cf-hotpath
+    out/la, OTDEMO, 6000 frames; launchers bpcf_bp.sh / bpcf_asm_bp.sh, images bpcf_old / bpcf_split / bpcf_asm): frame
+    ISR p99 stock 23,601, BP final 24,801 (+1,200), old rebuilt 24,801, C split 24,501, asm front 24,249 (+648: -552);
+    p99.9 25,644 -> 25,000. BLKPYRAMD poked on T2 + T6 (DJEQ x8): core 1's DSP loop identical, core 0 within 1 instruction
+    a frame (timing), ISR p99.9 29,178 -> 28,778. verify_ot303 (ot_emu copied from bp-reclaim) old vs front: the same
+    results line for line (49 notes as the line on both cores, refusals, FLEX round trip, park, DRAM equal, inert
+    untouched) but code addresses, DARK REV's jitter and the run's last 4 of 64,014 calls; both FAIL only DARK REV
+    (pre-existing, backlog 36). The three round-4 images rebuilt with it (hashes below supersede the earlier ones).
+    - Images (WIP, NOT flashed): AB_L4 out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L4.bin 80d47d0b..., syx 7464380e...;
+      AB_F4 ..._AB_F4.bin c0a95212..., syx 81763507...; BC_LITE4 out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE4.bin f555d38f...,
+      syx b4119f4b... (payloads re-checked: A LITE4, B current / F4).
+  - **Din Sync question (the author: are we straying from the 303?):** the yardstick (400 C2 notes, half saw half square,
+    the 303's knob ranges; final 2.36 dB, the 303 against itself 1.07) cannot be re-run: out/dinsync/raw is empty in every
+    worktree. By construction: the square fixes move < 0.1 dB at C2; the per-note edge, tamer and classifier fix act from
+    ~F#5 up (no test note there); ATK05 sits in the unscored first 15 ms; NO_RESGUARD acts only in the CUT extension
+    above the 303's range. The blend gain is the one change inside the 303's range (square / blends up to +1.4 dB at high
+    RES against the saw, a level the calibration had matched): small, deliberate, reversible.
+  - **AB_L4 on the unit (2026-12-10, the author):** all four tests pass; the WAVE loudness balance is a success; top notes
+    less piercing, no grit. The author asks for the tamer's output raise at +4 dB (TOP_POST_DB 3 -> 4; not built yet) and
+    notes the final voice has better attack definition on very high notes.
+  - **Attack on top notes (twin, scratchpad atk/: eighths at_NOTE_CUT_RES_WAVE_ENV_DEC, variants isolating each change;
+    the round-4 harness objects were stale against the new ot_cont, rebuilt from source):** the cause is ATK05, not the
+    lite engine, the guard or the tamer. C7 CUT 127 RES 120 ENV 64 saw, onset (0-8 ms) vs body (20-45 ms): final +2.8 dB,
+    final + ATK05 +0.5, LITE4 +0.8, LITE4 with the 1 ms attack +3.7, the lite engine with the final's ColdFire words +2.8;
+    square the same (+4.1 / +1.6 / +0.8 / +4.1). The 1 ms soft attack lets the resonance sweep up through the note in
+    the first ms: a ~3.5 dB "ping" at 2-4 ms that 0.5 ms shortens. Below ~C6, ATK05 brightens the onset instead (C3/C4:
+    energy above 4 kHz in the first 4 ms +6..14 dB) with the same onset/body: what the author liked in AB_L2. Proposal:
+    a pitch-dependent soft attack (0.5 ms to ~F#5, 1 ms by C7, the tamer's TOPN ramp; ColdFire only). Side finding:
+    MT10's RES fade of the soft attack never acts (tapered RES, backlog 37).
+  - **Is the soft attack still needed? (the author: it was added against clicks; maybe they came from something since
+    removed).** History: round 8's pack offered it as "softer clicks on locks and gate ends" (2 ms), round 9 picked 1 ms
+    (MT9), round 10 found the MT9 clicks = soft attack + saw restart; MT10 dropped the restart and kept the attack.
+    Open303 ships rc1 at tau 0 (no soft attack). Twin (scratchpad atk/click.py, shape.py; RC1ZERO / RC1MS switches,
+    onsets from the harness): with 0 ms the note start gets a ~0.5 ms tick, broadband to 12 kHz+ (above 12 kHz 15-25 dB
+    over the 1 ms form in the first 0.5 ms, gone by 0.75 ms), worst spikes above 5 kHz -27 dBFS on fast_env (1 ms -43,
+    0.5 ms -36), stabs -51 (-70 / -57), median onset spike +12..+18 dB on stabs / acid / fast_env. So the ramp still
+    removes a real click (the cutoff's instant jump to the envelope's peak while the note starts); 0.5 ms keeps most of
+    that. Also seen: the lite engine's onset has a little more top-end tick than the 4x at the same attack on low
+    resonant bass (bass_res worst -57 vs -81 dBFS above 5 kHz), likely the control path's 8-sample steps; not reported
+    on the unit.
+  - **Attack by pitch (C8 included):** sweep (final engine, RC1MS 0..2 ms, at_ scenes CUT 127 ENV 64): the onset "ping"
+    keeps needing a longer attack above C7: F#7 / C8 at 1 ms -0.7..+1.7 dB onset over body, 1.5 ms +1.4..+4.4,
+    2 ms +2.4..+5.7; F#5-B6 change < 1 dB between 0.5 and 1 ms. (The metric varies by note: the final itself is
+    +6..+7.5 at A7.)
+  - **Round 5 (2026-12-10, the author: go ahead):** ColdFire only, DSP words unchanged (A 924 / B 921). gen_lite_tune.py:
+    TOP_POST_DB 3 -> 4; ATK_PTS tau 0.5 ms to F#5 (66), 1 ms at C7 (84), 1.5 ms at C8 (96), OT_LITE_RC1[97] (Q23
+    per-sample one-pole). params.c: ot_cont.rc1b (the attack before the switches); ot_params_lite_pitch, under OT303_ATK05
+    and lite, sets rc1 = lite_pow4(OT_LITE_RC1[PTCH]) when rc1b is the plain 1 ms (always, backlog 37). Twin, onset vs
+    body (RES 120, saw / square): C7 final +2.8 / +4.1, LITE4 +0.8 / +0.8, LITE5 +3.7 / +4.1; F#7 -0.7 / -0.8, +1.8 /
+    -3.3, +1.4 / +1.8; C8 +1.7 / +1.4, 0.0 / +3.0, +6.8 / +5.3 (1.25 ms tried: ~1 dB less, kept 1.5). Below F#5 LITE5 =
+    LITE4 sample for sample in the click scenes. (OT303_R4F + OT303_ATK05 without LITE/MIXED does not compile: the old
+    LITE_ON use in params_cont; not needed now.)
+    Images (WIP, NOT flashed): AB_L5 (OT303_MIXED, T1-T4 the final voice, T5-T8 LITE5)
+    out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L5.bin ef822f73..., syx 34de82f1...; BC_LITE5 (scratch-lite3 on sc-mon3
+    3e0f6b7 + the four round-5 files, as BC_LITE4 with KYOTI_VERSTR=BC_LITE5) out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE5.bin
+    3c6ddca3..., syx a3328463...; payloads A 924 (1 spare) / B 921 (4 spare).
+  - **BC_LITE4 on the unit (2026-12-10, the author):** bears the load (core 0, 8 DJ EQ). Over a long session with many
+    C8 notes maybe one or two isolated, quiet cracks, barely noticeable; no action wanted. Candidates: a rare core-0
+    overrun on the top octave's worst frames (backlog 35: square worst ~403-411 cycles a sample against ~336-357 in the
+    middle) or item 34's last internal clip; a replay with 7 DJ EQs would tell them apart. Logged in backlog 35.
+  - **BC_LITE5S (2026-12-10; the SC session: SC final = sc-mon3 94ead8c, the V1.8BC confirm image must carry it):**
+    scratch-lite3 moved to 94ead8c (detached; its 3 new commits touch SC files only), the BP diff kept. Built as BC_LITE5 with
+    KYOTI_VERSTR=BC_LITE5S: A 697 + 924 (1 spare), B 697 + 921 (4 spare). out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE5S.bin
+    d06945d8a609cf05..., syx 90eecd98.... WIP, NOT flashed. BC_LITE5 (on 3e0f6b7, 3c6ddca3...) deleted. After the SC push to
+    origin/main, the V1.8BC promotion candidate gets rebuilt from main.
+
+### 2026-12-10 (`bp-opt`): V1.8BC candidate from main 719ef23
+
+The SIDECHAIN session promoted SC (origin/main 719ef23 = 94ead8c + defaults/pins/docs; idle gate now the default, so
+no SC_IDLE_GATE=1). The scratch worktree out/scratch-lite3 moved to 719ef23 with the BP lite diff unchanged.
+- Built with KYOTI_VERSTR=BC_LITE5S: byte-identical to BC_LITE5S (bin d06945d8…, syx 90eecd98…). The flash of
+  BC_LITE5S therefore stands for main.
+- Candidate (default OS VERSION 'KYOTI1.8BC'), WIP, NOT flashed, NOT promoted:
+  out/BP_LITE/candidate_719ef23/OCTATRACK_KYOTI_V1.8BC.bin da7dd614…, syx 99a11f9c…. Words A 697 + 924 (1 spare),
+  B 697 + 921 (4 spare).
+- The SC session noted the standalone BLACKPYRAMIDS_303 builder is already WIP on main. Cause is ours: 0f7fe24 (four
+  bit-exact voice trims) changes the image; 0f7fe24~1 still builds the pin 950b77b0…, 0f7fe24 builds 3eabb614….
+  Re-pin standalone BP (and V1.8BC) with the lite promotion.
+
+### 2026-12-10 (`bp-opt`): Trig Count on BLKPYRAMD tracks (backlog 30)
+
+The author (holding the lite flash): a BLKPYRAMD trig ignores Trig Count ([TRIG] + [UP], LEVEL); it must repeat like
+any other track's before the lite voice can be final.
+- **Stock (C, our reading):** the step handler 0x4009d1e8 writes count = (trig word high byte >> 5) + 1 to
+  0x46c7a14c[t] (0x4009d44c, note code 29 only; trigless / one-shot / lock-only get 1) and the interval
+  step x 0x400abaa4[count] (table 0, 16800, 8400, 5600, ... = 1/N step) to 0x46c77bfa[t]; at the trig they move to
+  0x46c7fa20[t] / 0x46c802e8[t] (0x4009b7aa), and the frame builder schedules each next hit an interval later
+  (0x4000ba3e: count - 1, the timer 0x80001904). So N hits, evenly across the step, each a trigger flag.
+- **Why BP ignored it (ot_emu, BOTLI, T2):** count 4 on step 1 -> 3 more flags 110 frames apart (a step 441), with no
+  note queued: counted as strays. With a note on the next step (queued a step ahead), the first hit would have taken
+  that note early. Stock's 0x46c7fa20[t] is NOT a usable hit counter at the hits' frames (it held 4 / 1 / stale).
+- **Fix (control.c, ColdFire only, every form):** ot_note stores the step's count in the queued note; rt_arm (at the
+  note) arms N - 1 hits; rt_hit takes a flag as hit k when it lands within half an interval of k intervals after the
+  note's trig and hit k has not played (the queue is left alone). Each hit: a note, no slide, the step's accent (the
+  step's locks still apply), gate = GATE's share of 1/N step; the last hit keeps the note's ties / slide hold
+  (gate - (N - 1) intervals). tie_xfer uses the note's own gate end (nt_own) so a retriggered last-step note is not
+  lengthened across a pattern change. MUTE_MODES' DT-T/OTFX-T drop (V1.8BC) drops hits too.
+- **Checks:** tools/ot303/verify_trig_count.py (new): c1 / c4 / c4n (a note on step 2: plays at step 2) / c3t (tie):
+  ALL GOOD, gates 1033 x4 (count 4, GATE 74, 93.7 BPM), 1378, 1378, 13548 (count 3 + tie). verify_tie_xfer,
+  verify_first_gate ALL GOOD. verify_ot303: everything as before (notes, gates, PTCH, Y image, sources) except one
+  DARK REV cycle sample on core 1 (3242 vs stock min 3252), the same on a re-run: the known emulator effect
+  (backlog 36; FINAL fails it too with this ot_emu copy).
+- **Images (WIP, NOT flashed; they replace AB_L5 / BC_LITE5S / the 719ef23 candidate, deleted unflashed):**
+  AB_L6 = AB_L5 + Trig Count (OT303_MIXED: T1-T4 the final voice, T5-T8 LITE5; OS VERSION BP_AB_L6):
+  out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L6.bin d245be24..., syx 0f95880a....
+  BC_LITE6 = V1.8BC on main 719ef23 (SC final, idle gate default) + LITE5 + Trig Count (scratch-lite3; words A 924
+  1 spare, B 921 4 spare): out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE6.bin 61c41965..., syx 0bb02897....
+
+### 2026-12-11 (`bp-opt`): AB_L6 on the unit; WAVE loudness, low notes, C6 cap, Din Sync re-bench (measurement only)
+
+- **AB_L6 flashed (the author).** Questions: blends / square a hair quieter than the saw?; cap at C6?; where the
+  +4 dB starts; low notes swell and dip from trig to trig (in the final too) and seem to lag the sequencer.
+- **Tools (scratchpad, not in the repo):** lite_render.cpp + scenes `wv_rep_*` and `rp_NOTE_CUT_RES_ENV_DEC_WAVE_BPMx10_ACC_GATE`
+  (one note every 16th) + env switches HP2HZ / RESETP / PHLOG; built with AB_L6's switches (LITE, LITE_N 8, ATK05,
+  NO_RESGUARD): renders equal the round-5 renders sample for sample. (zsh: pass flag lists as arrays, `$F` does not split.)
+- **WAVE loudness, LITE5 (ISO 532-1 N5 against the saw, 54 settings, C2-C4):** blends +0.1..+0.2 phon on average,
+  square -0.15; worst -0.7 / -0.8 (open CUT 80 with RES, square on C2); sharpness equal (+0.0 %). The final voice
+  (AB_L6 T1-T4): blends -0.4..-0.7, square -0.77 (to -1.4 at RES 64+).
+- **Low notes, per-trig level (A-weighted, 60 sixteenths):** the oscillator runs free, so each trig starts at another
+  point of its cycle; the saw's reset edge (the note's bright part) lands 0..1 period after the trig. GATE decides the
+  swing: C1 saw GATE 63 ~2 dB, GATE 20 ~28 dB; C0 4 / 43 dB (a note can end before its first edge = near silence);
+  C2 1 / 3, C3 < 2. The final and LITE5 alike. Open303 as shipped (built from out/ot303/refs/Open303; its
+  reset-when-idle is dead code: `idle` is never set again) the same: C1 saw short gate 20.5 dB, C0 37.7 dB.
+- **Onset lag:** time to within 15 dB of the run's loudest note, saw (square about half): C0 32 ms mean (0-60),
+  C1 14 (0-29), C2 6.6 (0-14), C3 2.9, C4 1.1; Open303 the same. Real 303 (Din Sync, notes on its own sequencer's
+  steady clock): onsets scatter sd 4.4 ms on saws = uniform over one C2 period (15.3 / sqrt 12), square 2.65: free
+  running, the same lag. An oscillator restart at the trig removes both (0 dB, 0 ms) but the author chose free-running
+  by ear (MT10); recorded as explanation only.
+- **C6 cap:** the bench (host_check LITE5, both payloads BIT-EXACT): lines F4-E6 (OT_PSHIFT 0) square 298.6 / worst
+  plain 335.4 / note 357.0; capped at C6 (PSHIFT 4) 294.7 / 335.4 / 354.0; C7-C8 (PSHIFT -20) 341.6 / 402.9 / 410.6.
+  The top-note machinery starts below C6 (tamer and per-note attack from F#5, the per-note square edge from A#5 /
+  G#5 at TUNE 127), so a C6 cap keeps all of it; it drops the D#7 classifier fix (4 words), the top octave's worst
+  frames (-67 square) and backlog 32 / 34 / 35. An F5 cap would remove the tamer, the per-note attack and edge too.
+- **Loudness across pitch (LITE5 acid line, LUFS, 9 CUT / RES settings):** C3 spread 10 dB, C6 21 dB, C8 43 dB (no key
+  tracking: notes above the cutoff fall away, a fundamental on the resonance stands out).
+- **Din Sync re-bench:** recordings fetched again (x0x-reference.zip sha256 f6aaeb33..., 25 sets, out/dinsync/raw;
+  measurement only). out/body/body_knobs.json regenerated (gen_body.py with BODY_TABLES / BODY_DSP sent aside: both
+  identical to the committed ones). realref2 / cfcheck scoring with bp_cf (final) and a lite copy of it (twin::Lite,
+  the host's calls): the final 2.362 dB, tone only 1.911 (= its promotion figures); LITE5 2.359 / 1.894; the 303 against
+  itself 1.07 (floor.py); OCTA303 2.42 (2026-10-20, same yardstick, not re-run). All C2 notes: the range question does
+  not touch it.
+- **The author (2026-12-11, after the above): Trig Count works on AB_L6; YES to the C6 cap (fold); try the low-note
+  minimum gate; asks for a measured take on the tamer's +4 dB and whether the cap's savings can buy fidelity back.**
+- **Built (record.c, lite tracks only: OT303_LITE, or OT303_MIXED's ot_lite_now; the 4x voice untouched):** a PTCH
+  above C6 (OT_LITE_TOP 72) folds down by octaves before every word is made; a note's gate is at least one cycle of
+  its oscillator (2^22 / inc_t samples, TUNE included; held gates untouched). ot_params_note now runs once at the top
+  of the note path (its words reused). Renderer (scratch qr.cpp) now takes the note words and the gate from the record:
+  acid_classic / acid_square / slides / bass_res / driven bit-identical before / after on both voices; C7 and C8 render
+  = C6; per-trig spread (A-wt, 16ths) C0 saw GATE 0/20/63 42.9/43.2/4.0 -> 1.3, C1 40.9/28.1 -> 1.2, C2 GATE 0
+  26.0 -> 1.0; gates already >= a cycle unchanged. Margin study: one cycle + 0 ms best (+1 ms 2.0, +3 ms 3.3 dB at C0).
+- **Tamer post gain (twin, A5 / C6 / F5-C6 held line / C7; CUT 40/80/127 x RES 96/127 x saw/sq x VOL 64/127):**
+  against no tamer, +4 is loudness-neutral where notes remain (A5 +0.17, C6 -0.10, line +0.32 phon), +3 -0.33 at C6,
+  +6 +0.24..+0.44; and the tamer still matters below the cap: without it C6 clips inside the ladder (13,964 samples in
+  4 of 24 settings), with it none. Left: held A5-C6 at RES 127, CUT ~80, square (and saw at CUT 80) still clip
+  internally on the line (the tamer is 1/6..1/3 strength there; the final voice clips 2-3x more at the same settings):
+  pre-existing, never reported. Verdict: keep +4.
+- **Fidelity from the cap's savings: none recommended.** The normal-play worst frames are square notes near 800 Hz
+  (G5-G#5, round 2), below the cap: capped bench worst plain 335.4 = uncapped middle lines; the cap only removes
+  C7-C8's 403 frames (which gave the rare quiet cracks on BC_LITE4). Anything always-on raises the 335 that is heard
+  clean; the cheapest candidate (control path every 4 samples, ~+20) had no measurable sound benefit.
+- **Checks:** host_check (lite, N 8, both payloads) BIT-EXACT; host_probe_lite.cpp now takes the note words and the gate
+  from the record (the DSP's), not made again from the host's knobs (it reported a 1-LSB mismatch at frame 625 before:
+  the minimum gate); cycles saw 280.7 / square 296.6, worst plain 335.8 (unchanged), note 351.8, gate end 325.8
+  (321.2). AB_L7: verify_trig_count, verify_tie_xfer, verify_first_gate ALL GOOD.
+- **Images (WIP, NOT flashed):** AB_L7 = AB_L6 + C6 fold + minimum gate on T5-T8 (T1-T4 the final voice, untouched;
+  OS VERSION BP_AB_L7): out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L7.bin d66ebb67..., syx ddd1d626....
+  BC_LITE7 = BC_LITE6 + the same (scratch-lite3 on main 719ef23; words A 924 / 1 spare, B 921 / 4 spare):
+  out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE7.bin 92ce0ebd..., syx c15849a1....
+- **AB_L7 flashed by the author (2026-12-11): "this is good".** One change asked: the PTCH knob ends at C6. The knob
+  already ran a semitone a value (0..96, C0..C8, 97 values; FUNC / push + turn = octaves), so the lite voice's knob now
+  has 73 values (0..72, C0..C6): every detent still one semitone, octave steps kept (an octave past C6 is not taken).
+  Not stretched to 128 values (that would make the detents uneven). params.h: OT_PTCH_MAX 72 + `ot_ptch_top()` under
+  OT303_LITE / OT303_MIXED (a value above C6 -- CC, LFO, an old project's knob or lock, a live note transposed up --
+  folds by octaves, display and sound alike: 84 -> C6, 127 -> G5); record.c's fold uses it (OT_LITE_TOP gone);
+  control.c's parked value, chromatic keys, recorded locks and live notes fold instead of clamping (lite only). The final
+  voice's objects (plain and MM-gated control/record/params) compile byte-identical to before. In the AB image the
+  knob is one page for all tracks, so T1-T4 (final voice) also end at C6 there. host_check lite BIT-EXACT, cycles
+  unchanged (square worst plain 335.8, note 351.8).
+- **Images (WIP, NOT flashed):** AB_L8 = AB_L7 + the C6 knob (OS VERSION BP_AB_L8):
+  out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L8.bin 6d77004d..., syx f2f7ac18.... BC_LITE8 = BC_LITE7 + the same
+  (scratch-lite3, words A 924 / 1 spare, B 921 / 4 spare): out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE8.bin 8156d89a...,
+  syx ca075c15....
+- **Checks on AB_L8:** verify_trig_count, verify_tie_xfer, verify_first_gate ALL GOOD. verify_ot303: every functional
+  line as wanted (ui/page names, parks, sources, notes + gates, T2's PTCH line, none skipped); FAILED on (a) the
+  known DARK REV cycle sample on core 1 (backlog 36) and (b) core 0's Y image (874 constants from word 1026) and its
+  RC1W/GD8 words (0): verify_ot303 holds both cores to the final voice's tables and symbol addresses, and in the A/B
+  image core 0 (T5-T8) runs the lite voice. The clean 2026-12-10 run was on a final-voice-only build (tc2, container
+  471,647 B vs the A/B's 477,045 B). Not a regression; verify_ot303 is not MIXED-aware (it cannot check the lite core).
+- **AB_L8 + BC_LITE8 flashed (the author, 2026-12-11):** (1) C6 sits partway round the dial, not at its end (C8 never
+  did either); (2) at C6, turning on gives occasional audible pitch drops while the display stays C6; the detents
+  should step semitones evenly; (3) BC_LITE8: distracting cracks at regular intervals, even without the full 8 DJ EQ load.
+- **(1) the dial (C):** a zero descriptor +0x132 is stock's dial 0x400479b4, called f(x, y, knob, value, flags,
+  formatter, canvas); it picks one of 128 pictures by the value (0x400bdb6e[min(value, 127)]) whatever the range. Fix:
+  control.c ot_dial_ptch at +0x132 hands it value x 127 / OT_PTCH_MAX (top note = the arc's end) and a formatter that
+  names the real value. Stored values unchanged (still a semitone a value: projects, locks, CCs as before).
+- **(2) the detents (C):** stock's generic handler tallies 256 a detent against a step of 32768 / max(values, 40)
+  (0x40032746 -> encoder table 0x46c7dede + 20 k + 8): every knob takes the same full turn, so 73 values = 448, a
+  semitone every 1.75 detents (97 values: 0.76 a detent; backlog 11's swallowed detents). ot_ptch_step's plain turn is
+  now its own: value + turn, clamped (one semitone a detent); octaves (FUNC / push) as before.
+- **(2) the pitch drops (C, ot_emu):** the renderer read PTCH as fp >> 8 from stock's per-frame 8.8 lane; stock's slew
+  (0x4000d63c, 1/16 a frame) stalls 8/256 under a higher target and snaps only 160 frames (~58 ms) after the editor's
+  last detent (0x400551ec re-arms it each detent). ot_emu (scratchpad knob/knob.py; T2, SRC page, enc 0): 12 detents
+  from 60 -> base 0x47f8 = 71.969 at +20 ms (truncated 71 = B5 under a C6 display), 0x4800 at +400 ms; one detent
+  40 -> 40.969. Every upward detent played the semitone below for up to ~58 ms; turning on at the top kept B5. Fix:
+  PTCH rounded ((fp + 0x80) >> 8). AB_L8 for comparison: 12 detents from 60 reached 70; 1 detent from 40 stayed 40.
+  AB_L9 / BC_LITE9: 12 -> 72, 1 -> 41, dial shown 72 / 41. Every voice (control.c is shared); the final voice's objects
+  change (UI and the rounding only).
+- **(3) cracks, comparison measurements (ot_emu; cf-hotpath out/la, la_run item31 scene: OTDEMO, DJ EQ in all 16
+  slots, BLKPYRAMD on T2 + T6, 3,000 frames; launcher out/la/bclite_cmp.sh; images extracted from the flashed syx):**
+  DSP modelled cycles/sample, core loop mean / peak, square: BC_LITE4 (last heard clean) core 1 3,758.9 / 3,980.8,
+  core 0 3,507.3 / 3,908.6; BC_LITE6 the same; BC_LITE7 / 8 core 0 3,497.1 / 3,879.4 (slightly lower); saw likewise
+  (core 0 3,492.5 -> 3,487.9). ColdFire frame ISR (episodes > 5,000 instr): BC_LITE4 mean 27,725, p50 29,117, p99.9
+  33,442, max 48,708; BC_LITE8 27,739 / 29,136 / 33,461 / 49,132 (+0.05 %). DSP code identical to BC_LITE4 (A 924 /
+  B 921 words since round 4); the base change 3e0f6b7 -> 719ef23 is SIDECHAIN UI only (MUTED SC KEY DUCKS row,
+  labels). BC_LITE8 voice check (kyoti_bc_check_voice.py): both lines as written, stray flags 0, drops 0, clears 0;
+  verify_trig_count on the BC image ALL GOOD. No load or event regression found in the emulator; the scene on the
+  unit is not known yet (asked).
+- **Images (WIP, NOT flashed):** AB_L9 = AB_L8 + dial + semitone detents + rounded PTCH (OS VERSION BP_AB_L9):
+  out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L9.bin e738d2c7..., syx 9e2fd75e.... BC_LITE9 = BC_LITE8 + the same:
+  out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE9.bin 2c7bc7b1..., syx cec95ac5.... AB_L9: trig_count, tie_xfer, first_gate
+  ALL GOOD; knob test as above on both.

@@ -78,15 +78,28 @@ static void text(uint8_t *p, const char *s, unsigned n) {
 int ot_fmt_ptch(char *buf, int v) {
     return (int)ot_note_name((unsigned)v, buf);
 }
+/* PTCH's dial (descriptor +0x132; 0 = stock's dial 0x400479b4, called f(x, y, knob, value, flags, formatter,
+ * canvas)): stock picks one of 128 pictures by the value (0x400bdb6e[min(value, 127)]) whatever the knob's
+ * range, so the top note (72, C6) sat at 72/127 of the arc (C8 at 96/127 before). This one hands stock's dial
+ * the value spread over 0..127 (the top note at the arc's end) and a formatter that names the real value
+ * (the author, 2026-12-11). Values above the top (an old project's) draw at the end and name their fold. */
+static int ptch_shown = 0;
+static int fmt_shown(char *buf, int v) { (void)v; return ot_fmt_ptch(buf, ptch_shown); }
+int ot_dial_ptch(int x, int y, int k, int v, int flags, int fmt, int canvas) {
+    (void)fmt;
+    ptch_shown = v;
+    int d = v < 0 ? v : v >= (int)OT_PTCH_MAX ? 127 : (v * 127 + (int)OT_PTCH_MAX / 2) / (int)OT_PTCH_MAX;
+    return ((int (*)(int, int, int, int, int, int, int))0x400479b4u)(x, y, k, d, flags, (int)(uintptr_t)fmt_shown, canvas);
+}
 /* PTCH's step handler (descriptor +0x162; every caller passes (knob, turn, value) and clamps what
  * comes back). FUNC held (0x46c7dd26, unless PERSONALIZE's DISABLE FUNC+ENC is on, 0x800000a0 --
  * stock FLEX's PTCH handler gates the same way) moves a whole octave per step and keeps the note: an
- * octave that would leave C0 .. C8 is not taken. OCT_DETENTS detents an octave (one was too quick
+ * octave that would leave C0 .. C8 (lite: C6) is not taken. OCT_DETENTS detents an octave (one was too quick
  * on the unit), tallied here: a reversal starts the tally again, so the first octave back takes
  * the same turn; a turn without FUNC clears it. Not stock's generic handler (0x4003240c) for the
  * count: it tallies 256 a detent against a step of 270 on this knob (ot_emu), so it swallows a
- * detent now and then; its own tally (0x46c7d244 + 20 k) is left alone. Without FUNC the knob is
- * that handler's, as before. MT28: the knob pushed while turned (the flag the generic handler reads,
+ * detent now and then; its own tally (0x46c7d244 + 20 k) is left alone. Without FUNC the knob steps a
+ * semitone a detent (below). MT28: the knob pushed while turned (the flag the generic handler reads,
  * 0x46c7d8ee + 24 (k + 56), which makes a stock knob move 7 a detent) takes the same octave path. */
 #define OCT_DETENTS 3
 /* MT31: with trigs held, the p-lock editor (0x40050c7c..) calls the handler once per held trig, lowest
@@ -100,11 +113,18 @@ static unsigned ptch_coarse(int k) {
     unsigned func = U32(0x46c7dd26u) && !U32(0x800000a0u);
     return func || U32(0x46c7d8eeu + 24u * (unsigned)(k + 56)) != 0;
 }
+/* A plain turn (2026-12-11, the author): one semitone a detent, every note alike. Stock's generic handler
+ * (0x4003240c) tallies 256 a detent against a step of 32768 / max(values, 40) (the encoder table at
+ * 0x46c7dede + 20 k + 8, set at 0x40032746), so every knob takes the same full turn whatever its range: on
+ * 73 values that is 448, a semitone every 1.75 detents (1 or 2 by turns; 97 values: 0.76 a detent). */
 int ot_ptch_step(int k, int turn, int v) {
-    int (*generic)(int, int, int) = (int (*)(int, int, int))0x4003240cu;
     unsigned locked = pl_have, step = pl_step;
     pl_have = 0;
-    if (!ptch_coarse(k)) { oct_tally = 0; pl_last_ok = 0; return generic(k, turn, v); }
+    if (!ptch_coarse(k)) {
+        oct_tally = 0; pl_last_ok = 0;
+        int o = v + turn;
+        return o < 0 ? 0 : o > (int)OT_PTCH_MAX ? (int)OT_PTCH_MAX : o;
+    }
     unsigned same_pass = locked && pl_last_ok && step > pl_last;
     pl_last = step; pl_last_ok = locked;
     if (!same_pass) {
@@ -118,7 +138,7 @@ int ot_ptch_step(int k, int turn, int v) {
 }
 /* The stock FLEX page descriptor, renamed: twelve knobs (an empty name hides a slot; +0xa2 a knob's
  * minimum, +0xd2 its number of values, +0x102 its value formatter, +0x162 its step handler); PTCH
- * runs 0..96 (C0 .. C8), shows note names and steps by octaves with FUNC, the rest run 0..127. */
+ * runs 0..96 (C0 .. C8; the lite voice 0..72, C6), shows note names and steps by octaves with FUNC, the rest run 0..127. */
 static uint32_t page(void) {
     if (!ot_desc_p) {
         const volatile uint8_t *src = (const volatile uint8_t *)0x400d3176u;
@@ -130,7 +150,7 @@ static uint32_t page(void) {
             put32(desc + 0xa2 + 4 * i, 0);
             put32(desc + 0xd2 + 4 * i, !ot_names[i][0] ? 0 : i == OT_PTCH ? OT_PTCH_MAX + 1 : 128);
             put32(desc + 0x102 + 4 * i, i == OT_PTCH ? (uint32_t)(uintptr_t)ot_fmt_ptch : 0);
-            put32(desc + 0x132 + 4 * i, 0);
+            put32(desc + 0x132 + 4 * i, i == OT_PTCH ? (uint32_t)(uintptr_t)ot_dial_ptch : 0);
             put32(desc + 0x162 + 4 * i, i == OT_PTCH ? (uint32_t)(uintptr_t)ot_ptch_step : 0);
         }
         /* one nibble a knob, low first (knobs 8..11, then 0..7): bit 0 on (stock FLEX also sets 4 on some,
@@ -215,6 +235,9 @@ static volatile uint8_t *parked(volatile uint8_t *part, unsigned t, unsigned k) 
 static unsigned parked_value(const volatile uint8_t *part, unsigned t, unsigned k) {
     if (k > OT_VOL || part[SIG + 30 * t] != PARK_MARK) return ot_defaults[k];
     unsigned v = *parked((volatile uint8_t *)part, t, k);
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+    if (k == OT_PTCH && v <= 127u) return ot_ptch_top(v);   /* the lite knob ends at C6: a higher one folds */
+#endif
     return v > (k == OT_PTCH ? OT_PTCH_MAX : 127u) ? ot_defaults[k] : v;
 }
 static void park_defaults(volatile uint8_t *part, unsigned t) {
@@ -618,9 +641,9 @@ int ot_validate_part(uint8_t *part) {
  * long at +0, bit s - 32),
  * the length and scale of the pattern (+0x8e53/+0x8e54) or, in PER TRACK mode (+0x8e55), the
  * track's (+0x50/+0x51); ticks per step 0x400aba50[scale], tempo 0x80001814 = BPM x 24. */
-struct ot_qn { uint32_t gl, sl; uint8_t step, slide, call, acc, len, toend, gate; };
+struct ot_qn { uint32_t gl, sl; uint8_t step, slide, call, acc, len, toend, gate, cnt; };
 #define QN 4u
-static struct ot_qn q[8][QN] = {{{0, 0, 0, 0, 0, 0, 0, 0, 0}}};
+static struct ot_qn q[8][QN] = {{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}};
 static uint8_t qn[8] = {0}, qcall[8] = {0}, qlast[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, qlen[8] = {0};
 static uint32_t qctx[8] = {0};          /* the step being scheduled: 1 << 24 | bank << 16 | pattern << 8 | step */
 static struct ot_voice voice[8] = {{{0}, 0, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
@@ -704,7 +727,39 @@ static unsigned step_len(uintptr_t base, uintptr_t trk, uint32_t *sl) {
  * retrigger (host.asm: a slide into an open gate takes the note words, GL included, and no restart). Not for a
  * DIRECT JUMP landing (the author: a jump into a tie keeps the old rule). */
 static uint32_t nt_frame[8] = {0}, nt_sl[8] = {0}, gate_end[8] = {0};
-static uint8_t nt_step[8] = {0}, nt_len[8] = {0}, nt_toend[8] = {0}, nt_ptch[8] = {0}, nt_gate[8] = {0};
+static uint8_t nt_step[8] = {0}, nt_len[8] = {0}, nt_toend[8] = {0}, nt_ptch[8] = {0};
+static uint32_t nt_own[8] = {0};        /* where the note's own gate ends, from its trig (its last Trig Count hit's) */
+/* Trig Count (backlog 30; the author, 2026-12-10): a trig with count N fires N times, evenly across its step (stock:
+ * the step handler keeps N in 0x46c7a14c[t] and the interval, step x 0x400abaa4[N] = 1/N step; the frame builder
+ * schedules each next hit an interval after the one before, 0x4000ba3e). The N - 1 later hits come as trigger flags
+ * with no note queued -- or with the next step's note already queued (the handler schedules a step ahead), which they
+ * must not take. A flag is hit k (1 .. N - 1) when it lands within half an interval of k intervals after the note's
+ * trig and hit k has not played (ot_emu: the hits land on those frames; stock's own count of hits to come,
+ * 0x46c7fa20[t], is not usable here -- at the hits' frames it already holds other values). Each hit plays the note
+ * again (no slide, the step's accent; the step's locks still apply), gated at GATE's share of its 1/N; the last hit
+ * keeps the note's ties and slide hold. */
+static uint8_t rt_left[8] = {0}, rt_acc[8] = {0}, rt_n[8] = {0};
+static uint32_t rt_gl[8] = {0}, rt_end[8] = {0}, rt_t0[8] = {0}, rt_iv[8] = {0};
+uint32_t ot_retrigs = 0;
+static uint32_t rt_arm(unsigned track, const struct ot_qn *e) {   /* a sequencer note starts: its first hit's gate */
+    unsigned n = e->cnt;
+    rt_left[track] = 0;
+    nt_own[track] = ot_gate_samples(e->gate, e->sl);
+    if (n < 2) return e->gl;
+    uint32_t iv = e->sl / n, g = ot_gate_samples(e->gate, iv), tail = (n - 1u) * iv;
+    if (!g) g = 1;
+    rt_left[track] = (uint8_t)(n - 1u); rt_n[track] = (uint8_t)n; rt_gl[track] = g; rt_t0[track] = ot_frames; rt_iv[track] = iv;
+    rt_end[track] = e->gl > tail + g ? e->gl - tail : g;
+    nt_own[track] = tail + g;
+    return g;
+}
+static unsigned rt_hit(unsigned track) {   /* this flag is the note's next Trig Count hit (or a later one) */
+    if (!rt_left[track] || !rt_iv[track]) return 0;
+    uint32_t k = ((ot_frames - rt_t0[track]) * 16u + rt_iv[track] / 2u) / rt_iv[track];
+    if (k < (uint32_t)(rt_n[track] - rt_left[track]) || k >= rt_n[track]) return 0;
+    rt_left[track] = (uint8_t)(rt_n[track] - 1u - k);
+    return 1;
+}
 static int32_t xt_rem[8] = {0};
 static uint32_t xt_frame[8] = {0};
 static uint8_t xt_have[8] = {0};
@@ -719,7 +774,7 @@ static void tie_xfer(unsigned track, const volatile uint8_t *part, uintptr_t trk
     while (k < len && !step_bit(trk, 0x00, k) && (step_bit(trk, 0x08, k) | step_bit(trk, 0x10, k))) ++k;
     unsigned hold = k < len && step_bit(trk, 0x00, k) && step_bit(trk, 0x48, k);
     unsigned g = *knob((volatile uint8_t *)part, track, OT_GATE);
-    int32_t nr = !k ? b - (int32_t)nt_sl[track] + (int32_t)ot_gate_samples(nt_gate[track], nt_sl[track])
+    int32_t nr = !k ? b - (int32_t)nt_sl[track] + (int32_t)nt_own[track]
                : hold ? b + (int32_t)((k + 1) * sl) : b + (int32_t)((k - 1) * sl + ot_gate_samples(g, sl));
     if (nr > old_rem - 16 && nr < old_rem + 16) return;
     xt_rem[track] = nr; xt_frame[track] = ot_frames; xt_have[track] = 1;
@@ -775,7 +830,8 @@ void ot_note(unsigned track) {
     gl = gl < 1 ? 1 : gl > 0x7ffffeu ? 0x7ffffeu : gl;
     unsigned acc = U8(trk + 0x59 + 32u * s + OT_ACC);      /* MT27: the step's ACC p-lock (0xff: none) */
     struct ot_qn e = {gl, sl, (uint8_t)s, (uint8_t)step_bit(trk, 0x48, s), qcall[track], (uint8_t)(acc > 127 ? 0 : acc),
-                      (uint8_t)len, (uint8_t)(s + count >= len), (uint8_t)gate};   /* toend: its ties reach the last step */
+                      (uint8_t)len, (uint8_t)(s + count >= len), (uint8_t)gate,   /* toend: its ties reach the last step */
+                      (uint8_t)((U8(trk + 0x89a + 2u * s) >> 5) + 1u)};   /* Trig Count: the trig word's bits 15-13, + 1 */
     unsigned k = qn[track];
     if (k && q[track][k - 1].step == s && q[track][k - 1].call == qcall[track]) q[track][k - 1] = e;   /* the same call again */
     else {
@@ -800,7 +856,12 @@ static struct ot_live live[8] = {{0, 0, 0, 0, 0, 0, 0, 0, 0}};
  * first live note after boot comes while they are still arriving: it waits for them (~30 ms). */
 static uint32_t core_frames[2] = {0, 0};
 static unsigned dsp_ready(unsigned t) {
+#ifdef OT303_MIXED
+    const uint32_t yl = t >= 4 ? ot_ylen_l : ot_ylen;
+    return core_frames[t >= 4] >= 2u * ((yl + OT_CHUNK - 1u) / OT_CHUNK) + 4u;
+#else
     return core_frames[t >= 4] >= 2u * ((ot_ylen + OT_CHUNK - 1u) / OT_CHUNK) + 4u;
+#endif
 }
 uint32_t ot_live_reqs = 0, ot_live_notes = 0, ot_live_rels = 0, ot_oneshots = 0;
 static const uint32_t live_rets[6] = {0x40044770u, 0x4004fcc6u, 0x40043d7au, 0x4000e568u, 0x4004f9f2u, 0x4004fb36u};
@@ -822,7 +883,11 @@ void ot_live_req(uint32_t ret, unsigned t, unsigned cmd) {
 #define CHROM_MIDI_RET 0x4005014au
 static unsigned chrom_abs(unsigned raw) {
     unsigned n = 12u + (raw - 4u) / 5u;
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+    return ot_ptch_top(n);
+#else
     return n > OT_PTCH_MAX ? OT_PTCH_MAX : n;
+#endif
 }
 int ot_live_chrom(unsigned t, unsigned raw, uint32_t ret) {
     if (t >= 8 || !signed_track(part_base(), t)) return 0;
@@ -865,7 +930,11 @@ unsigned ot_rec_pitch(unsigned t, int raw) {
     if (t >= 8 || !signed_track(part_base(), t)) return (unsigned)raw;
     int semis = (raw - 64) / 5;
     int v = (int)*knob(part_base(), t, OT_PTCH) + semis;
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+    return v < 0 ? 0u : ot_ptch_top((unsigned)v);
+#else
     return (unsigned)(v < 0 ? 0 : v > (int)OT_PTCH_MAX ? (int)OT_PTCH_MAX : v);
+#endif
 }
 /* the chromatic key recorded live (0x4004fd0c): the lock it plays (absolute from the trig keys) */
 unsigned ot_rec_chrom_pitch(unsigned t, int raw, uint32_t ret) {
@@ -985,13 +1054,13 @@ static unsigned yields(unsigned t) {
  * a step before the boundary, and the carrier yielded. Such a track forgets its pair, as PLAY and a load leave it:
  * rank 0 until its first trig here writes the pair. Only a BLKPYRAMD with another on its core (a Part apply writes
  * every pair at once, one BLKPYRAMD a core; the stale one yielded to the other until now, so nothing of it sounds). */
-static uint16_t eng_seen = 0xffffu;
+uint16_t ot_eng_seen = 0xffffu;             /* (machine.s ot_render reads it) */
 uint32_t ot_stale_pairs = 0;
 static void forget_stale(void) {
     unsigned e = (unsigned)U8(0x80000002u) << 8 | U8(0x80000003u);
-    if (e == eng_seen) return;
-    unsigned was = eng_seen;
-    eng_seen = (uint16_t)e;
+    if (e == ot_eng_seen) return;
+    unsigned was = ot_eng_seen;
+    ot_eng_seen = (uint16_t)e;
     if (was == 0xffffu) return;
     for (unsigned t = 0; t < 8; ++t) {
         if (((unsigned)U8(0x8000182au + t) << 8 | U8(0x80001832u + t)) != e || !signed_track(play_part(t), t)) continue;
@@ -1011,7 +1080,7 @@ uint32_t ot_handovers = 0, ot_yields = 0;
  * as FLEX, also under NEIGHBOR / THRU / STATIC, whose voice only starts at that trig: the RC2 report's blip, a bit of the
  * FLEX sample, often a short fast loop. So a track that rendered as an OT-303 renders stock's idle record (0x400047f0's,
  * written here: its entry is ot_idle_hook) until its next trig flag, and while it yields the voice (below). */
-static uint8_t was_ot[8] = {0};
+uint8_t ot_was_ot[8] = {0};                 /* (machine.s ot_render reads it) */
 uint32_t ot_quiet_frames = 0;
 static int render_idle(unsigned start, unsigned end) {
     volatile uint32_t *c = (volatile uint32_t *)(uintptr_t)U32(0x80001c80u);
@@ -1021,13 +1090,14 @@ static int render_idle(unsigned start, unsigned end) {
     U32(0x80001c80u) = (uint32_t)(uintptr_t)c;
     return 0;
 }
-int ot_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
+/* the renderer, after machine.s ot_render's front (which passes the plain FLEX case to stock's renderer directly) */
+int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) {
     forget_stale();
     const volatile uint8_t *pp = track < 8 ? play_part(track) : 0;
     if (track >= 8 || !signed_track(pp, track)) {
-        if (track < 8 && was_ot[track]) {
+        if (track < 8 && ot_was_ot[track]) {
             if (!(U8(0x46104d0cu + track) & 16)) { if (end == 16) ++ot_quiet_frames; return render_idle(start, end); }
-            was_ot[track] = 0;                           /* its trig: stock's new voice */
+            ot_was_ot[track] = 0;                           /* its trig: stock's new voice */
         }
         return ((int (*)(unsigned, unsigned, unsigned, unsigned))FLEX_RENDER)(track, ping, start, end);
     }
@@ -1036,10 +1106,10 @@ int ot_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
          * first trig has the voice): quiet too -- the idle record is no OT-303 record either, so the DSP frees the
          * voice at it as at a FLEX one (host.asm sg_sig / sg_stock); a yielding track's own trig moves its pair, and
          * the branch above takes it then */
-        if (was_ot[track]) { if (end == 16) ++ot_quiet_frames; return render_idle(start, end); }
+        if (ot_was_ot[track]) { if (end == 16) ++ot_quiet_frames; return render_idle(start, end); }
         return ((int (*)(unsigned, unsigned, unsigned, unsigned))FLEX_RENDER)(track, ping, start, end);
     }
-    was_ot[track] = 1;
+    ot_was_ot[track] = 1;
     ++ot_render_calls;
     volatile uint32_t *cursor = (volatile uint32_t *)(uintptr_t)U32(0x80001c80u);
     volatile uint16_t *fp = (volatile uint16_t *)(uintptr_t)U32(0x800062a8u);
@@ -1058,6 +1128,10 @@ int ot_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
         own_cur[core] = (uint8_t)track;
         uint8_t p[12];
         for (unsigned k = 0; k < 12; ++k) p[k] = k < 6 ? (uint8_t)(fp[k] >> 8) : (uint8_t)knob_now(track, k);
+        /* PTCH rounded, not truncated (2026-12-11): stock's slew (0x4000d63c, 1/16 a frame) stalls a few 1/256 short
+         * of a higher target and snaps only 160 frames after the editor's last detent (0x400551ec), so a turn up
+         * played the semitone below for ~58 ms, and turning on at the top (C6) kept playing B5 under a C6 display */
+        { unsigned r = ((unsigned)fp[OT_PTCH] + 0x80u) >> 8; p[OT_PTCH] = (uint8_t)(r > 255u ? 255u : r); }
         /* the packer's fixed slot, not this call's cursor (the first call can still be stock FLEX) */
         volatile uint32_t *record = (volatile uint32_t *)(uintptr_t)(0x80001c90u + (ping & 1) * 0xa80u + 336u * track);
         unsigned ev = 0; uint32_t gl = 0;
@@ -1089,7 +1163,11 @@ int ot_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
             struct ot_qn e;
             if ((flag & 16) && !(flag & 0x20)) (void)take(track, &e);   /* a sequencer START merged into this frame */
             int32_t pt = live[track].abs ? (int32_t)live[track].note : (int32_t)p[OT_PTCH] + live[track].semis;
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+            pt = pt < 0 ? 0 : (int32_t)ot_ptch_top((unsigned)pt);   /* above C6: folds by octaves */
+#else
             pt = pt < 0 ? 0 : pt > (int32_t)OT_PTCH_MAX ? (int32_t)OT_PTCH_MAX : pt;
+#endif
             p[OT_PTCH] = (uint8_t)pt;
             p[OT_ACC] = (uint8_t)(live[track].vacc ? acc_scale : acc_lane != acc_scale ? acc_amount(acc_lane, acc_scale) : 0u);
             live[track].pending = 0; live[track].armed = 0; live[track].release = 0; live[track].sounding = 1; live[track].ptch = (uint8_t)pt;
@@ -1109,18 +1187,32 @@ int ot_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
              * a second). Notes played live (track keys, MIDI) do not sound yet. */
             struct ot_qn e;
             unsigned qd = qn[track];
+            if (rt_hit(track)) {                             /* a Trig Count hit (rt_arm): the queue is left alone */
+#ifdef KYOTI_MM_GATE
+                if (drop) ++ot_mm_drops; else
+#endif
+                {
+                    ++ot_retrigs;
+                    ev = OT_EV_NOTE;
+                    gl = rt_left[track] ? rt_gl[track] : rt_end[track];
+                    p[OT_ACC] = rt_acc[track];
+                    live[track].sounding = 0;
+                }
+                trace(2, track, 0xfd, (unsigned)U8(0x46104d0cu + track) << 8 | qd);
+            } else
 #ifdef KYOTI_MM_GATE
             if (drop) {
-                if (take(track, &e)) ++ot_mm_drops;          /* consumed unplayed: trigs and notes stay paired */
+                if (take(track, &e)) { ++ot_mm_drops; (void)rt_arm(track, &e); }   /* consumed unplayed: trigs and notes stay paired */
             } else
 #endif
             if (take(track, &e)) {
                 ++ot_trigs;
                 ev = OT_EV_NOTE | (e.slide ? OT_EV_SLIDE : 0);
-                gl = e.gl;
+                gl = rt_arm(track, &e);
                 nt_frame[track] = ot_frames; nt_step[track] = e.step; nt_len[track] = e.len; nt_sl[track] = e.sl;
-                nt_toend[track] = e.toend; nt_ptch[track] = p[OT_PTCH]; nt_gate[track] = e.gate; xt_have[track] = 0;
+                nt_toend[track] = e.toend; nt_ptch[track] = p[OT_PTCH]; xt_have[track] = 0;
                 p[OT_ACC] = (uint8_t)acc_amount(e.acc, acc_scale);
+                rt_acc[track] = p[OT_ACC];
                 live[track].sounding = 0;                    /* a sequencer note takes the voice */
                 trace(2, track, e.step, (unsigned)U8(0x46104d0cu + track) << 8 | qd);
             } else {
@@ -1167,6 +1259,9 @@ int ot_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
         unsigned env_q8 = fp[OT_ENV] > 0x7f00u ? 0x7f00u : fp[OT_ENV];
         cut_q8 = coarse_glide(&cg[track][0], *knob(pb, track, OT_CUT), cut_q8, ev);
         env_q8 = coarse_glide(&cg[track][1], *knob(pb, track, OT_ENV), env_q8, ev);
+#ifdef OT303_MIXED
+        ot_lite_now = track >= 4;                       /* the A/B test image: tracks 5-8 (payload A) the lite voice */
+#endif
         ot_record(record, &voice[track], p, ev, gl, cut_q8, env_q8);
     }
     U32(0x80001c80u) = (uint32_t)(uintptr_t)(cursor + 4 + 2 * n);

@@ -90,12 +90,14 @@ int main(int argc, char** argv) {
     // lines at the end (a profiling aid; the checks below do not use it)
     const char* pcprof = std::getenv("OT_PCPROF");
     std::map<uint32_t, std::pair<uint64_t, uint64_t>> prof;
+    bool oscTrace = false; uint32_t ZOSC = 0, PPY = 0; std::vector<int32_t> dspOsc, twinOsc;   // (OT_TRACEF: a diagnostic)
     auto run = [&](uint64_t& cyc) -> uint32_t {
         dsp.setPC(STUB);
         cyc = 0; unsigned steps = 0;
         for (;;) {
             uint32_t pc = dsp.getPC().toWord();
             if (pc == STUB + 2 || pc == cont) break;
+            if (oscTrace && pc == ZOSC) { dspOsc.push_back(sx(mem.get(MemArea_Y, PPY))); dspOsc.push_back(sx(mem.get(MemArea_Y, PPY + 7))); }
             if (steps++ > 3000000) { std::printf("call %ld: runaway (pc %06x)\n", calls, pc); std::exit(1); }
             uint64_t c0 = dsp.getInstructionCounter();
             uint32_t cy = dsp.calcOpcodeCycles(pc);
@@ -208,10 +210,11 @@ int main(int argc, char** argv) {
                        {'N', 70, false, false}, {'T', 0, false, false}, {'N', 60, true, true}, {'N', 65, true, false},
                        {'N', 53, false, false}, {'N', 60, false, true}, {'T', 0, false, false}, {'R', 0, false, false}};
     const long STEPS = 4999;
+    static const int PSHIFT = std::getenv("OT_PSHIFT") ? std::atoi(std::getenv("OT_PSHIFT")) : 0;
     auto knobs = [&](const St* L, long f, int step, uint8_t k[12]) {
         long ph = f % 6000; int tri = int(ph < 3000 ? ph * 127 / 3000 : (6000 - ph) * 127 / 3000);
         const St& s = L[step & 15];
-        k[OT_PTCH] = uint8_t(s.kind == 'N' ? s.ptch : 64);
+        k[OT_PTCH] = uint8_t((s.kind == 'N' ? s.ptch : 64) - PSHIFT);  // OT_PSHIFT: the lines transposed down (cycle studies)
         k[OT_CUT] = uint8_t(tri);
         k[OT_RES] = uint8_t(40 + (f / 700) % 88);
         k[OT_ENV] = uint8_t((f / 450) % 128);
@@ -353,13 +356,15 @@ int main(int argc, char** argv) {
             unsigned ev = isA ? evA : isB ? evB : 0; uint32_t gl = isA ? glA : glB; int off = isA ? offA : isB ? offB : int((f * 3) % 16);
             const uint8_t* k = isA ? kA : kB;
             if (old) ev = 0;                                                // the old record's bits are not read
+            {   static const long TF = std::getenv("OT_TRACEF") ? std::atol(std::getenv("OT_TRACEF")) : -1;
+                oscTrace = f == TF && want == VOICE; if (oscTrace) { ZOSC = sym("zosc"); PPY = sym("PP"); dspOsc.clear(); twinOsc.clear(); e.dbgIn = &twinOsc; } else e.dbgIn = nullptr; }
             seam(t, sig, ev & 1, off, want);
             if (!voice) continue;
             (isA ? aFrames : bFrames)++;
             if (isB && takeover < 0) takeover = f;
             const ot_voice& vv = isA ? va : vb;                              // MT20: the eased resonance words, as sent
             const ot_cont& c = vv.c;                                         // MT24: made with CUT / ENV's fraction
-            e.CS = c.cs; e.ES8T = c.es8; e.RS = vv.rs; e.BG = vv.bg; e.SQ = c.sq != 0;
+            e.CS = c.cs; e.ES8T = c.es8; e.RS = vv.rs; e.BG = vv.bg; e.SQ = c.sq != 0; e.S70H = c.sq;             // (the SQ word is the square's S70H)
             { uint32_t u = rec[2 + 4]; e.SC = sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); }      // the record's level and
             // drive (the new voice trades them over a few frames crossing VOL 64 / 65; else vv.sc and c.gd8)
             e.W1 = c.w1; e.W2 = c.w2; e.W3 = c.w3; e.AG_8 = vv.ag_8;
@@ -367,7 +372,15 @@ int main(int argc, char** argv) {
             // (the new voice's accent sweep capacitor moves it; else c.l0_16)
             e.RC1 = c.rc1;                                                  // MT10: from RES and VOL, every frame
             { uint32_t u = rec[2 + 11]; e.GD8 = sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); }
-            ot_note n{}; if (ev & 1) ot_params_note(k, &n);
+            // the note's words and gate as the record carries them (the DSP's): record.c may change both (the lite voice's
+            // C6 fold and one-cycle minimum gate), so they are not made again from the host's knobs here
+            auto rw = [&](int i) { uint32_t u = rec[i]; return sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); };
+            ot_note n{}; long recGl = 0;
+            if (ev & 1) {
+                n.c_meg = rw(16); n.ag8 = rw(17); n.agf = rw(18); n.k8_on = rw(19); n.m_amp_off = rw(20);
+                recGl = long(uint32_t(rw(21)) & 0xffffff); n.m_amp_on = rw(22); n.inc_t = rw(23); n.m48h = rw(24); n.m48l = rw(25); n.amp2 = rw(26);
+            }
+            (void)k; (void)gl;
             long trg = (ev & 1) ? off : BIG;
             if (ev & OT_EV_OFF) { evc = 0; releases++; }
             bool gateEnded = false;
@@ -382,7 +395,7 @@ int main(int argc, char** argv) {
                 if (trg == 0) {
                     boundary = true;
                     trg = BIG; notesHeard++;
-                    e.C_MEG = n.c_meg; e.AG8 = n.ag8; e.AGF = n.agf != 0; e.K8 = n.k8_on; moff = n.m_amp_off; evc = long(gl);
+                    e.C_MEG = n.c_meg; e.AG8 = n.ag8; e.AGF = n.agf != 0; e.K8 = n.k8_on; moff = n.m_amp_off; evc = recGl;
                     e.INC_T = n.inc_t;
                     if ((ev & 2) && half) slidesHeard++;
                     else {
@@ -393,12 +406,22 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (boundary) e.call();
+                static const long TRACEF = std::getenv("OT_TRACEF") ? std::atol(std::getenv("OT_TRACEF")) : -1;
+                if (f == TRACEF)                    // (a diagnostic) the twin's oscillator path, per sample
+                    std::printf("  trace j %2d call %d P %06x INC2 %06x cls %d edge %d edgeWrp %d qsq %d S70H %06x sqHi %06x sqLo %06x\n", j, int(boundary),
+                                unsigned(e.P) & 0xffffff, unsigned(e.INC2) & 0xffffff, int(e.cls), int(e.edge), int(e.edgeWrp), int(e.qsq),
+                                unsigned(e.S70H) & 0xffffff, unsigned(e.sqHi) & 0xffffff, unsigned(e.sqLo) & 0xffffff);
                 e.tick(); evc--; trg--;
                 int32_t want = e.outW;
                 int32_t l = gx(2 * j), r = gx(2 * j + 1);
                 if (l != want || r != want) {
                     std::printf("MISMATCH frame %ld track $%02x sample %ld: dsp L %06x R %06x want %06x\n", f, t, sample,
                                 l & 0xffffff, r & 0xffffff, want & 0xffffff);
+                    if (oscTrace)
+                        for (size_t i = 0; i < std::max(dspOsc.size(), twinOsc.size()); i++)
+                            std::printf("   osc %2zu dsp %06x twin %06x%s\n", i, i < dspOsc.size() ? unsigned(dspOsc[i]) & 0xffffff : 0u,
+                                        i < twinOsc.size() ? unsigned(twinOsc[i]) & 0xffffff : 0u,
+                                        i < dspOsc.size() && i < twinOsc.size() && dspOsc[i] != twinOsc[i] ? "  <--" : "");
                     {   // the control state, DSP vs twin
                         auto X = [&](const char* n) { return gx(sym(n)) & 0xffffff; };
                         auto W = [](int32_t v) { return unsigned(v) & 0xffffffu; };
@@ -417,11 +440,30 @@ int main(int argc, char** argv) {
                 wav.push_back(float(l) / 8388608.0f);
                 sample++;
             }
+            if (std::getenv("OT_DBGST")) {          // (a diagnostic) the phase and the ladder's states, DSP vs twin, each frame
+                static bool said = false;
+                int32_t ph = gyy(sym("PH"));
+                bool ladder = false;
+                for (int b = 0; b < 2 && !ladder; b++)
+                    ladder = gyy(sym("PP") + 7 * b + 3) == e.Y1 && gyy(sym("PP") + 7 * b + 4) == e.Y2 && gyy(sym("PP") + 7 * b + 5) == e.Y3 && gyy(sym("PP") + 7 * b + 6) == e.Y4;
+                if (!said && (ph != e.P || !ladder)) {
+                    said = true;
+                    std::printf("  DIVERGE frame %ld track $%02x: PH %06x/%06x ladder %s | INC2 %06x S70H %06x cls %d edge %d edgeWrp %d qsq %d BCLS %06x\n", f, t,
+                                unsigned(ph) & 0xffffff, unsigned(e.P) & 0xffffff, ladder ? "same" : "differs", unsigned(e.INC2) & 0xffffff,
+                                unsigned(e.S70H) & 0xffffff, int(e.cls), int(e.edge), int(e.edgeWrp), int(e.qsq), unsigned(gx(sym("BCLS"))) & 0xffffff);
+                    for (int b = 0; b < 2; b++) { std::printf("   bank %d:", b); for (int i = 0; i < 7; i++) std::printf(" %06x", unsigned(gyy(sym("PP") + 7 * b + i)) & 0xffffff); std::printf("\n"); }
+                    std::printf("   twin: fbx %06x fby %06x Y %06x %06x %06x %06x\n", unsigned(e.fbx) & 0xffffff, unsigned(e.fby) & 0xffffff,
+                                unsigned(e.Y1) & 0xffffff, unsigned(e.Y2) & 0xffffff, unsigned(e.Y3) & 0xffffff, unsigned(e.Y4) & 0xffffff);
+                }
+            }
             uint64_t cy = lastVoiceCyc;
             if (c.sq) { sqCyc += cy; sqN++; } else { sawCyc += cy; sawN++; }
             if (ev & 1) (c.sq ? evWorst : evSawWorst) = std::max(c.sq ? evWorst : evSawWorst, cy);
             else if (gateEnded && !c.sq) offSawWorst = std::max(offSawWorst, cy);
             else if (!gateEnded) (c.sq ? sqWorst : sawWorst) = std::max(c.sq ? sqWorst : sawWorst, cy);
+            if (std::getenv("OT_WORST") && !(ev & 1) && !gateEnded && cy / 16.0 > std::atof(std::getenv("OT_WORST")))   // (cycle studies)
+                std::printf("  worst? frame %ld sq %d cyc/sample %.1f calls? INC2 %06x P %06x cls %d lin %d ev %u\n", f, int(c.sq), cy / 16.0,
+                            unsigned(e.INC2) & 0xffffff, unsigned(e.P) & 0xffffff, int(e.cls), int(e.edge), ev);
             if ((mem.get(MemArea_X, sym("OWN")) & 0xffffff) != own || gx(sym("LIVE")) != live) {
                 std::printf("frame %ld track $%02x: OWN %06x LIVE %d, the model says %06x %d\n", f, t,
                             mem.get(MemArea_X, sym("OWN")) & 0xffffff, gx(sym("LIVE")), own, live);

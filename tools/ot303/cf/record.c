@@ -6,6 +6,19 @@
 #include "record.h"
 #include "body_tables.h"
 extern uint32_t ot_body_res_q8, ot_body_acc_q8;
+#ifdef OT303_MIXED
+unsigned ot_lite_now = 0;                                 /* the A/B test image: this track's voice is the lite one */
+#define LITE_REC (ot_lite_now)
+#elif defined(OT303_LITE)
+#define LITE_REC 1u
+#else
+#define LITE_REC 0u
+#endif
+#ifdef OT303_R4F
+#define R4_REC 1u                                         /* round 4 on the 4x voice too (WIP) */
+#else
+#define R4_REC (LITE_REC)
+#endif
 
 ot_w ot_ease(ot_w s, ot_w t) {
     int32_t d = t - s;
@@ -56,13 +69,21 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     /* the resonance guard: in the CUT extension, the RES knob's span above OT_RES_EASE_KNOB eases toward it as CUT
      * rises (x1 at the knee .. x OT_RES_EASE_MIN at CUT 127); RES up to OT_RES_EASE_KNOB and CUT up to the knee as
      * they are */
+#if !defined(OT303_NO_RESGUARD) || defined(OT303_MIXED)   /* listening switch: the guard left out (the lite voice's) */
+#if defined(OT303_NO_RESGUARD)
+    if (!ot_lite_now && cut_knob > OT_CUT_KNEE_Q8 && (k_in[OT_RES] & 127) > OT_RES_EASE_KNOB) {
+#else
     if (cut_knob > OT_CUT_KNEE_Q8 && (k_in[OT_RES] & 127) > OT_RES_EASE_KNOB) {
+#endif
         uint32_t base = OT_RES_TAPER_Q8[OT_RES_EASE_KNOB];
         uint32_t f = ((uint32_t)(cut_knob - OT_CUT_KNEE_Q8) << 16) / (127u * 256u - OT_CUT_KNEE_Q8);   /* 0 .. 1, Q16 */
         if (f > 65536u) f = 65536u;
         uint32_t m = 65536u - (((65536u - OT_RES_EASE_MIN_Q16) * f) >> 16);
         rq8 = base + (((rq8 - base) * m) >> 16);
     }
+#else
+    (void)cut_knob;
+#endif
     uint8_t k[12];
     for (unsigned i = 0; i < 12; ++i) k[i] = k_in[i];
     k[OT_RES] = (uint8_t)((rq8 + 128) >> 8);
@@ -72,15 +93,43 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     uint32_t aq8 = OT_ACC_TAPER_Q8[k_in[OT_ACC] & 127];
     k[OT_ACC] = (uint8_t)(aq8 ? ((aq8 + 128) >> 8 ? (aq8 + 128) >> 8 : 1) : 0);
     ot_body_acc_q8 = aq8;
-    unsigned same = v->have != 0 && v->cut_q8 == cut_q8 && v->env_q8 == env_q8;
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+    /* the lite voice (2026-12-11, the author): the range ends at C6, a PTCH above it folds down by octaves (every note
+     * up to C6 exactly as before); and a note's gate holds at least one cycle of its oscillator, so a short gate cannot
+     * end before the cycle's edge arrives (the oscillator runs free: low notes with short gates went near silent on
+     * some trigs). 2^22 / inc_t = one cycle in samples (TUNE included); a held or longer gate is left alone. */
+    if (LITE_REC) k[OT_PTCH] = (uint8_t)ot_ptch_top(k[OT_PTCH]);
+#endif
+    struct ot_note n;
+    if (ev & OT_EV_NOTE) {
+        ot_params_note(k, &n);
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+        if (LITE_REC && gl < OT_GL_HELD && n.inc_t > 0) {
+            const uint32_t cyc = ((1u << 22) + (uint32_t)n.inc_t - 1u) / (uint32_t)n.inc_t;
+            if (gl < cyc) gl = cyc;
+        }
+#endif
+    }
+    unsigned same = v->have != 0 && v->cut_q8 == cut_q8 && v->env_q8 == env_q8, pitch = 0;
     for (unsigned i = 0; i < 12; ++i)
-        if (v->k[i] != k[i]) { if (OT_CONT_KNOBS & (1u << i)) same = 0; v->k[i] = k[i]; }
+        if (v->k[i] != k[i]) {
+            if (OT_CONT_KNOBS & (1u << i)) same = 0;
+            if (i == OT_PTCH || i == OT_TUNE) pitch = 1;
+            v->k[i] = k[i];
+        }
+    (void)pitch;
     v->cut_q8 = cut_q8; v->env_q8 = env_q8;
     if (!same) {
         ot_params_cont_q8(k, cut_q8, env_q8, &v->c);
+#if defined(OT303_LITE) || defined(OT303_MIXED) || defined(OT303_R4F)
+        if (R4_REC) ot_params_lite_pitch(k, k_in[OT_RES], &v->c, LITE_REC);   /* (round 4: the words that follow the note) */
+#endif
         if (!v->have) { v->rs = v->c.rs; v->bg = v->c.bg; v->ag_8 = v->c.ag_8; v->sc = v->c.sc; }
         v->have = 1;
     }
+#if defined(OT303_LITE) || defined(OT303_MIXED) || defined(OT303_R4F)
+    else if (R4_REC && pitch) ot_params_lite_pitch(k, k_in[OT_RES], &v->c, LITE_REC);
+#endif
     const struct ot_cont *c = &v->c;
     /* MT20: RES steps (and locks) ease in instead of jumping at the frame: each word moves 1/6 of
      * the way a frame (tau ~2 ms; the engine glides the cutoff and env amount itself, per sample) */
@@ -160,20 +209,26 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     rec[1] = 0x09090000u | (ev & 7u);
     for (unsigned i = 0; i < 14; ++i) rec[2 + i] = pk(cw[i]);
     if (ev & OT_EV_NOTE) {
-        struct ot_note n;
-        ot_params_note(k, &n);
         const ot_w nw[11] = {n.c_meg, n.ag8, n.agf, n.k8_on, n.m_amp_off, (ot_w)gl, n.m_amp_on, n.inc_t, n.m48h, n.m48l, n.amp2};
         for (unsigned i = 0; i < 11; ++i) rec[16 + i] = pk(nw[i]);
     } else {
         for (unsigned i = 0; i < 11; ++i) rec[16 + i] = 0;
     }
-    uint32_t off = v->chunk * OT_CHUNK, cnt = ot_ylen - off;
+#ifdef OT303_MIXED
+    const uint32_t ylen = ot_lite_now ? ot_ylen_l : ot_ylen, ybeg = ot_lite_now ? ot_ybeg_l : ot_ybeg;
+    const uint32_t *ytab = ot_lite_now ? ot_ytab_pk_l : ot_ytab_pk;
+#else
+#define ylen ot_ylen
+#define ybeg ot_ybeg
+#define ytab ot_ytab_pk
+#endif
+    uint32_t off = v->chunk * OT_CHUNK, cnt = ylen - off;
     if (cnt > OT_CHUNK) cnt = OT_CHUNK;
-    rec[27] = pk((ot_w)(ot_ybeg + off));
+    rec[27] = pk((ot_w)(ybeg + off));
     rec[28] = pk((ot_w)cnt);
-    const uint32_t *src = &ot_ytab_pk[off];             /* packed at build time: a plain copy */
+    const uint32_t *src = &ytab[off];                   /* packed at build time: a plain copy */
     volatile uint32_t *dst = &rec[29];
     for (uint32_t i = cnt; i; --i) *dst++ = *src++;
     for (uint32_t i = OT_CHUNK - cnt; i; --i) *dst++ = 0;
-    v->chunk = off + cnt >= ot_ylen ? 0 : v->chunk + 1;
+    v->chunk = off + cnt >= ylen ? 0 : v->chunk + 1;
 }

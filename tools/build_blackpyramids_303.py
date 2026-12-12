@@ -174,8 +174,7 @@ def build_cf():
     for src in (CF / "control.c", CF / "record.c", CF / "params.c", WORK / "ytab.c"):
         objs.append(str(WORK / (src.stem + ".o")))
         mm = [] if MM_KEYMASK is None else ["-DKYOTI_MM_GATE=1", f"-DKYOTI_MM_KEYMASK=0x{MM_KEYMASK:x}u"]
-        if hwprobe_image.LITE:                          # the lite voice (WIP): the 4-sample coefficients (params.c)
-            mm.append("-DOT303_LITE")
+        mm += hwprobe_image.CF_DEFS                     # the lite voice (WIP) and its listening switches (params.c, record.c)
         run("m68k-elf-gcc", *CFLAGS, *mm, f"-I{CF}", "-c", str(src), "-o", objs[-1])
     run("m68k-elf-as", "-mcpu=5407", "-o", str(WORK / "machine.o"), str(CF / "machine.s"))
     (WORK / "runtime.ld").write_text(f"""SECTIONS {{

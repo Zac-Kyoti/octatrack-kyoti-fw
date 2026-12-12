@@ -6,6 +6,11 @@ parks a BlackPyramids idea adds it here (one line + where the detail lives); any
 to "Done / dropped". Nothing here is scheduled until the author says so. **Sound** = changes how BP sounds: the
 author decides by ear (A/B pack, at most 10 comparisons).
 
+**The heavy (4x) voice as a studio build, later** (the lite voice becomes the main final): reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md
+lists what the lite voice work found that should carry over (faster pitch-following attack, no resonance guard, the
+square fixes, blend loudness, the top-note tamer, the low-note minimum gate, the C6 range, Trig Count) and what must
+not (the lite voice's cycle savings; an oscillator restart).
+
 ## Sound / voice (all need the author's ear)
 
 1. **Clean-VOL knee**: linear to about -3 / -1 dBFS, then tanh. Clean VOL still clips 2-4 % of samples on accents
@@ -20,6 +25,16 @@ author decides by ear (A/B pack, at most 10 comparisons).
 6. **Low-CUT resonance vs OCTA303**: the 350 Hz loop high-pass finding predates the 2026-10-21 recalibration (loop
    now 55 Hz); re-measure before acting. (OCTA303's fs/4 whistle is its own fault.) Memory octa303 comparison.
 
+32. **The 4x voice's square at C8 still aliases a little** (round 4, 2026-12-09): with OT303_R4F's falling-edge fix the
+   4x square is -45..-54 dB up to C7 but -23 dB at C8 (CUT 90: -10); the lite voice reaches -50 there through its
+   per-note edge slope (the record's SQ word). The 4x engine reads S70 as a builder constant: a per-note S70 needs the
+   same SQ-word route. NOTES "round 4". Moot: the author caps the heavy voice at C6 too (2026-12-11, heavy roadmap A8);
+   close at the promotion.
+33. **Blends at RES 0 sit 0.3-0.7 phon above the saw** (twin, ISO 532-1): round 4's blend gain only raises the quiet
+   side (RES 32+). Not asked for. NOTES "round 4".
+34. **One extreme still clips inside the lite ladder**: C8, CUT 127, RES 127, square (126 samples; LITE3 4,806). A
+   stronger tamer (TOP_PRE_DB) would end it. NOTES "round 4".
+
 ## Behaviour / UI
 
 7. **Ties across a DIRECT JUMP landing and Clyps loads**: "possible future enhancement" (author, 2026-11-20).
@@ -30,8 +45,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
 11. **Plain PTCH knob may skip detents** (ot_emu: 3 detents from rest gave +2). Never checked on the unit.
     NOTES 2026-10-14.
 30. **Trig Count is ignored** (the author, 2026-12-06): a BLKPYRAMD trig plays once whatever its Trig Count; it
-    should retrigger like stock tracks. Not investigated. The count lives in the trig word `TRAC + 0x89a + (s-1)*2`,
+    should retrigger like stock tracks. The count lives in the trig word `TRAC + 0x89a + (s-1)*2`,
     bits 15-13 = count-1 (file copy one byte earlier, `+0x899`): NOTES Session 90 continued.
+    **2026-12-10: FIXED in bp-opt (WIP, uncommitted, not flashed)**: control.c rt_arm / rt_hit, ot_emu
+    tools/ot303/verify_trig_count.py ALL GOOD. NOTES "Trig Count on BLKPYRAMD tracks". Blocks the lite promotion (author).
 
 ## Bugs / robustness
 
@@ -94,6 +111,22 @@ author decides by ear (A/B pack, at most 10 comparisons).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 
+35. **The lite voice's top octave costs more than its middle**: bench lines transposed to C7-C8 (OT_PSHIFT=-20):
+   square 342 average, worst plain frame 403, note 411 cycles a sample (middle lines 299 / 336 / 357); saw 301 / 344.
+   Round 4 fixed the classifier there (L > 1 was limited: square wraps missed), so LITE3's own top-octave figure is not
+   comparable. Load-tested 2026-12-10 (BC_LITE4, core 0, 8 DJ EQ, a long session with many C8 notes): bears the load;
+   the author heard one or two isolated, quiet cracks, barely noticeable, no action wanted. If they come back: replay
+   the same C8 passage with 7 DJ EQs (cracks gone = a rare core-0 overrun at the top octave's worst frames; still there
+   = the voice itself, e.g. item 34's last internal clip at C8 CUT 127 RES 127 square). NOTES "round 4", "round 5".
+
+36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
+   3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other
+   check passes. Pre-existing, not the round-4 renderer front (same failure with the old renderer). NOTES "round 4".
+37. **The soft attack's RES fade (MT10) never acts** (found 2026-12-10): params.c fades RC1 out for RES 100-114 and
+   drops it from 115, but it reads the tapered RES (knob 127 -> 86) since 205d540, so every final runs the 1 ms soft
+   attack at every RES. Do not "fix" it blindly: that 1 ms attack is what gives high notes at high RES their onset
+   "ping" (the author prefers the final's top-note attack, AB_L4). NOTES "Attack on top notes".
+
 ## octabam port
 
 27. **BP as a MACHINES client** (the author, 2026-12-04, via the CLYPS session): BP303 should be a machine in
@@ -148,6 +181,9 @@ author decides by ear (A/B pack, at most 10 comparisons).
     cycle estimates.
 
 ## At risk of loss (not on GitHub)
+
+- **Lite voice rounds 2-6 + Trig Count + the heavy-voice roadmap** (2026-12-11): uncommitted in the bp-opt worktree;
+  full snapshot out/BP_LITE/round6_full.patch (bp-opt; replaces round4_full.patch), roadmap included.
 
 - **Modwerk BP port**: everything in ~/Documents/modwerk/.claude/worktrees/bp-next (base fixes 836603e85, port
   e82ba5779 + cea9b6ba9, lease prototype A uncommitted), and branches bp-port / bp-usb / blackpyramids. No fork refs.

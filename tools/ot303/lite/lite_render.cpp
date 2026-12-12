@@ -104,6 +104,13 @@ static Scene scene(const std::string& n) {
         s.knobs = [=](long, double t, uint8_t* k) { base(k, 15, 120, 40, 90, 60, 0, 99); };
     } else if (n == "driven") {
         s.knobs = [=](long, double t, uint8_t* k) { base(k, 55, 110, 90, 60, 110, 0, 127); };
+    } else if (n == "stabs_attack") {
+        // short plucked notes, the soft attack's range (RES 90 for 4.5 s, then RES 108 where it fades out): onset clicks
+        s.pat = EIGHTHS; s.bpm = 120;
+        s.knobs = [=](long, double t, uint8_t* k) { base(k, 45, t < 4.5 ? 90 : 108, 95, 25, 0, 0, 64); k[OT_GATE] = 30; };
+    } else if (n == "top_res") {
+        // the acid line high in the CUT extension at high RES: where the resonance guard eases RES (CUT 118, RES 125)
+        s.knobs = [=](long, double t, uint8_t* k) { base(k, 118, 125, 30, 60, 80, 0, 64); };
     } else if (n == "res_sweep_line") {
         // the acid line with RES rising 0 -> 127 (the resonance law across the range, k from the new table)
         s.seconds = 10.0;
@@ -116,6 +123,12 @@ static Scene scene(const std::string& n) {
         // headroom check: RES 127, CUT sweeping the whole range, ENV and ACCENT full, VOL 127
         int wave = n == "extreme_sq" ? 127 : 0; s.seconds = 10.0; s.pat = ACCENTS;
         s.knobs = [=](long, double t, uint8_t* k) { base(k, 0, 127, 127, 30, 127, wave, 127); k[OT_CUT] = clamp7(t < 5 ? t / 5 * 127 : (10 - t) / 5 * 127); };
+    } else if (n.rfind("acidx_", 0) == 0) {
+        // a sweep point (clipping checks): the acid line at acidx_CUT_RES_ENV_DEC_ACC_WAVE_VOL
+        int cut = 60, res = 0, env = 60, dec = 60, acc = 127, wave = 0, vol = 64;
+        std::sscanf(n.c_str(), "acidx_%d_%d_%d_%d_%d_%d_%d", &cut, &res, &env, &dec, &acc, &wave, &vol);
+        s.seconds = 4.0;
+        s.knobs = [=](long, double, uint8_t* k) { base(k, cut, res, env, dec, acc, wave, vol); };
     } else if (n.rfind("static_sq_", 0) == 0) {
         // diagnostic: a held square note static_sq_NOTE_CUT (RES 0, ENV 0): aliasing
         int note = 72, cut = 127; std::sscanf(n.c_str(), "static_sq_%d_%d", &note, &cut);
@@ -195,6 +208,7 @@ static std::vector<float> render(const Scene& s, E& e) {
         ot_record(rec, &v, k, ev, gl, unsigned(k[OT_CUT] < 127 ? k[OT_CUT] << 8 : 0x7f00), unsigned(k[OT_ENV] < 127 ? k[OT_ENV] << 8 : 0x7f00));
         const ot_cont& c = v.c;
         e.CS = c.cs; e.ES8T = c.es8; e.RS = v.rs; e.BG = v.bg; e.SQ = c.sq != 0;
+        if constexpr (LITE) e.S70H = c.sq;                       // (the lite voice's SQ word: the square's S70H)
         e.SC = sx(rec[2 + 4]); e.W1 = c.w1; e.W2 = c.w2; e.W3 = c.w3; e.AG_8 = v.ag_8;
         e.L016T = sx(rec[2 + 12]); e.RC1 = c.rc1; e.GD8 = sx(rec[2 + 11]);
         if (first) { e.ES8 = e.ES8T; e.L0_16 = e.L016T; first = false; }

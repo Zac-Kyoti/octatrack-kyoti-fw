@@ -211,7 +211,8 @@ int main(int argc, char** argv) {
     auto knobs = [&](const St* L, long f, int step, uint8_t k[12]) {
         long ph = f % 6000; int tri = int(ph < 3000 ? ph * 127 / 3000 : (6000 - ph) * 127 / 3000);
         const St& s = L[step & 15];
-        k[OT_PTCH] = uint8_t(s.kind == 'N' ? s.ptch : 64);
+        static const int PSHIFT = std::getenv("OT_PSHIFT") ? std::atoi(std::getenv("OT_PSHIFT")) : 0;
+        k[OT_PTCH] = uint8_t((s.kind == 'N' ? s.ptch : 64) - PSHIFT);  // OT_PSHIFT: the lines transposed (down; < 0 up)
         k[OT_CUT] = uint8_t(tri);
         k[OT_RES] = uint8_t(40 + (f / 700) % 88);
         k[OT_ENV] = uint8_t((f / 450) % 128);

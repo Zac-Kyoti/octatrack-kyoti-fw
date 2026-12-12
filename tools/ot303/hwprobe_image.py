@@ -103,7 +103,20 @@ GLDW = q23f(1.0 - math.exp(-1.0 / 44.1))   # MT15: the glide's gain a sample (ta
 # OT303_LITE=1 (WIP, BP backlog item 31): the lite voice (tools/ot303/lite/: the 2x ladder, the control path at a quarter
 # rate; twin tools/ot303/lite/twin_lite.h) in the machine's host payloads. Off: every image exactly as before.
 LITE = os.environ.get('OT303_LITE') == '1'
+# OT303_MIXED=1 (an A/B test image only, the author's: no load guard or Part logic needed): payload A (tracks 5-8) the
+# lite voice, payload B (tracks 1-4) the voice; the ColdFire picks its words and tables per track (OT303_MIXED in cf/)
+MIXED = os.environ.get('OT303_MIXED') == '1'
+# OT303_R4F=1 (WIP, round 4 on the 4x voice): its square's falling edge BLEP'd after the shaper (r4f_engine), and the
+# ColdFire's round-4 words for its tracks too (params.c ot_params_lite_pitch: the top-note tamer, the blends' level)
+R4F = os.environ.get('OT303_R4F') == '1'
 LITE_ASM = ROOT / 'tools' / 'ot303' / 'lite' / 'ot303_engine_lite.asm'
+# Listening switches for the lite voice (WIP, the author's A/B; ColdFire only, each rolls back by leaving it off):
+# OT303_ATK05=1 the soft attack's time constant halved (1 ms -> 0.5 ms, its RES 100..114 fade as well);
+# OT303_NO_RESGUARD=1 no resonance guard (record.c: RES above 100 no longer eased as CUT rises past the knee).
+CF_DEFS = ((['-DOT303_LITE'] if LITE and not MIXED else []) + (['-DOT303_MIXED'] if MIXED else []) + (['-DOT303_ATK05'] if os.environ.get('OT303_ATK05') == '1' else [])
+           + (['-DOT303_NO_RESGUARD'] if os.environ.get('OT303_NO_RESGUARD') == '1' else [])
+           + (['-DOT303_LITE_LOG2N=3'] if os.environ.get('OT303_LITE_N') == '8' else [])
+           + (['-DOT303_R4F'] if R4F else []))
 
 
 def _sx(v):
@@ -120,10 +133,14 @@ def _mpyr(a, b):
     return max(-0x800000, min(0x7fffff, hi))
 
 
+LITE_LOG2N = 3 if os.environ.get('OT303_LITE_N') == '8' else 2   # OT303_LITE_N=8: the control path every 8 samples
+
+
 def lite_pow4(c):
-    """twin_lite.h pow4: c^4, each product rounded"""
-    c2 = _mpyr(c, c)
-    return _mpyr(c2, c2) & 0xffffff
+    """twin_lite.h pow4: c^N, each product rounded"""
+    for _ in range(LITE_LOG2N):
+        c = _mpyr(c, c)
+    return c & 0xffffff
 
 
 def lite_ctl4(g):
@@ -132,16 +149,34 @@ def lite_ctl4(g):
     return min(0x800000 - _sx(lite_pow4(om)), 0x7fffff) & 0xffffff
 
 
-def lite_square_clamps(T):
-    """the square shaper's clamps (twin.h tick: x8 = st((S70 s + C437) << 4), th from the tanh table at x8): the least s
-    with x8 $7fffff, the greatest with x8 -$800000, and th at each -- the lite engine's clamped fast path"""
-    s70, c437 = _sx(T['S70']), _sx(T['C437'])
-    th = [_sx(v) for v in T['TH']]
-    dth = [th[i + 1] - th[i] for i in range(512)] + [0]
+LITE_EDGE_G = 0.7                       # the lite square's hard clip: th = sat(0.7 x), x the tanh's argument (twin_lite.h)
 
-    def x8(sv):
-        acc = ((s70 * sv) << 1) + (c437 << 24)
-        hi = (acc << 4) >> 24
+
+def lite_square_words(T):
+    """S70H, KC (twin_lite.h initLite): the hard clip's u / 2^8 = S70H (s + KC), u = 0.7 x = 0.7 * 128 (S70 s + C437) at the
+    lower notes; KC = C437 / S70 (the edge's place). Above ~A5 the ColdFire sends a smaller S70H per note (params.c lite_s70h)"""
+    h = LITE_EDGE_G / 2.0
+    s70h, c437h = q23f(h * (_sx(T['S70']) / 8388608.0)), q23f(h * (_sx(T['C437']) / 8388608.0))
+    return s70h, round(c437h * 8388608 / s70h) & 0xffffff
+
+
+def lite_tune():
+    """tools/ot303/cf/lite_tune.h's square words (tools/ot303/lite/gen_lite_tune.py): S70H, S70HMIN, KC"""
+    src = (ROOT / 'tools/ot303/cf/lite_tune.h').read_text()
+    return tuple(int(re.search(rf'#define {n} \((-?\d+)\)', src).group(1)) for n in ('OT_LITE_S70H', 'OT_LITE_S70HMIN', 'OT_LITE_KC'))
+
+
+def lite_square_clamps(T):
+    """the square's clamps (twin_lite.h usat: u = st((S70H s + C437H) << 8)): the least s with u $7fffff, the greatest with
+    u -$800000, and th at each (the clamp itself) -- the lite engine's clamped fast path"""
+    s70h, kc = (_sx(v) for v in lite_square_words(T))
+    t70, s70h, tkc = lite_tune()
+    assert (t70, tkc) == (_sx(lite_square_words(T)[0]), kc), 'lite_tune.h is stale: OT303_LITE=1 python3 tools/ot303/lite/gen_lite_tune.py'
+    # the widest edge (the highest note's S70H): every note's clip is saturated outside it
+
+    def u(sv):
+        acc = ((s70h * sv) << 1) + ((s70h * kc) << 1)
+        hi = (acc << 8) >> 24
         return max(-0x800000, min(0x7fffff, hi))
 
     def bsearch(pred):                  # the least s in [-2^23, 2^23) with pred(s) (pred monotonic, false then true)
@@ -153,15 +188,10 @@ def lite_square_clamps(T):
             else:
                 lo = mid + 1
         return lo
-    shi = bsearch(lambda sv: x8(sv) == 0x7fffff)
-    slo = bsearch(lambda sv: x8(sv) > -0x800000) - 1
-    assert x8(shi) == 0x7fffff and x8(shi - 1) < 0x7fffff and x8(slo) == -0x800000 and x8(slo + 1) > -0x800000
-
-    def thv(v):
-        ti, tf = (v >> 15) + 256, (v & 0x7fff) << 8
-        acc = (th[ti] << 24) + ((tf * dth[ti]) << 1)
-        return max(-0x800000, min(0x7fffff, acc >> 24))
-    return shi & 0xffffff, slo & 0xffffff, thv(0x7fffff) & 0xffffff, thv(-0x800000) & 0xffffff
+    shi = bsearch(lambda sv: u(sv) == 0x7fffff)
+    slo = bsearch(lambda sv: u(sv) > -0x800000) - 1
+    assert u(shi) == 0x7fffff and u(shi - 1) < 0x7fffff and u(slo) == -0x800000 and u(slo + 1) > -0x800000
+    return shi & 0xffffff, slo & 0xffffff, 0x7fffff, 0x800000
 
 
 def lite_table():
@@ -227,16 +257,21 @@ def write_ytab(path):
     carries it (record.c pk(): bits 23-8 to the high half, 7-0 to the low byte), so the runtime copies
     a table chunk instead of packing every word of it every frame."""
     a, b = build('A', host=True), build('B', host=True)
+
+    def table(sfx, d):
+        y = d['y']
+        pk = [((v & 0xffff00) << 8) | (v & 0xff) for v in (w & 0xffffff for w in y)]
+        rows = ',\n'.join('    ' + ', '.join(f'0x{v:08x}' for v in pk[i:i + 8]) for i in range(0, len(pk), 8))
+        return (f'const uint32_t ot_ybeg{sfx} = 0x{d["syms"]["YBEG"]:x}, ot_ylen{sfx} = {len(y)};\n'
+                f'const uint32_t ot_ytab_pk{sfx}[{len(y)}] = {{\n{rows}\n}};\n')
+    head = ('/* generated by tools/ot303/hwprobe_image.py write_ytab: the OT-303 voice\'s Y image, packed */\n'
+            '#include <stdint.h>\n')
+    if MIXED:                           # the A/B test image: B's (the voice) and A's (the lite voice, _l)
+        pathlib.Path(path).write_text(head + table('', b) + table('_l', a))
+        return b['y']
     assert a['y'] == b['y'] and a['syms']['YBEG'] == b['syms']['YBEG']
-    y = a['y']
-    pk = [((v & 0xffff00) << 8) | (v & 0xff) for v in (w & 0xffffff for w in y)]
-    rows = ',\n'.join('    ' + ', '.join(f'0x{v:08x}' for v in pk[i:i + 8]) for i in range(0, len(pk), 8))
-    pathlib.Path(path).write_text(
-        '/* generated by tools/ot303/hwprobe_image.py write_ytab: the OT-303 voice\'s Y image, packed */\n'
-        '#include <stdint.h>\n'
-        f'const uint32_t ot_ybeg = 0x{a["syms"]["YBEG"]:x}, ot_ylen = {len(y)};\n'
-        f'const uint32_t ot_ytab_pk[{len(y)}] = {{\n{rows}\n}};\n')
-    return y
+    pathlib.Path(path).write_text(head + table('', a))
+    return a['y']
 
 
 def twin_constants(host=False):
@@ -261,6 +296,8 @@ def source(tag, host=False):
     if xd:
         assert 0x7b08 <= xb - 0x1c and xb - 0x1c + 216 <= 0x8000, 'run 1 outside X:$7b00-$7fff'
     eng = (LITE_ASM if LITE else ROOT / 'tools/ot303/ot303_engine.asm').read_text()
+    if R4F and not LITE:
+        eng = r4f_engine(eng)
     if LITE and not host:
         raise ValueError('OT303_LITE: the machine\'s host payloads only')
     if not host:                        # the hardware probe: without MT9's soft attack and drive, MT15's glide
@@ -285,10 +322,61 @@ def source(tag, host=False):
     if LITE:                            # the square's clamps as immediates (twin constants)
         T0 = twin_constants(host)
         sq = dict(zip(('SQHIV', 'SQLOV', 'SQTPV', 'SQTNV'), lite_square_clamps(T0)))
+        sq.update(LITEM=(1 << LITE_LOG2N) - 1, LITEL=LITE_LOG2N, LITEA=LITE_LOG2N + 1)   # the control block's length
         src = asm_macros.layout(eng, XB=xb, YS=YS, LT=LT, TH=TH, **sq) + asm_macros.layout(wrap, **lay)
     else:
         src = asm_macros.layout(eng, XB=xb, YS=YS, LT=LT, TH=TH) + asm_macros.layout(wrap, **lay)
     return src, asm_macros.yspace(eng)
+
+
+def r4f_engine(eng):
+    """OT303_R4F: the 4x engine's square shaped from its plain phase, its BLEP added after the tanh (twin.h, OT303_R4F):
+    the steep shaper no longer sharpens the BLEP'd falling edge back into a naive step. zblep returns the correction
+    alone (b; 0 when none) and keeps a; the saw's callers add it"""
+    def sub(old, new, n=1):
+        nonlocal eng
+        assert eng.count(old) == n, (old[:60], eng.count(old))
+        eng = eng.replace(old, new)
+    sub("""        cmp     x0,b
+        ble     zblb
+        rts
+""", """        cmp     x0,b
+        ble     zblb
+        clr     b
+        rts
+""")
+    for sign in ('', '-'):
+        sub(f"""        mpy     {sign}y0,y0,b
+        add     a,b
+        move    b,x1
+        move    x1,a
+        rts
+""", f"""        mpy     {sign}y0,y0,b
+        rts
+""")
+    sub("""        bsr     zblep
+        move    a,y0
+        mpy     y1,y0,b""", """        bsr     zblep
+        add     b,a
+        move    a,y0
+        mpy     y1,y0,b""")
+    sub("""        bsr     zblep
+        move    a1,n6                                           ; the saw""", """        bsr     zblep
+        add     b,a
+        move    a1,n6                                           ; the saw""")
+    sub("""        bsr     zblep
+        move    a1,y0
+        move    x:>S70,x1""", """        bsr     zblep                   ; b: the square's BLEP (a: its plain phase, kept)
+        move    b,y1
+        move    a1,y0
+        move    x:>S70,x1""")
+    sub("""        mpy     y0,x0,a
+        add     x1,a
+        move    a,y0                    ; tanh""", """        mpy     y0,x0,a
+        add     x1,a
+        add     y1,a
+        move    a,y0                    ; tanh + the BLEP""")
+    return eng
 
 
 def labels_ok(src):
@@ -300,6 +388,18 @@ def labels_ok(src):
 
 
 def build(tag, host=False, org=None):
+    """OT303_MIXED: payload A built as the lite voice, B as the voice"""
+    global LITE
+    if not MIXED:
+        return _build(tag, host, org)
+    keep, LITE = LITE, tag == 'A'
+    try:
+        return _build(tag, host, org)
+    finally:
+        LITE = keep
+
+
+def _build(tag, host=False, org=None):
     """-> dict(org, words, syms, ysyms, p2=(addr, words), x={addr: word}). `org`: another first P word
     (a combined image's placement, tools/build_kyoti.py --clyps-bp); None = the payload's own"""
     d = PAYLOAD[tag] if org is None else dict(PAYLOAD[tag], org=org)
@@ -326,7 +426,7 @@ def build(tag, host=False, org=None):
     reps = [f'P:{a:x}' for a, l in dis.items() if l[0].split()[:1] == ['rep']]
     if reps:
         raise ValueError(f'payload {tag}: REP at {reps[:6]}')
-    jm = [a for a, l in dis.items() if l[0].startswith('jmp')]
+    jm = [a for a, l in dis.items() if l[0].startswith('jmp') and not l[0].startswith('jmp     (r')]   # (the lite voice's oscillator dispatch: jmp (r0))
     if [dis[a][0] for a in jm] != [f'jmp     func_{d["cont"]:06x}'] * len(jm) or len(jm) != 1:
         raise ValueError(f'payload {tag}: the continuation jmp disassembles as {[dis[a][0] for a in jm]}')
     line = dis.get(bra, ('',))[0] if bra is not None else None
@@ -363,9 +463,11 @@ def build(tag, host=False, org=None):
         assert a not in x or x[a] == v & 0xffffff, f'X:{a:x} written twice'
         x[a] = v & 0xffffff
     # the engine's X block: constants (engine_probe.cpp's list) and the Hot patch's host words
-    for n in ('LMAX', 'S70', 'C437', 'FBB', 'FBA', 'APB', 'APA', 'HP2B', 'HP2A', 'TOPA',
-              'NKK', 'DA1', 'DA2', 'DA3', 'DA2B') + (() if LITE else ('NA1', 'NA2', 'NA3', 'HP1B', 'HP1A')):
+    for n in ('LMAX', 'FBB', 'FBA', 'APB', 'APA', 'HP2B', 'HP2A', 'TOPA',
+              'NKK', 'DA1', 'DA2', 'DA3', 'DA2B') + (() if LITE else ('S70', 'C437', 'NA1', 'NA2', 'NA3', 'HP1B', 'HP1A')):
         X(n, T[n])
+    if LITE:                            # the square's hard clip: S70 = the record's SQ word (S70H per note, 0 the saw), C437 = KC
+        X('S70', 0); X('C437', lite_square_words(T)[1])
     if LITE:                            # the notch's band as two real one-poles (twin_lite.h notchPoles)
         fb, f0 = 44100.0, 7.5164
         w = 2 * math.pi * f0 / fb
@@ -374,7 +476,11 @@ def build(tag, host=False, org=None):
         X('NHB', q23f(1.0 / (1.0 + g * p2))); X('NHA', q23f((1.0 - g * p2) / (1.0 + g * p2)))
         X('NLC', q23f(g / (1.0 + g * p1))); X('NLA', q23f((1.0 - g * p1) / (1.0 + g * p1)))
     if LITE:
-        X('LTBASE', S['LT']); X('SEVENF', 0x7fffff)
+        X('LTBASE', S['LT'])
+        if 'BOFF' in S:
+            X('BOFF', S['BLK'])                                     # the fast block's pair
+        if 'SEVENF' in S:
+            X('SEVENF', 0x7fffff)                                   # (the first lite engine's walker)
         c2w = q23f(math.exp(-1.0 / (C2_MS * 44.1))) if (host and C2_MS is not None) else HOST['C2']
         X('GL4', lite_ctl4(GLDW)); X('C24', lite_pow4(c2w))      # the control step's constant coefficients
     else:
@@ -404,7 +510,7 @@ def build(tag, host=False, org=None):
         # the machine: the record's words go to the engine through two address lists; the tables
         # arrive from the ColdFire (yimage, streamed in the record), run 2 is not used
         for i, n in enumerate(CONT_X):
-            X(S['CDST'] + i, S[n])
+            X(S['CDST'] + i, S['S70' if LITE and n == 'SQ' else n])     # (lite: the SQ word is the square's S70H)
         for i, n in enumerate(('C_MEG', 'AG8', 'AGFM', 'K8')):
             X(S['NDST'] + i, S[n])
         X(S['NDST'] + 4, S['XM'] + S['D_MOFF']); X(S['NDST'] + 5, S['XM'] + S['D_EVC'])

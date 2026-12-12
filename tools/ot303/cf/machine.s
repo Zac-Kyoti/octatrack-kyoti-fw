@@ -15,7 +15,7 @@
         .global ot_tick_hook, ot_glyph, ot_step_hook, ot_note_hook, ot_chooser_level, ot_setup_value_hook
         .global ot_slic_a, ot_slic_b, ot_slic_c, ot_pmtr_pb
         .global ot_live_req_hook, ot_live_midi_hook, ot_live_chrom_hook, ot_live_rel_hook, ot_oneshot_hook
-        .global ot_rec_chrom_hook, ot_rec_midi_hook, ot_idle_hook
+        .global ot_rec_chrom_hook, ot_rec_midi_hook, ot_idle_hook, ot_render
         .global ot_plock_hook
         .global ot_paste_hook, bp_uitail, ot_reject_name, ot_pgcopy_hook, ot_pgpaste_hook, ot_pgundo_hook
         .global ot_led_hook, ot_slices_hook, ot_slots_hook, ot_oct_hook, ot_chrom_key_hook, ot_chrom_limit_hook, ot_chrom_img_hook, ot_page_key_hook
@@ -817,3 +817,64 @@ ot_plock_hook:
         move.b  %d0,(0,%a0,%d6.l)
 1:      jmp     (0x40050d8e).l
 2:      jmp     (0x40050cea).l
+
+| ot_render: the FLEX renderer (kind table slot 1; every FLEX track, twice a frame), its front. The one case the full
+| renderer (control.c ot_render_full) would only pass on to stock's FLEX renderer -- the engine Part as last seen
+| (ot_eng_seen: forget_stale has nothing to do), a track that was not an OT-303 (ot_was_ot) and is not one in the Part it
+| plays (control.c play_part + signed_track, the same reads) -- jumps there at once, the arguments as they came; anything
+| else goes to ot_render_full, unchanged. (The full renderer cost each FLEX track ~80 instructions a call, ~1,200 a frame
+| on a project with no BLKPYRAMD: tools/load_audit, 2026-12-07.) Uses d0 d1 a0 a1 (scratch in the C ABI).
+ot_render:
+        mvz.b   (0x80000002).l,%d0
+        lsl.l   #8,%d0
+        mvz.b   (0x80000003).l,%d1
+        or.l    %d1,%d0
+        mvz.w   (ot_eng_seen).l,%d1
+        cmp.l   %d1,%d0
+        bne.w   9f                              | the engine Part moved: the full renderer (forget_stale)
+        move.l  4(%sp),%d1                      | the track
+        moveq   #7,%d0
+        cmp.l   %d1,%d0
+        bcs.w   8f                              | track 8+: stock's
+        lea     (ot_was_ot).l,%a0
+        tst.b   (%a0,%d1.l)
+        bne.w   9f                              | it was an OT-303: the full renderer (its idle record)
+        lea     (0x8000182a).l,%a0              | play_part: the track's bank (+0) and Part (+8)
+        mvz.b   8(%a0,%d1.l),%d0
+        cmpi.l  #3,%d0
+        bhi.s   5f
+        mulu.w  #0x18b2,%d0                     | Part x PART_STRIDE
+        movea.l %d0,%a1
+        mvz.b   (%a0,%d1.l),%d0
+        cmpi.l  #15,%d0
+        bhi.s   5f
+        lea     ot_bank_stride,%a0
+        mulu.l  (%a0),%d0                       | bank x 0x9b340
+        adda.l  %d0,%a1
+        adda.l  #0x400e21e0 + PART_OFF,%a1
+        bra.s   6f
+5:      movea.l (BANK_PTR).l,%a1                | part_base: the UI Part
+        adda.l  #PART_OFF,%a1
+        mvz.b   (0x100b14cf).l,%d0
+        andi.l  #3,%d0
+        mulu.w  #0x18b2,%d0
+        adda.l  %d0,%a1
+6:      mvz.b   0x22(%a1,%d1.l),%d0             | signed_track: FLEX ...
+        cmpi.l  #FLEX,%d0
+        bne.w   8f
+        mulu.w  #30,%d1                         | ... and 'O', 'T', 1 at the Part + 60 + 30 t
+        adda.l  %d1,%a1
+        mvz.b   60(%a1),%d0
+        cmpi.l  #0x4f,%d0
+        bne.w   8f
+        mvz.b   61(%a1),%d0
+        cmpi.l  #0x54,%d0
+        bne.w   8f
+        mvz.b   62(%a1),%d0
+        cmpi.l  #1,%d0
+        bne.w   8f
+9:      jmp     (ot_render_full).l              | an OT-303 (or anything but the plain case)
+8:      jmp     (0x40004008).l                  | stock's FLEX renderer
+        .align  2
+ot_bank_stride:
+        .long   0x9b340

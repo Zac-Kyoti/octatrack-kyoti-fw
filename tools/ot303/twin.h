@@ -244,6 +244,15 @@ struct Engine {
         notch.reset(); decl.reset(); hb4.reset(); hb2.reset();
     }
 
+    // the polyBLEP's correction alone (the DSP's zblep in round 4: b), 0 away from the wrap
+    A blepr(W p, W inc) const {
+        A d1 = acc(p) + acc(0x7FFFFF) + (A(1) << 24);
+        W dA = (W)(d1 >> 24);
+        if (dA < inc) { W w = divq(inc - dA, inc); return mpy(w, w); }
+        W dB = 0x7FFFFF - p + 1;
+        if (dB <= inc) { W w = divq(inc - dB, inc); return -mpy(w, w); }
+        return 0;
+    }
     // the saw at phase word p with its polyBLEP: the discontinuity (+1 -> -1) sits at the wrap
     inline W blep(W p, W inc) const {
         A d1 = acc(p) + acc(0x7FFFFF) + (A(1) << 24);          // p + 1 (just after the wrap)
@@ -330,13 +339,24 @@ struct Engine {
             if (NOISE) { rng = rng * 1664525u + 1013904223u; saw = st(acc(saw) + mpy(NOISE, W(int32_t(rng) >> 8)), nullptr); }
             A o = mpy(W1, saw);
             if (SQ) {
+#ifdef OT303_R4F
+                // round 4 (WIP): the shaper of the plain phase, the BLEP added after it (the steep tanh no longer
+                // sharpens the BLEP'd falling edge back into a naive step; hwprobe_image.r4f_engine)
+                const W pq = P >= 0 ? P - 0x800000 : P + 0x800000;
+                const W s = pq; const A sqr = blepr(pq, INC);
+#else
                 W s = blep(P >= 0 ? P - 0x800000 : P + 0x800000, INC);   // half a cycle on (eor #$800000)
+#endif
                 long sv = g_sat;
                 W x8 = st(sh(mpy(S70, s) + acc(C437), 4), "sqx");       // x/8, saturating at +-8 (on purpose)
                 sqClamp += g_sat - sv; g_sat = sv;
                 int ti = (x8 >> 15) + 256;                      // 256 entries per unit of x/8
                 W tf = (x8 & 0x7FFF) << 8;
+#ifdef OT303_R4F
+                W th = st(lerp(T.th, T.dth, ti, tf) + acc((W)(sqr >> 24)), nullptr);   // (move b,y1 ; add y1,a)
+#else
                 W th = st(lerp(T.th, T.dth, ti, tf), nullptr);
+#endif
                 o += mpy(W2, th) + acc(W3);
             }
             W osc = oscHook ? q23(-0.5 * oscHook(oscCtx)) : st(o, "osc2");
