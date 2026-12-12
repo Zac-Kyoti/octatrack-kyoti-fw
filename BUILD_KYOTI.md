@@ -67,20 +67,22 @@ composes the three fixes onto it, proving that every changed byte has exactly on
 three fix builders (`build_midi_plays_free_fix.py`, `build_empty_pattern_led_fix.py`,
 `build_part_change_carryover_fix.py`) give the BATCH_BUGFIXES image too.
 
-### The combined images: KYOTI V1.8, V1.8C and V1.8BC
+### The combined images: KYOTI V1.9, V1.8C and V1.8BC
 
 Every FINAL feature except BLACKPYRAMIDS_303 and VARISPEED_EMUS in one image, in two versions, and a
 third with BLACKPYRAMIDS_303:
 
 ```sh
-python3 tools/build_kyoti.py            # KYOTI V1.8:  RELOAD_FROM_PROJECT + DIRECT_JUMP_KYOTI
+python3 tools/build_kyoti.py            # KYOTI V1.9:  RELOAD_FROM_PROJECT + DIRECT_JUMP_KYOTI
 python3 tools/build_kyoti.py --clyps    # KYOTI V1.8C: CLYPS (Direct Jump Kyoti built in), no RELOAD
 python3 tools/build_kyoti.py --clyps-bp # KYOTI V1.8BC: V1.8C + BLACKPYRAMIDS_303 (SPRING + PLATE REV given up)
 ```
 
-All four are final (V1.8C, V1.8BC and the CLYPS image with Clyps 2, 2026-12-01).
+All four are final (V1.8C, V1.8BC and the CLYPS image with Clyps 2, 2026-12-01; V1.9 is V1.8 renamed, 2026-12-11).
+V1.8BC's final carries the earlier BLACKPYRAMIDS_303 voice: build it from tag `ref/kyoti-v1.8bc-2026-12-05`
+(today's `--clyps-bp` builds the current voice and is WIP until the Clyps forms are promoted as 1.9).
 
-They write `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8.syx` (OS VERSION `KYOTI V1.8`),
+They write `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9.syx` (OS VERSION `KYOTI V1.9`),
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8C.syx` (OS VERSION `KYOTI 1.8C`) and
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8BC.syx` (OS VERSION `KYOTI1.8BC`), each with its `.bin`.
 `build_clyps.py` runs `build_kyoti.py --clyps-standalone` (CLYPS + DIRECT_JUMP_KYOTI + BATCH_BUGFIXES,

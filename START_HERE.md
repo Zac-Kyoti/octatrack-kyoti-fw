@@ -107,7 +107,7 @@ octamax's feature code is in a build, only its concepts and a few setup scripts 
 | VARISPEED_EMUS DSP kernel gate | `tools/varispeed_emus_dsp_*` (bit-exact against the reference engine) |
 | DSP assembly | `tools/dsp_xasm.py` over `vendor/dsp56300`'s `dsp_asm` |
 | a final build | `tools/build_<feature>.py` → `out/<FEATURE>/` `.syx` (MIDI) + `.bin` (CF card), always with the three BATCH_BUGFIXES (composed by `tools/feature_image.py`; `KYOTI_UNIT=1` builds the bare unit for the harnesses); see `BUILD_KYOTI.md` |
-| the combined images | `tools/build_kyoti.py` — **KYOTI V1.8** (RELOAD + DIRECT JUMP V7.3) and, with `--clyps`, **KYOTI V1.8C** (CLYPS in RELOAD's place; flashed as `KY18C DJR1`), both FINAL (re-pinned 2026-11-16 with DIRECT JUMP V7.3); `--clyps-standalone` is what `build_clyps.py` builds; V1.7 builds from tag `ref/kyoti-v1.7-2026-11-09`, V1.6 from `ref/kyoti-v1.6-2026-10-29`, V1.5 from `ref/kyoti-v1.5-2026-10-22` (see §6) |
+| the combined images | `tools/build_kyoti.py` — **KYOTI V1.9** (V1.8 renamed 2026-12-11; RELOAD + DIRECT JUMP V7.3) and, with `--clyps`, **KYOTI V1.8C** (CLYPS in RELOAD's place; flashed as `KY18C DJR1`), both FINAL (re-pinned 2026-11-16 with DIRECT JUMP V7.3); `--clyps-standalone` is what `build_clyps.py` builds; V1.7 builds from tag `ref/kyoti-v1.7-2026-11-09`, V1.6 from `ref/kyoti-v1.6-2026-10-29`, V1.5 from `ref/kyoti-v1.5-2026-10-22` (see §6) |
 | octabam's remixer (`make remix`) | `sh tools/octabam_remixer.sh` — its own clone at `~/Documents/octabam`, fast-forwarded to octabam's `main` on every launch; `refs/octabam` stays the pinned research harness |
 | every feature image in one run | `tools/feature_image.py` (`--only NAME,...`); was `build_bugbuilds.py` until 2026-11-15 |
 | DIRECT JUMP V6.4, the OT↔AR parity build | `tools/build_direct_jump_v6_4.py` — WIP **by design**: kept buildable at the user's request (hardware-confirmed image `4a6c1b5e…`), never to be promoted |
@@ -158,6 +158,15 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-11: BLACKPYRAMIDS_303's lite voice PROMOTED FINAL; KYOTI V1.8 renamed V1.9** (the author's word, after
+  BC_LITE9 passed on the unit). The builders' default is now the lite voice (2× ladder, control path every 8 samples,
+  ATK05, NO_RESGUARD, range C0–C6, minimum gate, Trig Count, PTCH knob fixes); `OT303_HEAVY=1` builds the earlier 4×
+  voice, the start of the studio "heavy" voice (`reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md`; KYOTI main only,
+  never octabam or Modwerk). Pinned (mainos): BP unit `87873f99…` / image `4e03fdd7…`; V1.9 `ca522069…` (= V1.8's,
+  the name lives in the container). **V1.8C / V1.8BC not re-pinned**: they become 1.9C / 1.9BC after the remaining Clyps
+  work; V1.8BC's final (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
+  `ref/blackpyramids-303-2026-12-05`. The Modwerk form (`base_engine.py`) is pinned to the 4× voice. Next: the octabam
+  form (regenerated module, test image on the unit, then the pin PR). NOTES 2026-12-11 (`bp-opt`).
 - **2026-12-10: SIDECHAIN_COMPRESSOR idle gate + MON only-3 + sc_norm KEY-8 reset + MUTED SC KEY DUCKS PROMOTED FINAL**
   (the author's word, after `BC_SCMK5` and `C_SCMK5` passed on the unit). Re-pinned (mainos): SC unit `cb6ab51a…` /
   image `33117ec6…`, V1.8 `ca522069…`, V1.8C `429093f2…`. **V1.8BC NOT re-pinned** (the author: it goes with the next

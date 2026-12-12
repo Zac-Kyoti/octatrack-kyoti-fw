@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Zac Kyoti
 """
-KYOTI V1.8 / V1.8C -- every FINAL feature in one image except BLACKPYRAMIDS_303 and VARISPEED_EMUS.
-Two images (the author, 2026-11-15):
+KYOTI V1.9 / V1.8C -- every FINAL feature in one image except BLACKPYRAMIDS_303 and VARISPEED_EMUS.
+Two images (the author, 2026-11-15; the plain one renamed V1.9 on 2026-12-11):
 
-  KYOTI V1.8   (default)  RELOAD_FROM_PROJECT + DIRECT JUMP V7.3, no Clyps       OS VERSION "KYOTI V1.8"
+  KYOTI V1.9   (default)  RELOAD_FROM_PROJECT + DIRECT JUMP V7.3, no Clyps       OS VERSION "KYOTI V1.9"
   KYOTI V1.8C  (--clyps)  CLYPS with DIRECT JUMP V7.3 built in, no RELOAD         OS VERSION "KYOTI 1.8C"
 
     MUTE MODE (OT / OTFX / OTFX-T / DT-T)      QUANTIZE LIVE REC toggle
@@ -13,6 +13,9 @@ Two images (the author, 2026-11-15):
     RELOAD FROM PROJECT | CLYPS                DIRECT JUMP V7.3
     REC TRIG MUTE ([TRACK]+[REC], CC 80)       VARISPEED (TSTR VARI + QUAN)
     the bug fixes: MIDI_PLAYS_FREE_FIX, PATTERN LED, PART_CHANGE_CARRYOVER_FIX
+
+V1.9 vs V1.8 (the author, 2026-12-11): the name only -- the same features, OS VERSION "KYOTI V1.9"; the Clyps
+forms (V1.8C, V1.8BC) take the 1.9 name when they are next promoted.
 
 V1.8 vs V1.7 (FINAL 2026-11-15; V1.7 builds from tag ref/kyoti-v1.7-2026-11-09): RELOAD_FROM_PROJECT with
 Clyps' landing rules (FINAL 2026-11-14) and DIRECT JUMP V7.3 (FINAL 2026-11-16: the last restart, PLAY or a
@@ -150,7 +153,7 @@ feature's delta, outside its caves, equals its standalone delta (a relocation
 may move caves and the pointers into them, nothing else); no branch lands
 inside any displaced span; B1, B2 and the reclaim invariants.
 
-Usage:  python3 tools/build_kyoti.py                       KYOTI V1.8
+Usage:  python3 tools/build_kyoti.py                       KYOTI V1.9
         python3 tools/build_kyoti.py --clyps               KYOTI V1.8C
         python3 tools/build_kyoti.py --clyps-bp            KYOTI V1.8BC
         python3 tools/build_kyoti.py --clyps-standalone    the standalone CLYPS image
@@ -166,13 +169,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "dram"))
 import dram                                    # noqa: E402  (tools/dram/dram.py)
 
 gate(__file__, note="""
-KYOTI V1.8 (V1.8C with --clyps): every FINAL feature except BLACKPYRAMIDS_303 and VARISPEED_EMUS in
+KYOTI V1.9 (V1.8C with --clyps): every FINAL feature except BLACKPYRAMIDS_303 and VARISPEED_EMUS in
 one image, nothing placed in the parameter-page descriptor table (V1.0, withdrawn 2026-10-06, crashed
 because it did). RELOAD_FROM_PROJECT (or CLYPS) and DIRECT JUMP in DRAM.
 """)
 
-VERSTR = os.environ.get("KYOTI_VERSTR") or "KYOTI V1.8"   # a WIP image names itself (KYOTI_ALLOW_WIP builds)
-TAG = "KYOTI_V1.8"
+VERSTR = os.environ.get("KYOTI_VERSTR") or "KYOTI V1.9"   # a WIP image names itself (KYOTI_ALLOW_WIP builds)
+TAG = "KYOTI_V1.9"
 BASE = 0x40000400
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STOCK_SECT = ROOT / "out/raw/section_3_MAIN_OS.bin"
@@ -567,8 +570,8 @@ def apply_with(argv):
         sys.exit(f"--with: unknown or non-WIP feature(s) {bad}; choose from {sorted(WIP_FEATURES)}")
     for a in add:
         FEATURES[a] = WIP_FEATURES[a]
-    VERSTR = os.environ.get("KYOTI_VERSTR") or ("KV18+" + "".join(a[:3] for a in add))[:10]
-    TAG = "KYOTI_V1.8_WITH_" + "_".join(add)
+    VERSTR = os.environ.get("KYOTI_VERSTR") or ("KV19+" + "".join(a[:3] for a in add))[:10]
+    TAG = "KYOTI_V1.9_WITH_" + "_".join(add)
     OUTDIR = ROOT / "out/KYOTI_WIP" / TAG
     SANDBOX = OUTDIR / "_sandbox"
     print(f"  WIP IMAGE: with {', '.join(add)}  ->  OS VERSION {VERSTR!r}, {OUTDIR.relative_to(ROOT)}\n")
@@ -588,7 +591,7 @@ def drop_features(drop):
 
 
 def apply_without(argv):
-    """--without NAME[,NAME]: a BISECTION image -- KYOTI V1.8 minus those features, built
+    """--without NAME[,NAME]: a BISECTION image -- KYOTI V1.9 minus those features, built
     by the same method.  It gets its own OS VERSION ("KV18-NO-" + a short code per removed
     feature, e.g. KV18-NO-SC) and its own directory out/KYOTI_BISECT/<tag>/, so it can never be
     mistaken for, or overwrite, the real image."""
@@ -602,8 +605,8 @@ def apply_without(argv):
              "DIRECT_JUMP_KYOTI": "DJ",
              "MIDI_PLAYS_FREE_FIX": "PF", "EMPTY_PATTERN_LED_FIX": "PL", "PART_CHANGE_CARRYOVER_FIX": "PR",
              "REC_TRIG_MUTE": "RTM", "VARISPEED": "VS", "CLYPS": "CL"}
-    VERSTR = ("KV18-NO-" + "".join(short[d] for d in drop))[:10]
-    TAG = "KYOTI_V1.8_WITHOUT_" + "_".join(drop)
+    VERSTR = ("KV19-NO-" + "".join(short[d] for d in drop))[:10]
+    TAG = "KYOTI_V1.9_WITHOUT_" + "_".join(drop)
     OUTDIR = ROOT / "out/KYOTI_BISECT" / TAG
     SANDBOX = OUTDIR / "_sandbox"
     print(f"  BISECTION IMAGE: without {', '.join(drop)}  ->  OS VERSION {VERSTR!r}, "

@@ -51,7 +51,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--image", required=True, type=lambda p: str(pathlib.Path(p).resolve()))
     ap.add_argument("--elf", required=True, type=lambda p: str(pathlib.Path(p).resolve()),
-                    help="RELOAD's unit ELF, or a combined image's map JSON (out/KYOTI/kyoti_v1.8_map.json)")
+                    help="RELOAD's unit ELF, or a combined image's map JSON (out/KYOTI/kyoti_v1.9_map.json)")
     ap.add_argument("--project", required=True, type=lambda p: str(pathlib.Path(p).expanduser().resolve()))
     ap.add_argument("--name", required=True)
     ap.add_argument("--out", required=True)

@@ -162,21 +162,25 @@ image not flashed as such.\
 ### BLACKPYRAMIDS_303
 
 A TB-303 voice as a track machine, shown as **BLKPYRAMD**, running on the Octatrack's DSP in 24-bit fixed
-point with its filter 4× oversampled at 176.4 kHz. Adapted from Open303 and recalibrated on the TB-303's own
-circuit against recordings of a real 303. It is the sixth row of a track's machine list (double-tap the
+point with its filter 2× oversampled at 88.2 kHz. Adapted from Open303, recalibrated on the TB-303's own
+circuit against recordings of a real 303, and made light enough for one voice per core beside the heaviest
+FX setup. It is the sixth row of a track's machine list (double-tap the
 track, or `[FUNC]` + `[SRC]` → MACHINE). One per DSP core: one on T1–T4, one on T5–T8. A second one
 on a core is refused wherever it would arrive (the machine list, TRACK PASTE, an SRC page paste, and Clyps
 loads in KYOTI V1.8BC) with `ONE 303 PER CORE!`, and nothing changes; a project saved with two on a core
 keeps the lower-numbered one and turns the other back into its Flex track.
 
-- **SRC:** `PTCH` (C0–C8, a semitone a step, shown as note names; `FUNC` + turn or push + turn
-  steps by octaves, on every held trig too) · `CUT` (0–100 the real 303's whole range, evenly; 101–127
-  an octave beyond, where the top of `RES` is eased) · `RES` · `ENV` · `DEC` (50 ms–2 s) · `ACC`.
+- **SRC:** `PTCH` (C0–C6, a semitone a detent, shown as note names; `FUNC` + turn or push + turn
+  steps by octaves, on every held trig too; a higher value, from a CC or an older project, plays octaves
+  down) · `CUT` (0–100 the real 303's whole range, evenly; 101–127 an octave beyond) · `RES` · `ENV` ·
+  `DEC` (50 ms–2 s) · `ACC`.
   `RES`, `ENV` and `ACC` cover the real 303's range; `RES` and `ACC` are spaced so every step does as much.
   **SETUP:** `WAVE` (saw → square, at equal loudness) · `TUNE` · `SLID` (slide time; default the 303's) ·
   `GATE` (note length; default the 303's) · `VOL` (clean up to 64, driven above, rising smoothly; the
   default 99 adds about +5 dB).
-- **Notes:** each trig plays a note with the knobs at that step; p-lock `PTCH` for a melody.
+- **Notes:** each trig plays a note with the knobs at that step; p-lock `PTCH` for a melody. Trig Count
+  retriggers the note, as on any track. A note always lasts at least one cycle of its pitch, so short
+  low notes never drop out.
 - **Accent:** p-lock `ACC` on the steps to accent, as a 303 marks them; the `ACC` knob scales
   every accent at once (127 plays the locks as set, 0 none; default 100). Accents in a row stack into the
   303's rising sweep. A note without an `ACC` lock is never accented. A MIDI note with velocity above 100
@@ -212,13 +216,15 @@ calibration and voicing are by Zac Kyoti, every choice made by ear, as is the ha
 Open303's and what is new, every voicing decision and full attribution:
 [`reference/BLACKPYRAMIDS_303.md`](reference/BLACKPYRAMIDS_303.md) and [`CREDITS.md`](CREDITS.md).
 
-**Hardware:** the voice confirmed; the one-per-core refusals (machine list, TRACK PASTE, SRC page paste,
+**Hardware:** this voice confirmed in KYOTI V1.8BC test images (December 11, 2026: all checks passed, one
+voice per core beside eight DJ EQs) and in A/B test images against the earlier voice; the one-per-core refusals (machine list, TRACK PASTE, SRC page paste,
 Clyps), SRC page copy and paste and a project round trip confirmed in KYOTI V1.8BC; Part and pattern changes
 (no pop, the last step, also switching back and forth between Parts with it on two tracks of a core, ties
 across, the first note's GATE) confirmed in the octabam form; choosing it in the machine list (it sounds at once)
 and switching a track away from it (no stray sample) confirmed in KYOTI V1.8BC test images and in the octabam
 form (November 20–28, 2026, the last flashed with all tests passed); loading a project saved with two on a core
-not tried on the unit. This image, with the three bug fixes, not flashed as such.\
+not tried on the unit. This image, with the three bug fixes, not flashed as such; its octabam form not yet
+flashed with this voice.\
 **Final build:** [`tools/build_blackpyramids_303.py`](tools/build_blackpyramids_303.py) →
 `out/BLACKPYRAMIDS_303/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303`
 
@@ -391,11 +397,11 @@ not flashed as such.\
 **Final build:** [`tools/build_batch_bugfixes.py`](tools/build_batch_bugfixes.py) →
 `out/BATCH_BUGFIXES/OCTATRACK_OS1.40C_BATCH_BUGFIXES`
 
-### KYOTI V1.8
+### KYOTI V1.9
 
 Every feature above except BLACKPYRAMIDS_303, VARISPEED_EMUS and CLYPS in **one image**:
 RELOAD_FROM_PROJECT and DIRECT_JUMP_KYOTI side by side. The boot splash and SYSTEM STATUS →
-OS VERSION read `KYOTI V1.8`. It replaces KYOTI V1.7 and earlier, and the withdrawn V1.0
+OS VERSION read `KYOTI V1.9`. It replaces KYOTI V1.8 (the same image, renamed) and earlier, and the withdrawn V1.0
 (see below). A COMPRESSOR saved with V1.5 or earlier keeps its `KEY`; set its `KGN`, `KBAS`,
 `KWID` and `MON` again.
 
@@ -403,11 +409,11 @@ OS VERSION read `KYOTI V1.8`. It replaces KYOTI V1.7 and earlier, and the withdr
 V1.8BC / V1.8C release candidates); this combined image not flashed as such (RELOAD after a DIRECT JUMP
 jump checked in the emulator only).\
 **Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) →
-`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8`
+`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9`
 
 ### KYOTI V1.8C
 
-KYOTI V1.8 with CLYPS in RELOAD_FROM_PROJECT's place: Clyps, with Direct Jump Kyoti built in,
+KYOTI V1.9 with CLYPS in RELOAD_FROM_PROJECT's place: Clyps, with Direct Jump Kyoti built in,
 carries its own card reloads. OS VERSION reads `KYOTI 1.8C`. Clyps keeps about 10 MB of
 sample memory.
 
@@ -419,7 +425,7 @@ such.\
 
 ### KYOTI V1.8BC
 
-KYOTI V1.8C with BLACKPYRAMIDS_303. OS VERSION reads `KYOTI1.8BC`. SPRING REVERB **and** PLATE
+KYOTI V1.8C with BLACKPYRAMIDS_303 (its earlier, 4× voice). OS VERSION reads `KYOTI1.8BC`. SPRING REVERB **and** PLATE
 REVERB are given up: their DSP space holds the voice and the side-chain; a project saved with either
 loads that FX2 as NONE. Clyps loads (FULL, groups, ORIG, temp and card reloads) that would put a second
 BLKPYRAMD on a core are refused whole, with `ONE 303 PER CORE!`; a load waiting for the pattern change that
@@ -435,8 +441,8 @@ trigless-lock erase on audio and MIDI tracks, Clyps and DIRECT JUMP with a BLKPY
 trip, the one-per-core refusals, SRC page copy and paste, and choosing BLKPYRAMD in the machine list and
 switching away from it. Its BLACKPYRAMIDS_303's Part and pattern changes are confirmed in the octabam form (the
 same code), not in this image. Loading a project saved with two on a core not tried on the unit.\
-**Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps-bp` →
-`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8BC`
+**Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps-bp` from tag
+`ref/kyoti-v1.8bc-2026-12-05` → `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8BC`
 
 ---
 

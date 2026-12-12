@@ -64,7 +64,7 @@ FINAL = {
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
     "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05 + SIDECHAIN idle gate / MON only-3 / MUTED SC KEY DUCKS in V1.8 + V1.8C, the author 2026-12-10 (V1.8BC pin left for the BLACKPYRAMIDS_303 promotion)
-        "mainos_kyoti_v1.8.bin":                             "ca522069d6606b4886564931a92dc96d17ebc6c7b081f4d4df9c50dc4197bf30",
+        "mainos_kyoti_v1.9.bin":                             "ca522069d6606b4886564931a92dc96d17ebc6c7b081f4d4df9c50dc4197bf30",   # V1.8 renamed V1.9, the author 2026-12-11 (same MAIN OS)
         "mainos_kyoti_v1.8c.bin":                            "429093f275f737568a969b58a8406b1541cd2a4c2615bbc847c9b5e700fe4ca7",
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
         "mainos_kyoti_v1.8bc.bin":                           "62f33ac88add2db1cad260885beca60a200458fa1d0daaff210c1530150d8123",
