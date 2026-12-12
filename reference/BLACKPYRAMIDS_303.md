@@ -1,12 +1,17 @@
 # BLACKPYRAMIDS_303 — design and voicing
 
 A TB-303 voice as an Octatrack MKI track machine, shown on the unit as **BLKPYRAMD**. It runs on the
-DSP56300 in 24-bit fixed point, its filter 4× oversampled at 176.4 kHz. This is the reference for what
+DSP56300 in 24-bit fixed point, its filter 2× oversampled at 88.2 kHz (the "lite" voice, final since
+2026-12-11: light enough for one voice per core beside the heaviest FX setup). This is the reference for what
 the machine does, how the voice is built, every decision that shaped it, what it costs, and where each
 part came from. The development record of the machine (test images MT1–MT35, listening rounds 1–17,
 the hardware diagnostics) is [`reference/handoffs/OT303_SCOPE.md`](handoffs/OT303_SCOPE.md); "OT-303" was
 the working name. The voice's recalibration on the TB-303's circuit (2026-10-20/21, listening rounds
 B1–B10) is [`reference/handoffs/OT303_VOICE_CALIBRATION.md`](handoffs/OT303_VOICE_CALIBRATION.md).
+
+The earlier voice, with its filter 4× oversampled at 176.4 kHz, still builds with `OT303_HEAVY=1`. It is the
+starting point of a studio "heavy" voice for KYOTI builds:
+[`BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md`](BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md).
 
 Builder: [`tools/build_blackpyramids_303.py`](../tools/build_blackpyramids_303.py). Sources:
 [`tools/ot303/`](../tools/ot303/). The voice's tables and constants:
@@ -21,16 +26,17 @@ In short: **the filter, oscillator and envelope algorithms are Open303's; the en
 that shape the sound, the accent sweep, the output stage and every knob layout are new.**
 
 Against the recordings (400 notes at known knob settings; lower is closer; the same 303 recorded twice
-differs by 1.07 dB): the previous voice (MT35) 5.86 dB, this voice **1.91 dB in tone** (2.36 dB with level,
-since its loudness by cutoff is deliberately steadier than a 303's).
+differs by 1.07 dB): the first voice (MT35) 5.86 dB, the recalibrated 4× voice 1.91 dB in tone (2.36 dB with
+level, since its loudness by cutoff is deliberately steadier than a 303's), this voice **1.89 dB in tone** (2.36 dB
+with level). OCTA303, another 303 for the Octatrack, scores 2.42 dB on the same yardstick.
 
 | part | Open303 | BLACKPYRAMIDS_303 | where the new value comes from |
 |---|---|---|---|
-| Engine | double-precision floating point, 4× oversampled, a 12th-order elliptic decimator | **24-bit fixed point on the DSP56300**, the filter 4× oversampled at **176.4 kHz**, 15- and 43-tap half-band decimators with a 16 kHz top rounding; an integer twin it matches bit for bit | written for the Octatrack |
-| Oscillator | polyBLEP saw, tanh-shaped square | the same, blended saw → square by WAVE at equal loudness | Open303; WAVE gain by ear (round 14) |
+| Engine | double-precision floating point, 4× oversampled, a 12th-order elliptic decimator | **24-bit fixed point on the DSP56300**, the filter 2× oversampled at **88.2 kHz** (its coefficients fitted to the 4× response), a 43-tap half-band decimator with a 16 kHz top rounding, the envelopes and glides every 8 samples; an integer twin it matches bit for bit | written for the Octatrack |
+| Oscillator | polyBLEP saw, tanh-shaped square | a BLEP saw and a square shaped as Open303's but with a hard clip in place of the tanh, BLEP'd edges at every pitch; blended saw → square by WAVE at equal loudness (also as RES rises) | Open303; WAVE gain by ear (round 14, AB_L4) |
 | Filter | the TeeBee ladder (TB_303 mode), fitted b0 / k formulas | **the same ladder and formulas**, held in a table | Open303 |
 | Lowest cutoff | 200 Hz (the cutoff knob's bottom) | the filter closes to **70 Hz** (the real 303 closes below 200 Hz) | fitted |
-| Input coupling (before the filter) | 44.5 Hz high-pass | **0.7 Hz** | the circuit |
+| Input coupling (before the filter) | 44.5 Hz high-pass | **none** (the 4× voice: 0.7 Hz, the circuit's) | the circuit; left out in the lite voice (inaudible) |
 | Resonance-loop high-pass | 150 Hz | **55 Hz** | the circuit (the low end of its 56–96 Hz spread), by ear (B5) |
 | Output coupling (after the filter) | 24 Hz high-pass | **110 Hz** | the circuit (the VCA's input coupling), fitted |
 | Resonance amount | Open303's law, make-up gain by its formulas | the same law and formulas, × a fitted curve by cutoff (0.7 at 200 Hz, 1.02 at 1.2 kHz), a fitted ring term, make-up × 1.3 | fitted |
@@ -38,10 +44,11 @@ since its loudness by cutoff is deliberately steadier than a 303's).
 | Accent loudness | Open303's VCA boost | × 0.83 | fitted |
 | VCA decay | τ 1.23 s | **τ 1.35 s** | the circuit |
 | Level against cutoff | none | a gentle curve: CUT changes the tone and the level stays usable (a 303 gets ~20 dB quieter from fully open to closed) | the author's choice (B8) |
-| Note edges | no soft attack, 1 ms release | soft attack 1 ms (fading out above RES 100), normal release 2 ms | by ear (rounds 9, 11) |
+| Note edges | no soft attack, 1 ms release | soft attack 0.5 ms up to F#5, rising to ~0.7 ms at C6; normal release 2 ms; a note lasts at least one cycle of its pitch | by ear (rounds 9, 11; AB_L2, AB_L5, AB_L7) |
+| Top notes | — | from F#5 up at high RES: the oscillator 6 dB lower into the filter, the output 4 dB higher (no clipping inside the filter, less piercing) | by ear (AB_L4), +4 dB measured loudness-neutral |
 | Output | none | a soft drive on VOL 65–127, up to about +7 dB, ramped in from VOL 65 and handed over click-free at 64 / 65 | by ear (rounds 8–11, 15, B10) |
 | Knob jumps | instant | cutoff and env glide (τ 1 ms), resonance steps eased | by ear (round 13) |
-| Knobs | the plugin's ranges | every 303 knob covers the real 303's range: CUT evenly in octaves on 0–100 plus an octave beyond on 101–127 (the top of RES eased there), RES and ACC spaced evenly by what they do, ENV and DEC the 303's; SLID and GATE default to the 303's (22.7 ms, 3.5 of 6 clocks) | the author's (no dead knob travel, nothing past a 303 except CUT's top) |
+| Knobs | the plugin's ranges | every 303 knob covers the real 303's range: CUT evenly in octaves on 0–100 plus an octave beyond on 101–127, RES and ACC spaced evenly by what they do, ENV and DEC the 303's; SLID and GATE default to the 303's (22.7 ms, 3.5 of 6 clocks); PTCH C0–C6 | the author's (no dead knob travel, nothing past a 303 except CUT's top) |
 | Playing it | — | the Octatrack machine: the sequencer, accents and slides as a 303 marks them, ties, live play, chromatic, storage | new |
 
 ---
@@ -53,17 +60,16 @@ since its loudness by cutoff is deliberately steadier than a 303's).
   A second one on the same half is refused with the toast **ONE 303 PER CORE!**. The side
   columns mark the track with a **3**.
 - **SRC page (p-lockable, LFO and scene targets):**
-  - **PTCH**: C0–C8, one semitone per value, shown as note names (C3 = 36, the default);
-    FUNC + turn, or the knob pushed while turned, steps a whole octave every three detents and keeps
-    the note (D#2 → D#3), and does nothing past C0 or C8; with trigs held it moves every held trig's
-    lock the same octave;
+  - **PTCH**: C0–C6, one semitone per detent, shown as note names (C3 = 36, the default); the dial
+    reaches its end at C6. FUNC + turn, or the knob pushed while turned, steps a whole octave every three
+    detents and keeps the note (D#2 → D#3), and does nothing past C0 or C6; with trigs held it moves every
+    held trig's lock the same octave. A value above C6 (a MIDI CC, an LFO, a knob or lock from an older
+    project, a live note transposed up) plays and shows octaves down;
   - **CUT**: 0–100 is the real 303's whole cutoff range (a base cutoff of about 206 Hz–1.6 kHz), evenly in
     octaves (0.28 semitone a step); 101–127 goes one octave further (to about 3.2 kHz). The default 44 is the
     previous default sound;
   - **RES**: the real 303's range, spaced so that every step adds the same amount of resonance (the knob's
-    middle is about half the boost). With CUT above 100, RES above 100 is eased toward RES 100 as CUT rises
-    (at CUT 127, RES 127 rings like RES 115 elsewhere), so a held high resonance cannot turn piercing; RES 0–100
-    and CUT 0–100 are never touched;
+    middle is about half the boost), at full strength across all of CUT;
   - **ENV**: env mod, the real 303's range;
   - **DEC**: filter-envelope decay, 50 ms–2 s, exponential (default 72 ≈ 400 ms); the real 303's range is
     0–105, above it longer than a 303;
@@ -81,7 +87,11 @@ since its loudness by cutoff is deliberately steadier than a 303's).
     Crossing 64 / 65 the level and the drive hand over in about 4 ms, so there is no click. Clean VOL can
     still hard-clip on bright, low-RES accents (the 4,320-setting sweep: 87 of 1,440 accented notes touch
     the ceiling at VOL 64); driven VOL never clips hard anywhere in the engine (the same sweep at VOL 99).
-- **Notes:** a trig plays a note with the knobs at that step, so p-lock PTCH for a melody.
+- **Notes:** a trig plays a note with the knobs at that step, so p-lock PTCH for a melody. Trig Count
+  ([TRIG] + [UP], LEVEL) plays the note that many times, evenly across its step, each hit GATE's share of
+  its slice; the last hit keeps the note's ties and slide. A note's gate lasts at least one cycle of its
+  pitch (TUNE included): the oscillator runs free, so before that a short gate on a low note could end
+  before the cycle's bright edge and leave the trig near silent.
 - **Accent:** p-lock ACC on the step (the lock is that step's amount, scaled by the ACC knob: lock ×
   ACC / 127; the knob defaults to 100). A note without an ACC lock is never accented. Live MIDI notes with velocity above 100 are accented.
 - **Slide:** an OT slide trig on a note glides into it from the previous note without
@@ -146,13 +156,14 @@ since its loudness by cutoff is deliberately steadier than a 303's).
 ## 2. The voice
 
 Open303's TB_303 algorithm (Robin Schmidt, 2009, MIT), ported to the DSP56300's 24-bit fixed
-point, 4× oversampled (176.4 kHz), and since 2026-10-21 recalibrated on the TB-303's circuit
-(the values: "What is Open303's, and what is new" above).
+point, since 2026-10-21 recalibrated on the TB-303's circuit (the values: "What is Open303's, and what
+is new" above), and since 2026-12-11 the lite form: 2× oversampled (88.2 kHz) with its ladder's
+coefficients fitted to the 4× voice's response, the control path every 8 samples.
 
 ```
-saw (polyBLEP) ─┬─ blend (WAVE) ─ input coupling 0.7 Hz ─ TeeBee ladder (4×) ─ half-band 4×→2× (15 taps)
-square (tanh)  ─┘     resonance feedback ─ one-pole HP 55 Hz ┘           ─ half-band 2×→1× (43 taps, 16 kHz top rounding)
-  ─ allpass 14 Hz ─ output coupling 110 Hz ─ notch ─ VCA (amp envelope, de-clicker) ─ soft drive (VOL 65–127) ─ track
+saw (BLEP)        ─┬─ blend (WAVE) ─ TeeBee ladder (2×) ─ half-band 2×→1× (43 taps, 16 kHz top rounding)
+square (hard clip) ┘   resonance feedback ─ one-pole HP 55 Hz ┘
+  ─ allpass 14 Hz ─ output coupling 110 Hz ─ notch (two one-poles) ─ VCA (amp envelope, de-clicker) ─ soft drive (VOL 65–127) ─ track
 
 cutoff = base (CUT, ENV's offset) + ENV × filter envelope + accent RC + the accent sweep capacitor (ColdFire, a frame at a time)
 ```
@@ -161,8 +172,10 @@ cutoff = base (CUT, ENV's offset) + ENV × filter envelope + accent RC + the acc
   update, Open303's fitted b0/k/g formulas held in a 1/32-octave table, and no resonance
   ceiling. Open303's TB_303 mode is exactly Zavalishin's linear diode ladder (*The Art of VA
   Filter Design*, eq. 5.18) plus a one-pole high-pass in the resonance loop, checked term by term.
-- **Oscillator.** A BLEP saw. The square is Open303's tanh-shaped saw, from a 513-point tanh
-  table.
+- **Oscillator.** A BLEP saw. The square is Open303's shaped saw with a hard clip (within ~0.3 dB of the 4×
+  voice's tanh in every band); both its edges are BLEP'd, the rising one with a per-note slope, so high notes stay
+  clean. A block of 8 samples with no edge in it is computed as a straight line (the "block oscillator"); a block
+  with an edge takes the exact path around it.
 - **Envelopes.** Open303's main envelope (the filter decay), the accent's RC path, the VCA decay
   and release, the slide (a pitch slew), and the accent switch, as Open303, with the 303's time
   constants (the accent decay τ 68 ms, the VCA τ 1.35 s, the accent RC 8.9 ms).
@@ -175,10 +188,13 @@ cutoff = base (CUT, ENV's offset) + ENV × filter envelope + accent RC + the acc
   recordings. It reads the pot positions the knob values stand for, through the fitted laws.
 - **The cutoff table** covers 70 Hz–20 kHz in 215 entries (26 an octave); the ColdFire scales its
   cutoff words to it, so the DSP code is unchanged.
-- **Decimation.** Not Open303's 12th-order elliptic, which won't fit: a 15-tap then a 43-tap
-  half-band, with a fixed one-pole top rounding at 16 kHz folded into the second.
-- **Integer twin.** [`tools/ot303/twin.h`](../tools/ot303/twin.h) is the contract. The DSP
-  code matches it bit for bit, on both payloads, in every bench.
+- **Control path.** The envelopes, the cutoff and the glides step every 8 samples (the ColdFire sends
+  8th powers of the per-sample coefficients).
+- **Decimation.** Not Open303's 12th-order elliptic, which won't fit: a 43-tap half-band with a fixed
+  one-pole top rounding at 16 kHz folded in (the 4× voice has a 15-tap one before it).
+- **Integer twin.** [`tools/ot303/lite/twin_lite.h`](../tools/ot303/lite/twin_lite.h) is the contract
+  ([`tools/ot303/twin.h`](../tools/ot303/twin.h) for the 4× voice). The DSP code matches it bit for bit, on
+  both payloads, in every bench.
 - **Parameters.** The ColdFire compiles the knobs into the engine's words each frame
   ([`cf/params.c`](../tools/ot303/cf/params.c)): Open303's own formulas in fixed point (held within
   3 LSB of Open303's double-precision values by [`params_check.cpp`](../tools/ot303/params_check.cpp)
@@ -242,8 +258,12 @@ CUT 127), and running VOL 1–64 through the soft drive too (which would remove 
 residual at the cost of rounding clean VOL's loudest peaks).
 
 Control decisions (the author's):
-- **PTCH:** a semitone per value, C0–C8, with note names. Earlier there were two values per
-  semitone, and a C0–C6 spread. FUNC + turn steps by octaves and keeps the note, three detents an
+- **PTCH:** a semitone per value with note names, C0–C6 since 2026-12-11 (C0–C8 before; earlier two
+  values per semitone). One detent is one semitone (stock's generic step gives every knob the same full
+  turn whatever its range, so 73 values took 1.75 detents a semitone); the dial ends at C6 (stock picks the
+  dial picture by the value out of 128). The pitch is read rounded from stock's slewed 8.8 value, which
+  stalls a few 1/256 short of a higher target until ~58 ms after the last detent (read truncated, a turn
+  up played the semitone below for that long). FUNC + turn steps by octaves and keeps the note, three detents an
   octave (one a detent was too quick on the unit); stock FLEX's
   FUNC + PTCH jumps to −64 / 0 / +64 instead. PERSONALIZE's DISABLE FUNC+ENC turns it off, as on
   stock. Pushing the knob while turning it (MT28) takes the same octave steps. With several trigs held (MT31, 16 Oct 2026), FUNC or push + turn
@@ -290,6 +310,32 @@ Control decisions (the author's):
   clips. ColdFire words only: the DSP and its cycles are unchanged (`host_check` bit-exact). Open303 has
   no such gain; `params_check` holds the reference with the same table applied.
 
+### The lite voice (2026-12-08 .. 12-11)
+
+The 4× voice did not fit one voice per core beside the heaviest FX setup (eight DJ EQs on core 0 crackled
+or stopped the sequencer: backlog item 31). The author asked for a voice that is always safe there with
+the least change to the sound, then judged every step on the unit, T1–T4 the 4× voice and T5–T8 the lite
+one (A/B images AB_L2..AB_L9, load images BC_LITE1..BC_LITE9):
+
+- **What was traded for cycles:** the 2× ladder with refitted coefficients, the control path every 8
+  samples, the block oscillator, the square's hard clip, the notch as two one-poles, no 0.7 Hz input
+  coupling. Heard against the 4× voice: slightly less "3D" and top at first (AB_L2), the square's grain
+  on long notes fixed in LITE3. Din Sync's yardstick does not tell them apart (1.89 against 1.91 dB in tone).
+- **What was gained, kept for any voice:** the faster soft attack (0.5 ms, rising with pitch above F#5:
+  AB_L2, AB_L5), no resonance guard over CUT's top octave (AB_L2), clean square edges on high notes, the
+  blends and square as loud as the saw as RES rises (AB_L4), the top-note tamer with +4 dB after the
+  ladder (AB_L4; measured loudness-neutral where notes remain), the one-cycle minimum gate (AB_L7), Trig
+  Count, the PTCH knob fixes (AB_L8 / BC_LITE9).
+- **The range ends at C6** (AB_L7): the top octaves cost the most and sounded the most uneven (the
+  loudness spread across CUT / RES settings is 10 dB at C3, 21 dB at C6, 43 dB at C8). Every note up to C6
+  is as before.
+- **Not changed:** the free-running oscillator. Low notes swell and dip from trig to trig and start up to a
+  cycle late; Open303 and the real 303 (Din Sync: onset scatter of one C2 period) do the same, and a restart
+  lost by ear before (rounds 10, 12, MT13). The minimum gate removes only the near-silent trigs.
+
+Measured: one voice per core with eight DJ EQs on the unit (BC_LITE9, 2026-12-11: no cracks found); in the
+emulator, the 4× voice's 435 / 572 cycles a sample (saw / square) become 281 / 297.
+
 ## 4. Resources
 
 DSP program memory ("words") is the scarce resource, as for effects: both payloads' P memory
@@ -297,7 +343,7 @@ is full in stock, so the voice takes **SPRING REVERB's** module space.
 
 | | used | of |
 |---|---|---|
-| DSP P (each payload) | 936 words (A) / 932 (B), in SPRING REV's module (DARK REV's 35-word helper moved beside it); 1,026 / 1,022 before 2026-11-03 | 1,028 |
+| DSP P (each payload) | 924 words (A) / 921 (B), in SPRING REV's module (DARK REV's 35-word helper moved beside it); the 4× voice 936 / 932 | 1,028 |
 | DSP X | 216 working words at `X:$7b24–$7bfb` (stock's unreferenced top, outside the DMA partitions), copied from SPRING's X records at the first frame | — |
 | DSP Y | 2,119 words `$7a5–$feb`: tables and the voice state, streamed from the ColdFire | — |
 | ColdFire | a 39.7 KB DRAM runtime (a 96 KiB, 16-page arena reserve, loader appended after the OS), 44 detours, 7 pokes, the FLEX renderer slot; about 1,200 instructions a frame per voice in ot_emu for the previous voice, of ~29,000 for the whole frame (15 Oct 2026). The 2026-10-21 voice adds a little per-frame work (the accent sweep capacitor, the knob tapers, the VOL hand-over; 32-bit arithmetic, no 64-bit divides): not re-measured | — |
@@ -307,10 +353,11 @@ from the METER on DIAG8):
 
 | | average | worst frame (a note starting) | ≈ on the chip (worst) |
 |---|---|---|---|
-| WAVE 0 (saw only) | 451 | 489 | ~567 |
-| WAVE > 0 (the square path) | 591 | 636 | ~738 |
+| WAVE 0 (saw only) | 281 | 335 | ~389 |
+| WAVE > 0 (the square path) | 297 | 352 | ~408 |
 
-(`tools/ot303/host_check.py`, the FINAL of 2026-11-03: the same output, bit-exact, 90 words smaller (the host's
+(`tools/ot303/host_check.py`, the FINAL of 2026-12-11. The 4× voice: 435 / 473 and 572 / 617 since the bit-exact trims
+of 2026-12-08; the figures below are its history.) (The FINAL of 2026-11-03: the same output, bit-exact, 90 words smaller (the host's
 single-use steps written in place, one-word branches; NOTES "bp-reclaim"); before it 455 / 496 and 598 / 646 from
 the FINAL build of 16 Oct 2026; MT24–MT35 and the 2026-10-21 voice changed only
 ColdFire and data words, not these figures: the 2026-10-21 bench reads 455.1 / 598.0. On the same bench the 14 Oct build `3624a1e7…` measures 473/515 and 620/670. The bench's accounting was corrected the same day: it priced the
@@ -335,15 +382,15 @@ Each core has about **3,120 usable cycles per sample**. Measured on the unit wit
 | light (the voice and one DJ EQ) | ≥ 3,048 | ~2,760 |
 | heaviest legal: DJ EQ in FX1 and FX2 on all eight tracks, every track playing a sample | ~528 | ~216 |
 
-Scaled to the final voice (an estimate, not measured), the heaviest configuration leaves:
+Scaled to the 4× voice (an estimate, not measured), the heaviest configuration leaves:
 
 | | core 1 spare | core 0 spare |
 |---|---|---|
 | saw | ~360–410 | ~50–95 |
 | square | ~180–240 | **about −75 to −130** |
 
-So a square-wave voice on core 0 under that stack could overrun, which sounds like crackle.
-Any lighter stack, or the saw, fits.
+So a square-wave 4× voice on core 0 under that stack could overrun, which sounds like crackle (it did:
+backlog item 31). The lite voice, about 275 cycles lighter, plays there (BC_LITE9 on the unit).
 
 ## 5. Attribution
 
@@ -421,8 +468,8 @@ Any lighter stack, or the saw, fits.
   - **Playability:**
     - the grid mapping: notes, ACC accents, slide trigs, ties on both trigless kinds, with
       trigless trigs keeping their stock reset;
-    - PTCH C0–C8 a semitone per step with note names, DEC 50 ms–2 s, the VOL map, the WAVE
-      loudness check;
+    - PTCH a semitone per step with note names (C0–C6, a semitone a detent, the dial ending at C6), DEC
+      50 ms–2 s, the VOL map, the WAVE loudness check;
     - the name and glyph.
   - **The recalibration (2026-10-21):** set its goals (body, low-mid weight, rubber and squelch with the
     voice's clarity, none of the whistle or excess sub), asked for the circuit and the real 303's
@@ -431,6 +478,10 @@ Any lighter stack, or the saw, fits.
     the filter floor, the accent sweep on the pots, the knob philosophy (the real 303's ranges, even
     spacing, no dead travel, one octave of CUT beyond with its resonance guard), loudness steadier than a
     303's across CUT, the extra drive and the click-free VOL crossing.
+  - **The lite voice (2026-12):** asked for one voice per core beside the heaviest FX setup with the least
+    change to the sound; judged each trade by ear on the unit against the 4× voice; kept the faster,
+    pitch-following attack, no resonance guard, the WAVE balance, the top-note tamer and its +4 dB; chose the
+    C6 range, the minimum gate (keeping the free-running oscillator), Trig Count, and the PTCH knob's feel.
   - **Hardware testing** on an MKI: 17 test images, 14 diagnostic probes, recordings and METER
     readings, then the recalibration's eight test images. These found the REP and DMA-contention
     failures, the sequencer races and the VOL 64 / 65 click.

@@ -274,13 +274,21 @@ def main():
     yimg = hb['A']['y']
     ys = hb['A']['syms']
     stg = ys['XM'] + ys['D_STG']
-    assert all(hb['B']['syms'][k] == ys[k] for k in ('XM', 'D_STG', 'YBEG', 'CB', 'CHH', 'HB1C')) and hb['B']['y'] == yimg
+    # the lite voice (the default since 2026-12-11) has no first half-band (HB1C)
+    assert all(hb['B']['syms'][k] == ys[k] for k in ('XM', 'D_STG', 'YBEG', 'CB', 'CHH', 'HB1C') if k in ys) and hb['B']['y'] == yimg
     peek = ';'.join(f'{c}:Y:{ys["YBEG"]:#x},{len(yimg)};{c}:X:{stg:#x},4;{c}:X:{ys["RC1W"]:#x},1;{c}:X:{ys["GD8"]:#x},1' for c in (1, 0))
     # MT10: the soft attack and the drive the records carry for the line's RES and VOL (not locked: the defaults)
     pc = open(os.path.join(ROOT, 'tools', 'ot303', 'cf', 'params_const.h')).read()
     tab = lambda n: [int(v) for v in re.search(rf'{n}\[\d+\] = \{{([^}}]*)\}}', pc).group(1).replace('\n', ' ').split(',')]
     want_rc1 = 0 if DEFAULTS[2] >= 115 else tab('OT_RC1')[max(0, DEFAULTS[2] - 100)]
     want_gd8 = tab('OT_GD8')[DEFAULTS[10] - 65] if DEFAULTS[10] > 64 else 0
+    if hwprobe_image.LITE and hwprobe_image.ATK05 and want_rc1 == tab('OT_RC1')[0]:
+        # the lite voice's soft attack follows the note (params.c ot_params_lite_pitch): any PTCH's word
+        lt = open(os.path.join(ROOT, 'tools', 'ot303', 'cf', 'lite_tune.h')).read()
+        rc1p = [int(v) for v in re.search(r'OT_LITE_RC1\[\d+\] = \{([^}]*)\}', lt).group(1).replace('\n', ' ').split(',') if v.strip()]
+        want_rc1 = {hwprobe_image.lite_pow4(v) & 0xffffff for v in rc1p}
+    else:
+        want_rc1 = {want_rc1}
     jobs = {('ui', 'T2'): (1, ()), ('ui', 'T3'): (2, (1,)), ('ui', 'T6'): (5, (1,)),
             ('ui', 'back'): (1, (), True), ('ui', 'stock'): (1, (), False, STOCK), ('dram', ''): None,
             ('park', 'away'): (SETUP + DOWN(6) + YES + SETUP + WAVE2 + key(0x32) + SETUP + UP(5) + YES,),
@@ -410,9 +418,10 @@ def main():
             order.setdefault(e >> 28, []).append(((e >> 24) & 3, e & 0xffffff, pt[i]))
         # T6: the tie / hold / slide / lock line; T2: every step but the two FILL steps, in order, each with
         # its own PTCH (halfway to 90: BOTLI's scene on T2's pitch, the crossfader in the middle -- the note
-        # follows the knob's live value, as stock FLEX's pitch does)
+        # follows the knob's live value, as stock FLEX's pitch does). Stock's 8.8 value there is (lock + 91) / 2; the
+        # renderer reads PTCH rounded since 2026-12-11 (control.c), so a half goes up: (lock + 92) // 2
         full6 = line_events(steplen, DEFAULTS[9])
-        full2 = [(e, g, (v + 91) // 2) for e, g, v in line_events(steplen, DEFAULTS[9], LINE2, LOCKS2, CONDS2)]
+        full2 = [(e, g, (v + 92) // 2) for e, g, v in line_events(steplen, DEFAULTS[9], LINE2, LOCKS2, CONDS2)]
         def in_order(seq, line):
             return bool(seq) and any(all(seq[i] == line[(o + i) % len(line)] for i in range(len(seq))) for o in range(len(line)))
         ok6, ok2 = in_order(order.get(5, []), full6), in_order(order.get(1, []), full2)
@@ -426,7 +435,7 @@ def main():
             ws = [int(x, 16) for x in m.group(1).split()] if m else []
             # the constants: tanh, the coefficient table, the 15-tap's taps (the state block and the host's
             # scratch change once the voice runs)
-            const = lambda a: a < ys['CB'] or ys['HB1C'] <= a < ys['HB1C'] + 16
+            const = lambda a: a < ys['CB'] or ('HB1C' in ys and ys['HB1C'] <= a < ys['HB1C'] + 16)
             bad = [i for i, (a, b) in enumerate(zip(ws, yimg)) if a != b and const(ys['YBEG'] + i)]
             m2 = re.search(rf'core {cc} X:0x0*{stg:x}: ([0-9a-f]{{6}})', res[('src-seq', core)][4])
             st = int(m2.group(1), 16) if m2 else None
@@ -437,8 +446,8 @@ def main():
             m3 = [re.search(rf'core {cc} X:0x0*{ys[n]:x}: ([0-9a-f]{{6}})', res[('src-seq', core)][4]) for n in ('RC1W', 'GD8')]
             rg = tuple(int(m.group(1), 16) for m in m3) if all(m3) else None
             print(f'   core {cc} soft attack / drive words {rg and [hex(v) for v in rg]} (RES {DEFAULTS[2]}, VOL {DEFAULTS[10]}: '
-                  f'want {hex(want_rc1)} {hex(want_gd8)})')
-            ok &= rg == (want_rc1, want_gd8)
+                  f'want {"/".join(hex(v) for v in sorted(want_rc1)[:3])}{".." if len(want_rc1) > 3 else ""} {hex(want_gd8)})')
+            ok &= rg is not None and rg[0] in want_rc1 and rg[1] == want_gd8
         sp = res[('spring', core)][0][-4:]
         print(f'   SPRING id -> {sp} (stub ~69)')
         ok &= all(x < 200 for x in sp)

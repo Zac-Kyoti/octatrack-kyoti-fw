@@ -42454,3 +42454,35 @@ any other track's before the lite voice can be final.
   out/BP_LITE/OCTATRACK_BLACKPYRAMIDS_303_AB_L9.bin e738d2c7..., syx 9e2fd75e.... BC_LITE9 = BC_LITE8 + the same:
   out/BP_LITE/OCTATRACK_KYOTI_V1.8BC_LITE9.bin 2c7bc7b1..., syx cec95ac5.... AB_L9: trig_count, tie_xfer, first_gate
   ALL GOOD; knob test as above on both.
+
+### 2026-12-11 (`bp-opt`): BLACKPYRAMIDS_303's lite voice PROMOTED FINAL; KYOTI V1.8 renamed V1.9
+
+- **The author (2026-12-11):** BC_LITE9 flashed, all checks out, the cracks not reproduced -> promote the lite voice as
+  the new final: the standalone, the octabam form (replacing the current one), the docs. A studio "heavy" voice (the
+  best of the lite work without its fidelity cuts) comes later, for KYOTI main only (never octabam or Modwerk), with
+  a short README entry. The Clyps forms need a little more work and then become KYOTI 1.9C / 1.9BC; the plain V1.8
+  (no BP, no Clyps) is renamed V1.9 now. Board: Master Thru (#2604) gets bit 32 and the order Analog BD, BP, Master
+  Thru (our reply b3a717cf, asking that its core-A cost count in admission); BP module claim 536045bc renewed to 12-26.
+- **Default flipped (tools/ot303/hwprobe_image.py):** unset, the switches give the lite voice with its settled options
+  (OT303_LITE, OT303_LITE_N=8, OT303_ATK05, OT303_NO_RESGUARD); OT303_HEAVY=1 gives the 4x voice (none of them). Each
+  switch can still be set by hand. The default build is byte-identical to the explicit-switch lite build. base_engine.py
+  (the Modwerk form) sets OT303_HEAVY before import, so the Modwerk form stays the 4x voice. host_check follows the
+  default; octabam_module.py now compiles with CF_DEFS (it had built the 4x ColdFire code: 48,420 vs 51,416 B).
+- **Pinned (kyoti_status):** BP unit `87873f99…`, image (feature_image) `4e03fdd7…` (syx 480d73b9…, bin 34b399d1…).
+  Checks on the final: host_check BIT-EXACT (saw 280.7 / square 296.6, worst plain 335.8, note 351.8); the heavy
+  bench BIT-EXACT (435.0 / 572.2); verify_trig_count, verify_tie_xfer, verify_first_gate ALL GOOD; verify_ot303 made
+  voice-aware (no HB1C on the lite voice; the soft-attack word is any PTCH's lite_pow4(OT_LITE_RC1[p]); T2's
+  crossfaded PTCH now (lock + 92) // 2, the rounded read of stock's (lock + 91) / 2): Y image 0 differences on both
+  cores, soft attack / drive as wanted.
+- **KYOTI V1.9** (build_kyoti.py: VERSTR "KYOTI V1.9", TAG KYOTI_V1.9; WIP tags KV19): mainos `ca522069…` = V1.8's
+  pin (the OS VERSION lives in the container), syx 8dac3f5a…, bin f9b4ba1a…. V1.8C and V1.8BC unchanged in name and
+  pin; `--clyps-bp` now builds the lite voice (WIP until the Clyps forms are promoted as 1.9). Tags: V1.8BC's final
+  (old voice) `ref/kyoti-v1.8bc-2026-12-05` = e3a40c7; the old standalone BP (950b77b0) `ref/blackpyramids-303-2026-12-05`
+  = 0f7fe24~1.
+- **octabam module regenerated:** bp_runtime.s 51,416 B, sha256 1e0ca248… (= the standalone runtime, 5407 and 54455),
+  payloads A 924 / B 921 words; manifest RUNTIME_SHA256 + docstring, README. Detours / pokes unchanged since 16f3a68.
+  Next: the octabam test image on the unit, then the pin PR (checklist: THIRD_PARTY row, usage fragment, CI).
+- **Docs:** README (BP entry: 2x / 88.2 kHz, PTCH C0-C6 a detent a semitone, Trig Count, short low notes; hardware
+  line; KYOTI V1.9; V1.8BC from its tag), BUILD_KYOTI.md, START_HERE (§5 table, §6), reference/BLACKPYRAMIDS_303.md
+  (header, the Open303 table, §1, §2's chain, a §3 "lite voice" subsection, §4 costs, §5), the backlog (11, 30, 31,
+  32, 34, 35 closed), the heavy roadmap ("Where the code is").

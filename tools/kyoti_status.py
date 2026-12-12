@@ -58,7 +58,7 @@ FINAL = {
         "mainos_reload_from_project.bin":                    "086c7ee9e16ba454e231a89cba40560f905cb626d1543a321bf1ba380963c369",
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
         "mainos_rec_trig_mute.bin":                          "f8ee2d55ac6d253699b5c4bc2a35a02c587badc3fb43353d17bfc605f47d1c10",
-        "mainos_blackpyramids_303.bin":                      "950b77b06f0c8b05d9e3ca828aa235c5e0786afcd991d38341ef334cbdc2644f",
+        "mainos_blackpyramids_303.bin":                      "4e03fdd70b10f68296f9cdedc4a56969635d28b78d83af839ca34069b24b7e18",   # the lite voice, the author 2026-12-11
         "mainos_varispeed.bin":                              "194c93e0f599d0e9898b859a2371d32220eb2e3f6db8100afeede70b61b49ca5",
         "mainos_varispeed_emus.bin":                         "d6fa45429aaadfb97de96b3846f0e4cbd376fd03b4ff70a602034e5480f36594",
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
@@ -69,7 +69,7 @@ FINAL = {
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
         "mainos_kyoti_v1.8bc.bin":                           "62f33ac88add2db1cad260885beca60a200458fa1d0daaff210c1530150d8123",
     },
-    "build_blackpyramids_303.py":          "06fc1d3f76640756511f15ea17481e03247d7e908b79547a0c8867707266cf74",
+    "build_blackpyramids_303.py":          "87873f99b43146f69049ea475e300440768ccfd02be9e03c516e4a5fc77deafa",   # the lite voice, the author 2026-12-11
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
     "build_varispeed.py":                  "979725b552950531ee09972f50986c4fa37f79fab8074d3fd35eece876197e01",
     "build_varispeed_emus.py":             "afc1c602dbf3a7d4e8a993a4d1ad85ffec3a0e350a554f0d216f109202d999c4",

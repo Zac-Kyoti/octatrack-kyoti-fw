@@ -27,13 +27,14 @@
 #   python3 tools/ot303/base_engine.py            write octabam-modules/blackpyramids-303/bp_base_*.{asm,py,s}
 #   build(tag)                                    the form assembled at payload `tag`'s own org (host_check.py's
 #                                                 OT303_BASE=1): its words, syms, X at run-time addresses, Y
-import hashlib, pathlib, re, sys
+import hashlib, os, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools' / 'ot303'))
 import asm_macros  # noqa: E402
 import dsp_xasm  # noqa: E402
+os.environ.setdefault('OT303_HEAVY', '1')   # the Modwerk form stays the 4x voice (the lite voice is the card forms' default)
 import hwprobe_image as H  # noqa: E402
 
 OUT = ROOT / 'octabam-modules' / 'blackpyramids-303'

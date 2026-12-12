@@ -1,6 +1,6 @@
 """BLACKPYRAMIDS_303 -- a TB-303 voice as a track machine, shown as BLKPYRAMD: built on Robin Schmidt's
 Open303 algorithm and recalibrated on the TB-303's own circuit, on the DSP56300 (24-bit fixed point, the filter
-4x oversampled at 176.4 kHz), one voice per DSP core (T1-T4, T5-T8), played by the OT's own sequencer (trigs =
+2x oversampled at 88.2 kHz: the light voice that fits beside the heaviest FX setup), one voice per DSP core (T1-T4, T5-T8), played by the OT's own sequencer (trigs =
 notes, p-locked PTCH = melody, ACC = accent, slide trigs = slides, trigless trigs/locks = ties), live from the
 track key, chromatic keys and MIDI, upstream of stock AMP, FX1 and FX2.
 
@@ -17,11 +17,11 @@ so a stock OS opens the project with the track as FLEX; FLEX's own values are ke
 unused bytes while the track is a BLKPYRAMD and put back when it leaves, and the machine's own
 knobs are kept there while the track is another machine, so it comes back as it was left.
 
-COLDFIRE. One DRAM unit, bp_runtime (~42 KB): tools/ot303/cf/{machine.s,control.c,record.c,
-params.c} with the voice's tables (body_tables.h) and Y table, generated into one GNU-as unit by
+COLDFIRE. One DRAM unit, bp_runtime (~50 KB): tools/ot303/cf/{machine.s,control.c,record.c,
+params.c} with the voice's tables (body_tables.h, lite_tune.h) and Y table, generated into one GNU-as unit by
 tools/ot303/octabam_module.py (the C as `m68k-elf-gcc -S` output, libgcc's __muldi3 as words). Its
 `reference` is the standalone image's runtime: linked alone at 0x40a955e0 it is those bytes, sha256
-526decd5..., for -mcpu=5407 and 54455 alike (the generator refuses to write it otherwise). The detours,
+1e0ca248..., for -mcpu=5407 and 54455 alike (the generator refuses to write it otherwise). The detours,
 pokes and the FLEX renderer slot (0x400d6438 -> ot_render) are the standalone builder's
 (tools/build_blackpyramids_303.py).
 
@@ -44,12 +44,12 @@ the others go back to FLEX with their pre-303 settings.
 A REMIX WITH THIS MODULE gives up SPRING REV (the voice is its code) and carries no other DSP
 module and no ANALOG BD (each owns the source seam, SPRING's words or DSP memory the voice uses).
 
-MEASURED. The voice: the standalone images on the author's MKI (the recalibrated voice 21 Oct 2026, the link
-clips 23 Oct, the 936 / 932-word voice 3 Nov): all good. One per core and the SRC page paste: in KYOTI V1.8BC
-(the same runtime source, other placement) on the author's MKI, 18-19 Nov 2026: all checks pass (a project
-saved with two on a core not tried). This octabam form: the runtime and both DSP payloads are the standalone's
-bytes; the 21 Oct form flashed on the author's MKI, 21 Oct 2026 (remixes/test/blackpyramids-303): all good;
-this one not flashed yet.
+MEASURED. The voice (the light voice of 11 Dec 2026): in KYOTI V1.8BC images on the author's MKI, one voice per
+core beside eight DJ EQs, all checks pass, and in A/B images against the earlier 4x voice. One per core and the
+SRC page paste: in KYOTI V1.8BC (the same runtime source, other placement) on the author's MKI, 18-19 Nov 2026:
+all checks pass (a project saved with two on a core not tried). This octabam form: the runtime and both DSP
+payloads are the standalone's bytes; earlier voices' forms flashed on the author's MKI (remixes/test/
+blackpyramids-303): all good; this one not flashed yet.
 """
 
 import os
@@ -63,7 +63,7 @@ _HERE = os.path.relpath(os.path.dirname(os.path.realpath(__file__)))
 H = bytes.fromhex
 
 RUNTIME_AT = 0x40A955E0        # the standalone image's DRAM reserve (tools/ot303/dram.py RESERVE)
-RUNTIME_SHA256 = "526decd500998b41d5ea1faf9815626a809504d33997930bc33b5cd0621a2d00"
+RUNTIME_SHA256 = "1e0ca248fe8a383566d92b2f2e5e8bb4bb421e2ba3659188dc1ce0698cd38f22"
 
 DETOURS = (
     Detour(0x400334D8, H("2f02222f0008"), "bp_runtime", "ot_machine_name", "chooser row 5's name"),

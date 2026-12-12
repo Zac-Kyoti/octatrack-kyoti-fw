@@ -195,7 +195,7 @@ def runtime_source(defines=()):
         for u in C_UNITS:
             src = WORK / "ytab.c" if u == "ytab" else CF / f"{u}.c"
             s, o = tmp / f"{u}.s", tmp / f"{u}.o"
-            run("m68k-elf-gcc", *CFLAGS, *(f"-D{d}" for d in defines), f"-I{CF}", "-S", src, "-o", s)
+            run("m68k-elf-gcc", *CFLAGS, *hwprobe_image.CF_DEFS, *(f"-D{d}" for d in defines), f"-I{CF}", "-S", src, "-o", s)   # the voice's switches, as the standalone
             run("m68k-elf-as", "-mcpu=5407", "-o", o, s)
             pieces[u] = split(s.read_text(), u)
             aligns[u] = sections_of(o)

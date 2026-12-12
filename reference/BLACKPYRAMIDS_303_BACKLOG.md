@@ -25,15 +25,8 @@ not (the lite voice's cycle savings; an oscillator restart).
 6. **Low-CUT resonance vs OCTA303**: the 350 Hz loop high-pass finding predates the 2026-10-21 recalibration (loop
    now 55 Hz); re-measure before acting. (OCTA303's fs/4 whistle is its own fault.) Memory octa303 comparison.
 
-32. **The 4x voice's square at C8 still aliases a little** (round 4, 2026-12-09): with OT303_R4F's falling-edge fix the
-   4x square is -45..-54 dB up to C7 but -23 dB at C8 (CUT 90: -10); the lite voice reaches -50 there through its
-   per-note edge slope (the record's SQ word). The 4x engine reads S70 as a builder constant: a per-note S70 needs the
-   same SQ-word route. NOTES "round 4". Moot: the author caps the heavy voice at C6 too (2026-12-11, heavy roadmap A8);
-   close at the promotion.
 33. **Blends at RES 0 sit 0.3-0.7 phon above the saw** (twin, ISO 532-1): round 4's blend gain only raises the quiet
    side (RES 32+). Not asked for. NOTES "round 4".
-34. **One extreme still clips inside the lite ladder**: C8, CUT 127, RES 127, square (126 samples; LITE3 4,806). A
-   stronger tamer (TOP_PRE_DB) would end it. NOTES "round 4".
 
 ## Behaviour / UI
 
@@ -42,13 +35,6 @@ not (the lite voice's cycle savings; an oscillator restart).
 8. **Tie across a cued Part switch between two tracks on one core** (KY18BCCLB1): design sketch only. START_HERE §6.
 9. **SEQ = OWN / M1..M8**: a MIDI track drives the voice directly. Marked "later" in OT303_SCOPE.md §6 (2026-10-04).
 10. **OCTA303 and BP in one image** (seven-row machine list, merged seam handlers): ~3-5 days, nothing built.
-11. **Plain PTCH knob may skip detents** (ot_emu: 3 detents from rest gave +2). Never checked on the unit.
-    NOTES 2026-10-14.
-30. **Trig Count is ignored** (the author, 2026-12-06): a BLKPYRAMD trig plays once whatever its Trig Count; it
-    should retrigger like stock tracks. The count lives in the trig word `TRAC + 0x89a + (s-1)*2`,
-    bits 15-13 = count-1 (file copy one byte earlier, `+0x899`): NOTES Session 90 continued.
-    **2026-12-10: FIXED in bp-opt (WIP, uncommitted, not flashed)**: control.c rt_arm / rt_hit, ot_emu
-    tools/ot303/verify_trig_count.py ALL GOOD. NOTES "Trig Count on BLKPYRAMD tracks". Blocks the lite promotion (author).
 
 ## Bugs / robustness
 
@@ -78,46 +64,9 @@ not (the lite voice's cycle savings; an oscillator restart).
 19. **Not worth doing (recorded so nobody re-derives them)**: zsqb/zsqc unrolls, the output pointer, MEGS/RC1W.
     NOTES 2026-10-15.
 20. **The one-per-core net's repair-pass cost and the unit's real UI message rate**: never measured. NOTES 2026-11-18.
-31. **BP + 8 DJ EQ crashes the sequencer on BOTH cores in V1.8BC -- the author's number one priority** (the
-    author, on the unit, current final KYOTI V1.8BC): BLKPYRAMD on a core 0 track (2026-12-07) and on a core 1 track
-    (2026-12-08) runs fine with up to 7 DJ EQs in the FX slots; the 8th stops the sequencer (the UI keeps running),
-    and only a restart recovers. Before (the author, 2026-11-17, summing up earlier tests): "BP303 runs fine with 8
-    DJ EQs per core, with a 303 on each core, with only minor crackle on Core 0 (none with 7 DJEQs)". BP joined KYOTI
-    only on 2026-11-17 (7396796, V1.8BC placement), so that result was most likely on the standalone image: find
-    which image it was, then what V1.8BC adds to each core's DSP loop (SIDECHAIN's tap / key bus, VARISPEED, MUTE
-    MODES, ...) and whether an overrun that used to crackle now stops the sequencer. Both cores lost about one DJ EQ
-    (~350 modelled cycles/sample) or more. Goal: BP runs in KYOTI beside the otherwise stock FX set, every slot at
-    its most expensive, one per core, without crashing (2026-12-07 the author also cleared bit-exact speed-ups for
-    every form, as long as compatibility holds). Related: item 18, BLACKPYRAMIDS_303.md §4 table, item 23, the DSP
-    LOAD GUARD scope (branch load-guard), NOTES 2026-12-08 (bp-opt).
-    **2026-12-08 status:** cause = SIDECHAIN's always-on ~45 cycles/core on top of a scene already at the edge.
-    SC idle gate built (tools/sc_idle_gate.py, SC_IDLE_GATE=1, WIP, off by default): V1.8BC BP+8 DJ EQ 3,909 / 3,585
-    (standalone 3,896 / 3,572); test image BC_SCIDLE1 not flashed; waiting on the author (the KEY-engage 1.8 ms
-    question). Still needed for a clean core 0: BP voice cycles (fork: bit-exact trims -15 saw / -18 square, 11 words,
-    out/bpcyc; A/B candidates listed in NOTES), BP's always-on DSP check (~10/sample with no BP track).
-    **2026-12-08 later:** gate redesigned (clear on idle, no warm-up; 696 w) + the 4 bit-exact voice trims folded
-    in (0f7fe24): V1.8BC BP+8 DJ EQ 3,895 / 3,576 (standalone clean 3,896 / crackle 3,572). Test image BC_SCIDLE2,
-    not flashed. Next, in order: (a) SC per-track copy (only tracks a COMPRESSOR keys; ~-39 of 45 while SC is in
-    use; word budget is the limit: V1.8BC A has 1 word spare); (b) more bit-exact candidates: half-band
-    coefficient folding if the signal's headroom makes (a+b)*c exact (HB2 34 + HB1 26 cycles today), the stock
-    tracks' seam call (47.8 cycles/call, ~10/sample/core with no BP track), the 3 unbuilt trims (~-6);
-    (c) sound-changing, A/B only, PARKED in this order (least character change first): 14 Hz allpass (phase
-    only, -7); cutoff/envelopes every 2nd sample (-30, fast accent attacks); glide per block (-18, slides only);
-    HB2 31 taps (-6); square tanh without interpolation (-12, square); 7.5 Hz notch LAST: it is 4.7 octaves wide,
-    -3.8 dB at C1 / -1.7 dB at A1 today, so removing it fattens low notes (-25); the author 2026-12-08: fuller lows
-    are not necessarily bad, so it stays a candidate to hear, not a negative.
-    **2026-12-08 night:** window-only tap (d480b3e): -7/sample/core while keyed, bit-exact (renders with MON
-    on); half-band folding ruled out; per-track copy now worth ~7-10 and needs ~45 words (V1.8BC A: 1 spare).
 21. **SC word reclaim** (612 -> 566 words, pinned) and **ColdFire hot-path trims**: memory ot-sc-word-reclaim-pin,
     ot-cf-hotpath-audit.
 
-35. **The lite voice's top octave costs more than its middle**: bench lines transposed to C7-C8 (OT_PSHIFT=-20):
-   square 342 average, worst plain frame 403, note 411 cycles a sample (middle lines 299 / 336 / 357); saw 301 / 344.
-   Round 4 fixed the classifier there (L > 1 was limited: square wraps missed), so LITE3's own top-octave figure is not
-   comparable. Load-tested 2026-12-10 (BC_LITE4, core 0, 8 DJ EQ, a long session with many C8 notes): bears the load;
-   the author heard one or two isolated, quiet cracks, barely noticeable, no action wanted. If they come back: replay
-   the same C8 passage with 7 DJ EQs (cracks gone = a rare core-0 overrun at the top octave's worst frames; still there
-   = the voice itself, e.g. item 34's last internal clip at C8 CUT 127 RES 127 square). NOTES "round 4", "round 5".
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other
@@ -182,8 +131,6 @@ not (the lite voice's cycle savings; an oscillator restart).
 
 ## At risk of loss (not on GitHub)
 
-- **Lite voice rounds 2-6 + Trig Count + the heavy-voice roadmap** (2026-12-11): uncommitted in the bp-opt worktree;
-  full snapshot out/BP_LITE/round6_full.patch (bp-opt; replaces round4_full.patch), roadmap included.
 
 - **Modwerk BP port**: everything in ~/Documents/modwerk/.claude/worktrees/bp-next (base fixes 836603e85, port
   e82ba5779 + cea9b6ba9, lease prototype A uncommitted), and branches bp-port / bp-usb / blackpyramids. No fork refs.
@@ -195,6 +142,11 @@ not (the lite voice's cycle savings; an oscillator restart).
 
 ## Done / dropped
 
+- 2026-12-11: **the lite voice PROMOTED FINAL** (the author, after BC_LITE9 on the unit) closes: 31 (BP + 8 DJ EQ:
+  one voice per core now plays beside eight DJ EQs, BC_LITE9, no cracks found), 30 (Trig Count: control.c rt_arm /
+  rt_hit, confirmed on AB_L6), 11 (PTCH detents: one semitone a detent, the dial ending at C6, the pitch read
+  rounded; NOTES 2026-12-11), and 32 / 34 / 35 (C8 aliasing, the C8 clip, the top octave's cost: the range ends at C6;
+  the heavy voice takes C6 too). The 4x voice builds with OT303_HEAVY=1 (heavy roadmap).
 - 2026-12-02: the bit-exact speed-ups (m64, idle accent skip) are Modwerk-only by the author's decision; card builds
   keep their bytes (2a85d72). Superseded 2026-12-07: the author clears optimizations for every form (KYOTI, octabam,
   standalone, Modwerk) as long as they don't impinge on anything else or on compatibility.

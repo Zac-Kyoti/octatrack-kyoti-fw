@@ -16,15 +16,18 @@ Every sound change is decided by ear on the unit, with an on-device A/B. Details
 
 ## Where the code is (read first)
 
-- Most items below are **already written**, as ColdFire code or as a builder switch. For the heavy voice they are off
-  unless marked otherwise.
-- As of 2026-12-11 all of it is **uncommitted** in the bp-opt worktree. A full snapshot, including the new files
-  (lite_tune.h, gen_lite_tune.py, verify_trig_count.py, this file), is out/BP_LITE/round6_full.patch in bp-opt. It
-  replaces round4_full.patch, which predates rounds 5-6. When the lite voice is promoted, this code lands on main with it.
-- Switches (hwprobe_image.py / the builders' environment): `OT303_ATK05=1`, `OT303_NO_RESGUARD=1`, `OT303_R4F=1`.
+- Since the lite voice's promotion (2026-12-11, on main) the builders build the lite voice by default.
+  **`OT303_HEAVY=1`** builds the 4x voice instead (no ATK05, the resonance guard on, the 4x engine): this roadmap's
+  starting point, WIP. It already carries everything in control.c that every voice shares: Trig Count, the PTCH
+  knob's one-semitone detents, its dial, the rounded pitch read.
+- Every switch still takes 0 / 1 by hand (tools/ot303/hwprobe_image.py): `OT303_ATK05`, `OT303_NO_RESGUARD`,
+  `OT303_R4F`, `OT303_LITE`, `OT303_MIXED` (A/B images).
 - The lite-only conditions to lift for the heavy voice:
-  - in record.c, `LITE_REC` (OT303_LITE, or OT303_MIXED's ot_lite_now);
-  - in params.h / control.c, `#if defined(OT303_LITE) || defined(OT303_MIXED)`.
+  - in record.c, `LITE_REC` (OT303_LITE, or OT303_MIXED's ot_lite_now): the C6 fold and the minimum gate;
+  - in params.h / control.c, `#if defined(OT303_LITE) || defined(OT303_MIXED)`: the C6 range of the knob and the folds;
+  - in params.c, `LITE_ON` / `lite`: ATK05's pitch-following form.
+- Where it ships: KYOTI builds only (its own short README entry, linking its build and this document); never
+  octabam or Modwerk (the author, 2026-12-11).
 
 ## A. Carry over: sound and range
 

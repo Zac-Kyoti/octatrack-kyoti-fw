@@ -28,7 +28,7 @@ def w24(words):
 def main():
     global OUT
     frames = sys.argv[1] if len(sys.argv) > 1 else '20352'
-    lite = os.environ.get('OT303_LITE') == '1'          # the lite voice (WIP): its engine against tools/ot303/lite/twin_lite.h
+    lite = H.LITE                            # the lite voice (the default): its engine against tools/ot303/lite/twin_lite.h
     psrc = ROOT / ('tools/ot303/lite/host_probe_lite.cpp' if lite else 'tools/ot303/host_probe.cpp')
     if lite:
         OUT = ROOT / 'out' / 'ot303' / 'host_lite'
