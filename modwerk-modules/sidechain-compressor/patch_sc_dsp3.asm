@@ -763,9 +763,9 @@ zz10:
         move    x:(r6+$c),b           ; (q1) RMS|MON word
         asr     #$8,b,b
         move    b1,a                 ; (q3)
-        and     #>$1,a                 ; MON: 2 = OFF, 3 = ON (sc_norm turns anything
-        tst     a                      ; else into 2 before the frame reaches the DSP)
-        beq     zz17
+        and     #>$ff,a                ; MON alone (RMS sits above it)
+        cmp     #<$3,a                 ; only 3 is ON: 2 = OFF, and anything else (an older
+        bne     zz17                   ; save's 0/1, garbage) stays OFF even if sc_norm skips it
         move    #1,b                   ; (q2) stores $10000, moncommit's exact match
         move    b,y:(r1)               ; MON_ON = armed for this block
         bra     zz27

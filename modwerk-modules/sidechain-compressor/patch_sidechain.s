@@ -58,7 +58,12 @@ mon_step:                               | as key_step, then kept on 2..3
     move.l  8(%sp),-(%sp)
     jsr     STEP_TALLY
     addq.l  #8,%sp
-    add.l   12(%sp),%d0
+    moveq   #3,%d1
+    cmp.l   12(%sp),%d1
+    beq.s   ms_add                      | ON (3) steps from 3
+    moveq   #2,%d1                      | anything else is shown OFF: it steps from 2
+ms_add:
+    add.l   %d1,%d0
     moveq   #2,%d1
     cmp.l   %d1,%d0
     bge.s   ms_lo
@@ -74,17 +79,26 @@ ms_hi:
     .balign 2
     .global mon_fmt
 mon_fmt:
-    moveq   #1,%d0
-    and.l   8(%sp),%d0
-    move.l  %d0,8(%sp)                  | bit 0: 2 -> OFF, 3 -> ON
+    moveq   #3,%d0
+    cmp.l   8(%sp),%d0
+    seq     %d0                         | 0xff if the value is 3, else 0
+    lsr.l   #7,%d0
+    move.l  %d0,8(%sp)                  | only 3 -> ON; 2, and an older save's 0/1, -> OFF
     jmp     FMT_ONOFF
 
     .balign 2
     .global mon_widget
 mon_widget:
-    moveq   #1,%d0
-    and.l   16(%sp),%d0
-    move.l  %d0,16(%sp)                 | bit 0: 2 -> left, 3 -> right
+    moveq   #3,%d0
+    cmp.l   16(%sp),%d0
+    seq     %d0
+    lsr.l   #7,%d0
+    move.l  %d0,16(%sp)                 | only 3 -> right; anything else -> left
+| The switch prints its own label through the formatter at 24(%sp) (the row's A, mon_fmt) with
+| THIS 0/1 (0x40046f78), so it gets stock's ON/OFF, which takes 0/1; mon_fmt (only 3 is ON) would
+| print OFF for both (BC_SCMK4 on the unit, 2026-12-10).
+    move.l  #FMT_ONOFF,%d0
+    move.l  %d0,24(%sp)
     jmp     SWITCH_FN
 
     .balign 2
@@ -121,8 +135,10 @@ kf_fmt:
 |
 |  MON (slot 7): 2 = OFF (left), 3 = ON (right), default 2. 0 and 1 are what a compressor
 |  saved before holds (stock's hidden 1, or the inverted MON of 2026-10-19..25), so sc_norm
-|  turns them into OFF. The count is 4 (octabam writes min 0); mon_step keeps a turn on 2..3,
-|  and mon_fmt / mon_widget show bit 0 (the switch reads the raw value: 2 = left).
+|  turns them into OFF. The count is 4 (octabam writes min 0); mon_step keeps a turn on 2..3.
+|  Only 3 is ON, everywhere (mon_fmt, mon_widget, the DSP; 2026-12-09, Modwerk #2789): a 0/1
+|  that sc_norm has not reached yet (Modwerk runs it only behind a precheck) reads and plays
+|  OFF, and a turn steps from OFF.
 |
 |  hp_fmt: KBAS, the HP's frequency on the DSP's grid f = 20 Hz * 2^(g/16)
 |  (tools/sc_keyfilt.py): 0 = OFF, n = g round((n-1) * 159/126). Shown as "20".."990",
@@ -306,38 +322,35 @@ key_list_fix:
     .balign 2
     .global sc_norm
 sc_norm:
-    lea     (-24,%sp),%sp
-    movem.l %d0-%d2/%a0-%a2,(%sp)
+    lea     (-28,%sp),%sp
+    movem.l %d0-%d3/%a0-%a2,(%sp)
     moveq   #0,%d1
     move.b  CUR_PART,%d1
     mulu.w  #0x18b2,%d1
     movea.l DBPTR,%a2
     adda.l  %d1,%a2
     adda.l  #0x8ed80,%a2                | a2 = the current part's working store
+    moveq   #COMP_ID,%d3                | 2026-12-09 trim: compared straight from memory below
     lea     LIVE_IDS,%a0
     lea     LANE,%a1
     moveq   #0,%d0                      | d0 = track 0..7
 sn_track:
-    move.b  (0,%a2,%d0.l),%d1           | store: FX1 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (0,%a2,%d0.l),%d3      | store: FX1 id
     bne.s   sn_s2
     moveq   #12,%d2
     bsr.s   sn_store
 sn_s2:
-    move.b  (8,%a2,%d0.l),%d1           | store: FX2 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (8,%a2,%d0.l),%d3      | store: FX2 id
     bne.s   sn_l1
     moveq   #18,%d2
     bsr.s   sn_store
 sn_l1:
-    move.b  (0,%a0,%d0.l),%d1           | lane: live FX1 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (0,%a0,%d0.l),%d3      | lane: live FX1 id
     bne.s   sn_l2
     moveq   #0x32,%d2
     bsr.s   sn_lane
 sn_l2:
-    move.b  (8,%a0,%d0.l),%d1           | lane: live FX2 id
-    cmpi.b  #COMP_ID,%d1
+    cmp.b   (8,%a0,%d0.l),%d3      | lane: live FX2 id
     bne.s   sn_next
     moveq   #0x38,%d2
     bsr.s   sn_lane
@@ -346,8 +359,8 @@ sn_next:
     addq.l  #1,%d0
     cmpi.l  #8,%d0
     bne.s   sn_track
-    movem.l (%sp),%d0-%d2/%a0-%a2
-    lea     (24,%sp),%sp
+    movem.l (%sp),%d0-%d3/%a0-%a2
+    lea     (28,%sp),%sp
     lea     0x80000a50,%a3              | displaced
     rts
 
@@ -374,11 +387,23 @@ sn_lane:
 | a1 -> a page-2 block (slot 6).  KEY > 8 -> the major version's defaults: MON OFF (2),
 | KEY OFF, KGN 64, KBAS OFF (0), KWID OFF (127).  KEY 0..8 is the user's own setting; only a
 | MON other than 2/3 (saved before 2026-10-25) is set OFF.
+| 2026-12-09 (Modwerk #2789, the author's MKI): a stock COMPRESSOR's KEY 127 does not reach here.
+| Loading the project pulls it to KEY's last value, 8, before the first frame (factory OT DEMO:
+| Part 2 T1 FX2 stored 1/127/0/0/0, shows KEY T8), so it arrives as KEY 8 + KGN 0 + KBAS OFF +
+| KWID 0: keyed from T8 through a ~28 Hz key at -24 dB. That exact set is reset as KEY > 8 is.
 sn_fix:
     moveq   #0,%d1
     move.b  (2,%a1),%d1
     cmpi.l  #8,%d1
     bhi.s   sn_reset
+    bne.s   sn_mon                      | KEY 0..7: the user's
+    tst.b   (3,%a1)                     | KEY 8: stock's own, pulled from 127, if KGN, KBAS and
+    bne.s   sn_mon                      | KWID are all still stock's 0
+    tst.b   (4,%a1)
+    bne.s   sn_mon
+    tst.b   (5,%a1)
+    beq.s   sn_reset
+sn_mon:
     move.b  (1,%a1),%d1
     subq.l  #2,%d1
     cmpi.l  #1,%d1
@@ -393,3 +418,97 @@ sn_reset:
     move.b  #127,(5,%a1)
 sn_done:
     rts
+
+    .ifdef SC_MUTEKEY
+| =====================================================================
+|  MUTED SC KEY (2026-12-09; the author's most requested SIDE-CHAIN change): a PERSONALIZE
+|  row, MUTED SC KEY DUCKS = a checkbox. Ticked (the default, and stock's way) = a muted KEY
+|  track keeps keying. Empty = while the KEY track is silenced (muted, or cut by another
+|  track's solo: stock's rule at 0x40004db8), every COMPRESSOR keyed from it hears no key.
+|  KYOTI only (--defsym SC_MUTEKEY=1, set by build_kyoti.py with MUTE_MODES present: the row
+|  rides MUTE MODE's relocated PERSONALIZE arrays and its 0x64 -> 0x70 ANDY restore). The
+|  standalone build has no setting (always ticked); octabam sets the word from BRAIN.
+|
+|  sc_mutekey runs once a frame, `jmp`-spliced over the frame builder's `jsr 0x40004bd4`
+|  (0x4000d0e4), which it replays: that call puts this frame's FX ids into the DSP voice
+|  records, which the copy loop at 0x4000cb2a has just rewritten from the lane. Then, for each
+|  COMPRESSOR slot whose KEY (1..8) names a silenced track, the KGN byte becomes exactly 0x80:
+|  scdet's KEY GAIN index lands on the one zero word after the 16 gains (sc_tables.
+|  key_gain_table), and the applied gain glides to 0 (-40 dB in ~23 ms, 0 in ~49 ms). Only the
+|  record is touched, so the page, the Part and the lane keep the real KGN, and the next
+|  frame's copy brings it back. MUTE MODES reads only the record's KEY byte (+38 / +50), never
+|  KGN, so its behaviour does not change. The record walk is Sam's (sambanks, octabam#1389
+|  scmutekey.s); here the setting is this module's and the byte is written, not OR'd.
+|
+|  Voice record of track t: 0x80000110 + ping*0x200 + t*64 (ping 0x800000e0, as 0x40004bd4
+|  computes it); FX1 id +55, FX2 id +57; FX1's KEY +38, KGN +39; FX2's +50, +51.
+|  MUTE_STATE 0x80000008: bits 0..7 solo, 8..15 mute.
+|
+|  SETTING: the long at `sc_mutekey_word`, which the host binds (Sam, PR #8, 2026-12-09):
+|  KYOTI --defsym sc_mutekey_word=0x800000d4 (free: reference/kb/memory-map.md; kept by MUTE
+|  MODE's widened ANDY restore, shadow 0x100fff64); octabam binds it to its BRAIN setting's
+|  global (a long, Binary ON = 1). Only exactly 1 is DUCKS empty; anything else (0, a word
+|  nothing maintained before this) is ticked. The PERSONALIZE row below is KYOTI's only
+|  (SC_MUTEKEY_ROW); octabam drives the word from BRAIN instead.
+| =====================================================================
+    .equ SCKEY_MODE, sc_mutekey_word
+    .include "sc_mutekey.s"             | the hook (tools/sc_mutekey.s; octabam links it as its own unit)
+
+| ---- the PERSONALIZE row (label, getter, setter: as MUTE MODE's, patch_mutemode.s) ----
+    .ifdef SC_MUTEKEY_ROW
+    .equ SH_SCKEY,   0x100fff64         | battery shadow = 0x100fff00 + (0x800000d4 - 0x80000070)
+| "MUTED SC KEY DUCKS" with stock's checkbox (as PREVIEW WITHOUT FX, getter 0x40068d38: a set
+| value shows 0x400b5e90): ticked = a muted key still ducks (the word not 1: today's behaviour,
+| the default), empty = it stops (the word 1).  2026-12-09: was "MUTED SC KEY" ACTIVE / INACTIVE,
+| read the wrong way round in review (Sam, PR #8).  2026-12-10: BC_SCMK4 had the two glyphs
+| swapped (taken from QUANTIZE LIVE REC's getter, the one inverted stock row), so the box drew
+| empty while ducking and LEFT seemed to tick (the author's MKI).
+    .equ CHK_ON,  0x400b5e90            | stock "\x16": ticked
+    .equ CHK_OFF, 0x400b5e8e            | stock "\x15": empty
+    .global lbl_sckey
+lbl_sckey:
+    .asciz  "MUTED SC KEY DUCKS"
+    .balign 2
+| getter: the right-hand column's text (d0 only, as stock's)
+    .global get_sckey
+get_sckey:
+    moveq   #1,%d0
+    cmp.l   SCKEY_MODE,%d0
+    beq.s   gk_off
+    move.l  #CHK_ON,%d0
+    rts
+gk_off:
+    move.l  #CHK_OFF,%d0
+    rts
+| setter: (delta @ 4(sp), wrap @ 8(sp)) on the tick, 1 = ticked, + as stock's checkbox rows
+| (0x40068cf8); [YES] wraps, LEFT/RIGHT clamp; stored as the word = 1 - tick
+    .global set_sckey
+set_sckey:
+    moveq   #1,%d0
+    cmp.l   SCKEY_MODE,%d0
+    bne.s   sk_cur                      | not 1: ticked
+    moveq   #0,%d0                      | 1: empty
+sk_cur:
+    add.l   4(%sp),%d0
+    tst.l   8(%sp)
+    beq.s   sk_clamp
+    moveq   #1,%d1
+    and.l   %d1,%d0                     | wrap over 0..1
+    bra.s   sk_store
+sk_clamp:
+    tst.l   %d0
+    bpl.s   sk_hi
+    moveq   #0,%d0
+sk_hi:
+    moveq   #1,%d1
+    cmp.l   %d1,%d0
+    ble.s   sk_store
+    move.l  %d1,%d0
+sk_store:
+    moveq   #1,%d1
+    eor.l   %d1,%d0                     | tick -> word: 0 ducks, 1 does not
+    move.l  %d0,SCKEY_MODE              | volatile runtime word
+    move.l  %d0,SH_SCKEY                | battery shadow: the key handler re-checksums
+    rts
+    .endif                              | SC_MUTEKEY_ROW
+    .endif                              | SC_MUTEKEY
