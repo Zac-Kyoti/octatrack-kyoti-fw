@@ -42490,3 +42490,21 @@ any other track's before the lite voice can be final.
   pinned to 4cffc81; vendor / out/raw linked from clyps-port's clone), `make image REMIX=test/blackpyramids-303 BUILD=46`:
   both payloads the 924 / 921-word voice, mainos_bus 1,144,484 B. out/BP_LITE/OCTATRACK_OCTABAM46_BPLITE.bin + .syx
   (OS VERSION OCTABAM46). After it passes on the unit: the octabam pin PR (wrapper README/usage, THIRD_PARTY row, CI).
+
+### 2026-12-11 (`bp-opt`): reference/BLACKPYRAMIDS_303.md corrected for the lite voice (docs only, no build)
+
+The author: the reference had inaccurate info, e.g. hard clipping at a level not true of the lite voice. Rewritten in
+the present tense for the lite final; everything that applies only to the 4x voice moved to its new §7 (kept for the
+heavy voice's own reference). Corrected: Open303's oscillator is mip-mapped wavetables (ours a polyBLEP saw); the
+ladder table (lite 54 entries 6.5/oct fitted to the 4x response; 4x 215 entries 26/oct, not 1/32 oct); the soft attack
+(lite 0.5 ms -> ~0.67 ms at C6 at every RES; MT10's RES fade never acted since 205d540, backlog 37); the tamer at C6 is
+a third of its -6/+4 dB; the falling-edge fix, the RES blend gain and the tamer are lite-only (4x only with
+OT303_R4F); runtime 51,416 B, 49 detours; ERASE skip exists (patch_triglock_bp); the lite §4 headroom.
+- **Clipping, measured on the final lite voice** (twin renders from the final sources, acid line, 4 s each; scratch
+  clipfin/): VOL 64, 1,080 settings (CUT 20-127 x RES 0-127 x ENV x DEC x ACC 0/127 x WAVE 0/64/127): only accented
+  RES 0 settings reach full scale, 74 of 90, median 0.3 % / max 0.57 % of their samples, 0.021 % overall; RES 8+ and
+  unaccented never. The 12-09 480-setting grid: lite 0.026 % (48 settings), 4x 0.024 % (47). VOL 99 / 127: never
+  (peak -0.01 dBFS), no internal saturation on the acid line. Held F5-C6 lines at RES 127 CUT 40-80: the ladder input
+  up to 8 % over full scale on up to 0.3 % of 2x samples (mostly square), output below full scale.
+- host_check re-run (final): saw 280.7 (worst plain 311.9, note 334.9), square 296.6 (335.8 / 351.8), BIT-EXACT.
+- Backlog: 1 updated, 18 and 26 closed.

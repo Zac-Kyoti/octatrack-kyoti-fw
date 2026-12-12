@@ -13,8 +13,10 @@ not (the lite voice's cycle savings; an oscillator restart).
 
 ## Sound / voice (all need the author's ear)
 
-1. **Clean-VOL knee**: linear to about -3 / -1 dBFS, then tanh. Clean VOL still clips 2-4 % of samples on accents
-   at RES ~0. Needs ~12-14 program words (re-roll the second half-band, ~+2 % cycles). Simulated only.
+1. **Clean-VOL knee**: linear to about -3 / -1 dBFS, then tanh. Clean VOL still reaches full scale on accented
+   notes at RES 0 with the filter open: lite final 2026-12-11, 74 of 90 such settings at VOL 64, 0.3 % of their
+   samples (median), 0.6 % at most; 0.02 % over all RES; never from RES 8 up or unaccented (BLACKPYRAMIDS_303.md
+   §2 "Headroom"; the 2-4 % of 2026-10-16 predates the recalibration). Needs ~12-14 program words. Simulated only.
    NOTES 2026-10-16 (round 16).
 2. **Resonance easing over CUT's top octave**: RES x1 -> x0.75 from CUT 100 to 127. Prototype in bp_render.cpp, not
    built. OT303_VOICE_CALIBRATION.md §7; BLACKPYRAMIDS_303.md §3.
@@ -58,9 +60,6 @@ not (the lite voice's cycle savings; an oscillator restart).
 
 ## CPU / memory
 
-18. **Square voice on core 0 under the heaviest FX stack may crackle**: estimated -75..-130 cycles a sample
-    (-115..-170 in V1.8BC with SIDECHAIN), scaled from an older build, never measured with the final voice.
-    BLACKPYRAMIDS_303.md §4. Related: the DSP LOAD GUARD scope on unpushed branch load-guard (3df5153).
 19. **Not worth doing (recorded so nobody re-derives them)**: zsqb/zsqc unrolls, the output pointer, MEGS/RC1W.
     NOTES 2026-10-15.
 20. **The one-per-core net's repair-pass cost and the unit's real UI message rate**: never measured. NOTES 2026-11-18.
@@ -125,9 +124,7 @@ not (the lite voice's cycle savings; an oscillator restart).
 
 ## Docs
 
-26. **BLACKPYRAMIDS_303.md is stale in places**: §1 says the ERASE skip is "not built yet" (V1.8BC has had
-    patch_triglock_bp since 2026-11-17); §6 counts 44 detours and the 21 Oct form (now 49); §4 has pre-final-voice
-    cycle estimates.
+(none open)
 
 ## At risk of loss (not on GitHub)
 
@@ -142,6 +139,9 @@ not (the lite voice's cycle savings; an oscillator restart).
 
 ## Done / dropped
 
+- 2026-12-11: **reference/BLACKPYRAMIDS_303.md rewritten for the lite voice** (the author: "quite a bit of
+  inaccurate info") closes 26 (the ERASE skip, detours 49, the cycle estimates) and 18 (square on core 0 under the
+  heaviest stack: the lite voice plays there, BC_LITE2-9). The 4x voice's own facts and record are its §7.
 - 2026-12-11: **the lite voice PROMOTED FINAL** (the author, after BC_LITE9 on the unit) closes: 31 (BP + 8 DJ EQ:
   one voice per core now plays beside eight DJ EQs, BC_LITE9, no cracks found), 30 (Trig Count: control.c rt_arm /
   rt_hit, confirmed on AB_L6), 11 (PTCH detents: one semitone a detent, the dial ending at C6, the pitch read
