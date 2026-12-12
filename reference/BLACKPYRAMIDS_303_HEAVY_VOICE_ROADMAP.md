@@ -14,6 +14,15 @@ Every sound change is decided by ear on the unit, with an on-device A/B. Details
 "2026-12-08 (`bp-opt`, BLACKPYRAMIDS_303)" (rounds 2-5), "Trig Count on BLKPYRAMD tracks" (2026-12-10) and
 "2026-12-11 (`bp-opt`): AB_L6 on the unit ...".
 
+## Status (2026-12-11, `bp-opt`): built, WIP, not flashed
+
+`OT303_HEAVY=1` now builds the heavy voice: the 4x voice with `OT303_BEST` (cf/: the C6 range and folds, the minimum
+gate, the soft attack by note at the 4x engine's per-sample rate) plus `OT303_ATK05`, `OT303_NO_RESGUARD` and
+`OT303_R4F` (items 1, 2, 3, 5, 6, 7, 8; item 4 dropped). It is evolved from this repository's own card-form 4x voice
+(ot303_engine.asm, twin.h, cf/), nothing from the Modwerk port. `OT303_BEST=0` still gives the earlier 4x voice for
+comparisons until the promotion; then that path goes (the author, 2026-12-11: no way to build the earlier voice).
+`OT303_MIXED=1` is now the heavy voice on T1-T4 against the lite final on T5-T8. Results: NOTES "heavy voice".
+
 ## Where the code is (read first)
 
 - Since the lite voice's promotion (2026-12-11, on main) the builders build the lite voice by default.

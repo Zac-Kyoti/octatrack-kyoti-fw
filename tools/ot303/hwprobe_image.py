@@ -103,23 +103,28 @@ GLDW = q23f(1.0 - math.exp(-1.0 / 44.1))   # MT15: the glide's gain a sample (ta
 # The voice (FINAL 2026-12-11, the author): the lite voice (tools/ot303/lite/: the 2x ladder, the control path every 8
 # samples, the block oscillator; twin tools/ot303/lite/twin_lite.h) with its settled options: the soft attack 0.5 ms
 # following the note (OT303_ATK05), no resonance guard (OT303_NO_RESGUARD), the control path every 8 (OT303_LITE_N=8).
-# OT303_HEAVY=1 builds the earlier 4x voice instead (the 4x ladder, the tanh square; no ATK05, the guard on): the
-# starting point of the studio "heavy" voice (reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md), WIP. Each switch
-# below can still be set to 0 / 1 by hand (A/B images); unset, it takes the default of the voice being built.
+# OT303_HEAVY=1 builds the studio "heavy" voice instead (WIP, reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md): the
+# 4x voice (the 4x ladder, the tanh square, every sample) with the best of the lite work, OT303_BEST: the soft attack
+# following the note (ATK05), no resonance guard, the square's falling edge after the shaper and the round-4 words
+# (R4F: the blends' level, the top-note tamer), the C6 range and the minimum gate (cf/). OT303_BEST=0 leaves the earlier
+# 4x voice (the Modwerk form's, tools/ot303/base_engine.py). Each switch below can still be set to 0 / 1 by hand (A/B
+# images); unset, it takes the default of the voice being built.
 HEAVY = os.environ.get('OT303_HEAVY') == '1'
+# OT303_MIXED=1 (an A/B test image only, the author's: no load guard or Part logic needed): payload A (tracks 5-8) the
+# lite voice, payload B (tracks 1-4) the 4x voice (with OT303_BEST, the heavy voice); the ColdFire picks its words and
+# tables per track (OT303_MIXED in cf/)
+MIXED = os.environ.get('OT303_MIXED') == '1'
+BEST = (HEAVY or MIXED) and os.environ.get('OT303_BEST', '1') == '1'
 
 
 def _sw(name, lite_default):
-    return os.environ.get(name, '1' if lite_default and not HEAVY else '0') == '1'
+    return os.environ.get(name, '1' if lite_default and (BEST or not HEAVY) else '0') == '1'
 
 
-LITE = _sw('OT303_LITE', True)
-# OT303_MIXED=1 (an A/B test image only, the author's: no load guard or Part logic needed): payload A (tracks 5-8) the
-# lite voice, payload B (tracks 1-4) the 4x voice; the ColdFire picks its words and tables per track (OT303_MIXED in cf/)
-MIXED = os.environ.get('OT303_MIXED') == '1'
+LITE = os.environ.get('OT303_LITE', '0' if HEAVY else '1') == '1'
 # OT303_R4F=1 (WIP, round 4 on the 4x voice): its square's falling edge BLEP'd after the shaper (r4f_engine), and the
 # ColdFire's round-4 words for its tracks too (params.c ot_params_lite_pitch: the top-note tamer, the blends' level)
-R4F = os.environ.get('OT303_R4F') == '1'
+R4F = os.environ.get('OT303_R4F', '1' if BEST else '0') == '1'
 LITE_ASM = ROOT / 'tools' / 'ot303' / 'lite' / 'ot303_engine_lite.asm'
 # OT303_ATK05: the soft attack 0.5 ms (following the note on the lite voice, params.c); OT303_NO_RESGUARD: RES above 100
 # no longer eased as CUT rises past the knee (record.c). ColdFire only.
@@ -128,7 +133,7 @@ LITE_N8 = os.environ.get('OT303_LITE_N', '4' if HEAVY else '8') == '8'
 CF_DEFS = ((['-DOT303_LITE'] if LITE and not MIXED else []) + (['-DOT303_MIXED'] if MIXED else []) + (['-DOT303_ATK05'] if ATK05 else [])
            + (['-DOT303_NO_RESGUARD'] if NO_RESGUARD else [])
            + (['-DOT303_LITE_LOG2N=3'] if LITE_N8 else [])
-           + (['-DOT303_R4F'] if R4F else [])
+           + (['-DOT303_R4F'] if R4F else []) + (['-DOT303_BEST'] if BEST else [])
            + (['-DOT303_TIEDIAG'] if os.environ.get('OT303_TIEDIAG') == '1' else []))   # the 2026-12-14 tie diagnostic (control.c)
 
 

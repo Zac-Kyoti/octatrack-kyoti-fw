@@ -43105,3 +43105,31 @@ merged, so #1620 rebased onto main d668d08e (74ae07c1; THIRD_PARTY conflict only
   hooks-machines-all (each built first: the installed step reads the last image built); verify_hooks hooks-chrom-bp 138;
   AB cf 8; generate --check; c_units; docs/verify-docs 0 problems; lint; selftest; changelog. octabam_image_check ALL
   GOOD on all five BP images (923 / 920); verify_mc_client ALL GOOD. Octabam form not flashed.
+### 2026-12-11 (`bp-opt`): the heavy voice built (WIP, NOT flashed; the author: "go ahead with building the heavy voice")
+
+Per reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md §D, evolved from this repo's own card-form 4x voice (the author:
+nothing from the unfinished Modwerk port). `OT303_HEAVY=1` = the 4x voice + `OT303_BEST` (cf/: params.h OT303_C6 for the
+range and every fold site in control.c; record.c C6_REC for the fold and the one-cycle minimum gate; params.c the soft
+attack by note, OT_LITE_RC1[PTCH] as the per-sample word (the 4x engine steps its envelopes every sample), only in the
+plain 1 ms case as on lite) + `OT303_ATK05`, `OT303_NO_RESGUARD`, `OT303_R4F` by default (hwprobe_image). `OT303_BEST=0`
+= the earlier 4x voice (comparisons only; goes at the promotion, the author: no way to build it afterwards). Lite builds
+never see OT303_BEST: standalone final rebuilt 34b399d1… (its pin). base_engine.py (Modwerk form) untouched; its
+committed bp_base_* files were already stale against HEAD (regenerating at HEAD and with these edits gives the same
+runtime 681864af…), left as they are.
+- **Bench** (host_check, host_probe.cpp now takes the note words and gate from the record, as the lite probe):
+  BIT-EXACT both payloads; saw 434.2 (worst plain 453.4, note 473.3), square 570.8 (599.8 / 621.5). The earlier 4x
+  (OT303_BEST=0) still 435.0 / 572.2 bit-exact. Words A 918 / B 915.
+- **Twin re-measures (scratch clipfin/):** tamer +4 dB on heavy: A5 +0.18, C6 -0.10, F5-C6 line +0.32 phon against no
+  tamer (lite: +0.17 / -0.10 / +0.32), +3 -0.33 at C6; C6 internal clipping without the tamer 28,982 samples in 4 of 24
+  settings, with it none. Left: held F5-C6 at RES 127 CUT 40-80, 6 of 24 settings, 6,244 4x-rate samples (lite 3,012
+  2x-rate in 6): about the lite rate per sample; output peak <= -0.7 dBFS. WAVE loudness (ISO 532-1, 39 settings): blends
+  at RES 64+ -0.06..-0.20 phon against the saw (the earlier 4x -0.27..-1.06), all RES +0.17..-0.16.
+- **Din Sync** (realref2, 400 C2 notes): heavy 2.367 dB, tone 1.903 (the earlier 4x today 2.362 / 1.911 = its record;
+  lite 2.359 / 1.894).
+- **Emulator** (HEAVY1): verify_trig_count, verify_tie_xfer, verify_first_gate ALL GOOD. verify_ot303 taught the heavy
+  voice's per-note attack word (was expecting the flat 1 ms); DARK REV's core-1 sample (backlog 36) as on every final.
+- **Images (WIP, NOT flashed), out/BP_HEAVY/:** AB_H1 (OT303_MIXED: T1-T4 the heavy voice, T5-T8 the lite final; OS
+  VERSION BP_AB_H1) OCTATRACK_BLACKPYRAMIDS_303_AB_H1.bin c594c2c8…, syx 2d42e4c5…; native check: T1-T4 records = the
+  heavy build's, T5-T8 = the lite final's over 20,000 frames, payload A = the lite final's words, B = heavy's.
+  HEAVY1 (heavy on both cores, the studio form; OS VERSION BP_HEAVY1) OCTATRACK_BLACKPYRAMIDS_303_HEAVY1.bin 8ef29202…,
+  syx 32de566c…. Not for core 0 beside eight DJ EQs (square ~571 cycles a sample against lite's ~297).

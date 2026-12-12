@@ -244,7 +244,7 @@ static volatile uint8_t *parked(volatile uint8_t *part, unsigned t, unsigned k) 
 static unsigned parked_value(const volatile uint8_t *part, unsigned t, unsigned k) {
     if (k > OT_VOL || part[SIG + 30 * t] != PARK_MARK) return ot_defaults[k];
     unsigned v = *parked((volatile uint8_t *)part, t, k);
-#if defined(OT303_LITE) || defined(OT303_MIXED)
+#ifdef OT303_C6
     if (k == OT_PTCH && v <= 127u) return ot_ptch_top(v);   /* the lite knob ends at C6: a higher one folds */
 #endif
     return v > (k == OT_PTCH ? OT_PTCH_MAX : 127u) ? ot_defaults[k] : v;
@@ -897,7 +897,7 @@ void ot_live_req(uint32_t ret, unsigned t, unsigned cmd) {
 #define CHROM_MIDI_RET 0x4005014au
 static unsigned chrom_abs(unsigned raw) {
     unsigned n = 12u + (raw - 4u) / 5u;
-#if defined(OT303_LITE) || defined(OT303_MIXED)
+#ifdef OT303_C6
     return ot_ptch_top(n);
 #else
     return n > OT_PTCH_MAX ? OT_PTCH_MAX : n;
@@ -944,7 +944,7 @@ unsigned ot_rec_pitch(unsigned t, int raw) {
     if (t >= 8 || !signed_track(part_base(), t)) return (unsigned)raw;
     int semis = (raw - 64) / 5;
     int v = (int)*knob(part_base(), t, OT_PTCH) + semis;
-#if defined(OT303_LITE) || defined(OT303_MIXED)
+#ifdef OT303_C6
     return v < 0 ? 0u : ot_ptch_top((unsigned)v);
 #else
     return (unsigned)(v < 0 ? 0 : v > (int)OT_PTCH_MAX ? (int)OT_PTCH_MAX : v);
@@ -1198,7 +1198,7 @@ int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) 
             struct ot_qn e;
             if ((flag & 16) && !(flag & 0x20)) (void)take(track, &e);   /* a sequencer START merged into this frame */
             int32_t pt = live[track].abs ? (int32_t)live[track].note : (int32_t)p[OT_PTCH] + live[track].semis;
-#if defined(OT303_LITE) || defined(OT303_MIXED)
+#ifdef OT303_C6
             pt = pt < 0 ? 0 : (int32_t)ot_ptch_top((unsigned)pt);   /* above C6: folds by octaves */
 #else
             pt = pt < 0 ? 0 : pt > (int32_t)OT_PTCH_MAX ? (int32_t)OT_PTCH_MAX : pt;

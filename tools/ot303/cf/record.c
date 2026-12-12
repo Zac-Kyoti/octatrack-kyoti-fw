@@ -14,6 +14,11 @@ unsigned ot_lite_now = 0;                                 /* the A/B test image:
 #else
 #define LITE_REC 0u
 #endif
+#ifdef OT303_BEST
+#define C6_REC 1u                                         /* the heavy voice: the lite voice's range and minimum gate */
+#else
+#define C6_REC (LITE_REC)
+#endif
 #ifdef OT303_R4F
 #define R4_REC 1u                                         /* round 4 on the 4x voice too (WIP) */
 #else
@@ -69,7 +74,7 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     /* the resonance guard: in the CUT extension, the RES knob's span above OT_RES_EASE_KNOB eases toward it as CUT
      * rises (x1 at the knee .. x OT_RES_EASE_MIN at CUT 127); RES up to OT_RES_EASE_KNOB and CUT up to the knee as
      * they are */
-#if !defined(OT303_NO_RESGUARD) || defined(OT303_MIXED)   /* listening switch: the guard left out (the lite voice's) */
+#if !defined(OT303_NO_RESGUARD) || (defined(OT303_MIXED) && !defined(OT303_BEST))   /* the guard left out (lite; heavy: BEST) */
 #if defined(OT303_NO_RESGUARD)
     if (!ot_lite_now && cut_knob > OT_CUT_KNEE_Q8 && (k_in[OT_RES] & 127) > OT_RES_EASE_KNOB) {
 #else
@@ -93,18 +98,18 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     uint32_t aq8 = OT_ACC_TAPER_Q8[k_in[OT_ACC] & 127];
     k[OT_ACC] = (uint8_t)(aq8 ? ((aq8 + 128) >> 8 ? (aq8 + 128) >> 8 : 1) : 0);
     ot_body_acc_q8 = aq8;
-#if defined(OT303_LITE) || defined(OT303_MIXED)
-    /* the lite voice (2026-12-11, the author): the range ends at C6, a PTCH above it folds down by octaves (every note
+#ifdef OT303_C6
+    /* the lite voice (2026-12-11, the author; the heavy voice too, OT303_BEST): the range ends at C6, a PTCH above it folds down by octaves (every note
      * up to C6 exactly as before); and a note's gate holds at least one cycle of its oscillator, so a short gate cannot
      * end before the cycle's edge arrives (the oscillator runs free: low notes with short gates went near silent on
      * some trigs). 2^22 / inc_t = one cycle in samples (TUNE included); a held or longer gate is left alone. */
-    if (LITE_REC) k[OT_PTCH] = (uint8_t)ot_ptch_top(k[OT_PTCH]);
+    if (C6_REC) k[OT_PTCH] = (uint8_t)ot_ptch_top(k[OT_PTCH]);
 #endif
     struct ot_note n;
     if (ev & OT_EV_NOTE) {
         ot_params_note_memo(k, &n, &v->m);
-#if defined(OT303_LITE) || defined(OT303_MIXED)
-        if (LITE_REC && gl < OT_GL_HELD && n.inc_t > 0) {
+#ifdef OT303_C6
+        if (C6_REC && gl < OT_GL_HELD && n.inc_t > 0) {
             const uint32_t cyc = ((1u << 22) + (uint32_t)n.inc_t - 1u) / (uint32_t)n.inc_t;
             if (gl < cyc) gl = cyc;
         }

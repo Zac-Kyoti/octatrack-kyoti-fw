@@ -282,11 +282,12 @@ def main():
     tab = lambda n: [int(v) for v in re.search(rf'{n}\[\d+\] = \{{([^}}]*)\}}', pc).group(1).replace('\n', ' ').split(',')]
     want_rc1 = 0 if DEFAULTS[2] >= 115 else tab('OT_RC1')[max(0, DEFAULTS[2] - 100)]
     want_gd8 = tab('OT_GD8')[DEFAULTS[10] - 65] if DEFAULTS[10] > 64 else 0
-    if hwprobe_image.LITE and hwprobe_image.ATK05 and want_rc1 == tab('OT_RC1')[0]:
+    if (hwprobe_image.LITE or hwprobe_image.BEST) and hwprobe_image.ATK05 and want_rc1 == tab('OT_RC1')[0]:
         # the lite voice's soft attack follows the note (params.c ot_params_lite_pitch): any PTCH's word
         lt = open(os.path.join(ROOT, 'tools', 'ot303', 'cf', 'lite_tune.h')).read()
         rc1p = [int(v) for v in re.search(r'OT_LITE_RC1\[\d+\] = \{([^}]*)\}', lt).group(1).replace('\n', ' ').split(',') if v.strip()]
-        want_rc1 = {hwprobe_image.lite_pow4(v) & 0xffffff for v in rc1p}
+        # (the lite engine takes it raised to its control step's power; the heavy voice, OT303_BEST, per sample as it is)
+        want_rc1 = {(hwprobe_image.lite_pow4(v) if hwprobe_image.LITE else v) & 0xffffff for v in rc1p}
     else:
         want_rc1 = {want_rc1}
     jobs = {('ui', 'T2'): (1, ()), ('ui', 'T3'): (2, (1,)), ('ui', 'T6'): (5, (1,)),
