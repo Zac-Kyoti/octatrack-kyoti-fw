@@ -78,8 +78,8 @@ python3 tools/build_kyoti.py --clyps    # KYOTI V1.9C: CLYPS (Direct Jump Kyoti 
 python3 tools/build_kyoti.py --clyps-bp # KYOTI V1.9BC: V1.9C + BLACKPYRAMIDS_303 (SPRING + PLATE REV given up)
 ```
 
-All four are final. On 2026-12-11 V1.8 was renamed V1.9 and V1.8C V1.9C (the same images), and V1.9BC replaced
-V1.8BC with BLACKPYRAMIDS_303's lite voice. V1.8BC (the earlier voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`.
+All four are final. Until 2026-12-11 V1.9 and V1.9C were released as V1.8 and V1.8C (the same images), and V1.9BC
+as V1.8BC with BLACKPYRAMIDS_303's earlier voice, which builds from tag `ref/kyoti-v1.8bc-2026-12-05`.
 
 They write `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9.syx` (OS VERSION `KYOTI V1.9`),
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9C.syx` (OS VERSION `KYOTI 1.9C`) and

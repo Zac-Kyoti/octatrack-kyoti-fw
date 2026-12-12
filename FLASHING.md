@@ -111,9 +111,11 @@ unit that boots; if it doesn't, use §3b.
 |---|---|
 | MUTE_MODES, SIDECHAIN_COMPRESSOR, RELOAD_FROM_PROJECT, QUANTIZE_LIVE_REC_TOGGLE | `140C_KYOTI` |
 | SIDECHAIN_COMPRESSOR light (the earlier version, WIP) | `140C_SCLT` |
-| KYOTI V1.8C (V1.8 with CLYPS in RELOAD_FROM_PROJECT's place) | `KYOTI 1.8C` |
+| KYOTI V1.9 (the features in one image) | `KYOTI V1.9` |
+| KYOTI V1.9C (V1.9 with CLYPS in RELOAD_FROM_PROJECT's place) | `KYOTI 1.9C` |
 | CLYPS (with DIRECT_JUMP_KYOTI and the three bug fixes) | `CLYPS V1.0` |
-| KYOTI V1.8BC (V1.8C + BLACKPYRAMIDS_303) | `KYOTI1.8BC` |
+| KYOTI V1.9BC (V1.9C + BLACKPYRAMIDS_303) | `KYOTI1.9BC` |
+| KYOTI V1.8 / V1.8C / V1.8BC (the previous releases) | `KYOTI V1.8` / `KYOTI 1.8C` / `KYOTI1.8BC` |
 | KYOTI V1.7 (the features in one image) | `KYOTI V1.7` |
 | KYOTI V1.6 (the previous one) | `KYOTI V1.6` |
 | KYOTI V1.5 (the previous one) | `KYOTI V1.5` |
@@ -130,10 +132,10 @@ unit that boots; if it doesn't, use §3b.
 | VARISPEED VRG3 (WIP: VRG2 + its own track bytes, beside BLACKPYRAMIDS_303) | `140C_VRG3` |
 | VARISPEED_EMUS VEMG4 (WIP: VEMG3 + the same bytes) | `140C_VEMG4` |
 | KYOTI V1.8 / V1.8C / V1.8BC with VARISPEED VRG3 (WIP) | `KY18 VRG3` / `KY18C VRG3` / `KY18BC VR3` |
-| RELEASE CANDIDATE RC1 (WIP: VRG3 + the `[BANK]` trigless-lock LED change): KYOTI V1.8BC / V1.8C / V1.8, VARISPEED_EMUS, VARISPEED, BATCH_BUGFIXES | `KY18BC RC1` / `KY18C RC1` / `KY18 RC1`, `140CVEMRC1`, `140C_VRRC1`, `140CFIXRC1` |
-| RELEASE CANDIDATE RC3 (WIP: RC2 + the BLKPYRAMD switch-blip fix): KYOTI V1.8BC, BLACKPYRAMIDS_303 | `KY18BC RC3`, `140C_BPRC3` |
-| RELEASE CANDIDATE RC2 (WIP: RC1 + ERASE on MIDI tracks + the BLKPYRAMD chooser fix): KYOTI V1.8BC / V1.8C / V1.8, ERASE_EMPTY_TRIGLESS_LOCKS, BLACKPYRAMIDS_303 | `KY18BC RC2` / `KY18C RC2` / `KY18 RC2`, `140C_ERRC2`, `140C_BPRC2` |
-| CLYPS 2 test images (`[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …; `C2-AE` = the 2026-12-01 finals' code): KYOTI V1.8BC / V1.8C, CLYPS | `KY18BCC2AE` / `KY18CC2-AE` / `CLYPSC2-AE` |
+| RELEASE CANDIDATE RC1 (WIP: VRG3 + the `[BANK]` trigless-lock LED change): KYOTI V1.9BC / V1.9C / V1.9, VARISPEED_EMUS, VARISPEED, BATCH_BUGFIXES | `KY18BC RC1` / `KY18C RC1` / `KY18 RC1`, `140CVEMRC1`, `140C_VRRC1`, `140CFIXRC1` |
+| RELEASE CANDIDATE RC3 (WIP: RC2 + the BLKPYRAMD switch-blip fix): KYOTI V1.9BC, BLACKPYRAMIDS_303 | `KY18BC RC3`, `140C_BPRC3` |
+| RELEASE CANDIDATE RC2 (WIP: RC1 + ERASE on MIDI tracks + the BLKPYRAMD chooser fix): KYOTI V1.9BC / V1.9C / V1.9, ERASE_EMPTY_TRIGLESS_LOCKS, BLACKPYRAMIDS_303 | `KY18BC RC2` / `KY18C RC2` / `KY18 RC2`, `140C_ERRC2`, `140C_BPRC2` |
+| CLYPS 2 test images (`[FUNC]` + `[PTN]` + trig = a pattern's original, undo / redo, …; `C2-AE` = the 2026-12-01 finals' code): KYOTI V1.9BC / V1.9C, CLYPS | `KY18BCC2AE` / `KY18CC2-AE` / `CLYPSC2-AE` |
 | ERASE_EMPTY_TRIGLESS_LOCKS and the BATCH_BUGFIXES builds | `1.40C` (stock string — check by behaviour) |
 | a feature + BATCH_BUGFIXES | `BUG_` + the feature (`BUG_MUTEDT`, `BUG_DJV7`, `BUG_SC3X`, `BUG_RL3`, `BUG_QLREC`, `BUG_TRIGLK`, `BUG_RTM`, `BUG_BP303`, `BUG_VARI`, `BUG_VEM10`) |
 
@@ -141,64 +143,64 @@ PERSONALIZE is reset by every flash, so features are off until you re-enable the
 quick check for each:
 
 - **PROMOTED FINAL 2026-12-10, SIDECHAIN_COMPRESSOR idle gate, MON only-3, MUTED SC KEY DUCKS (the author's word,
-  after `BC_SCMK5` and `C_SCMK5` passed on the unit):** SIDECHAIN_COMPRESSOR, KYOTI V1.8 and V1.8C (V1.8BC is
+  after `BC_SCMK5` and `C_SCMK5` passed on the unit):** SIDECHAIN_COMPRESSOR, KYOTI V1.9 and V1.9C (V1.9BC is
   re-pinned with the next BLACKPYRAMIDS_303 promotion). The key tap and MON commit idle while no COMPRESSOR is keyed;
   only `MON` = ON (3) auditions; a stock-saved COMPRESSOR (KEY 127, or the KEY 8 / KGN 0 / KBAS OFF / KWID 0 a
   load leaves) comes up KEY OFF; KYOTI's PERSONALIZE gains `MUTED SC KEY DUCKS` under MUTE MODE (ticked = stock).
-  What was confirmed on the unit (an MKI): `BC_SCMK4`/`BC_SCMK5` (V1.8BC): OT DEMO Part 2 T1 FX2 loads KEY OFF, a
+  What was confirmed on the unit (an MKI): `BC_SCMK4`/`BC_SCMK5` (V1.9BC): OT DEMO Part 2 T1 FX2 loads KEY OFF, a
   user's T8 is kept, no silent master, the MON label follows the switch, the checkbox (RIGHT ticks, ticked ducks,
   cleared stops on mute or solo-cut, a soloed muted key keeps ducking, survives power-off), every MUTE MODE, BP
-  sanity; `C_SCMK5` = V1.8C byte for byte (mainos `429093f2…`): the same plus VARISPEED QUAN's switch, KEY's switch,
-  KWID's clip, MUTE MODE row, REC_TRIG_MUTE, the empty-pattern LED, a CLYPS track and pattern load. V1.8
+  sanity; `C_SCMK5` = V1.9C byte for byte (mainos `429093f2…`): the same plus VARISPEED QUAN's switch, KEY's switch,
+  KWID's clip, MUTE MODE row, REC_TRIG_MUTE, the empty-pattern LED, a CLYPS track and pattern load. V1.9
   (`ca522069…`) and the standalone (`33117ec6…`) carry the same SC code, emulator-checked, not flashed as such.
 - **PROMOTED FINAL 2026-12-05, CLYPS machine limits, refused loads, Multi re-entry (the author's word, after
-  `OBCLYPS12` and `BC_MULTI2` passed on the unit):** CLYPS, KYOTI V1.8C and V1.8BC. In builds with a machine limit
-  (V1.8BC, octabam machine modules) a FULL load past it is refused with the machine's message; a card reload's toast,
+  `OBCLYPS12` and `BC_MULTI2` passed on the unit):** CLYPS, KYOTI V1.9C and V1.9BC. In builds with a machine limit
+  (V1.9BC, octabam machine modules) a FULL load past it is refused with the machine's message; a card reload's toast,
   header and flash come after its read (a refused one shows the message alone); a waiting load that loses its room
   is cancelled with `T3 LOAD CANCELLED` / `N LOADS CANCELLED` over the machine's message. A Multi brought back keeps
   a member active track, and moves a non-member to the member it was last left on. What was confirmed on the unit (an
   MKI): `OBCLYPS12` (octabam, CLYPS + OCTA303 / WAVE CF / CX OSC): refused / allowed card reloads, waiting loads
-  cancelled (one and two), the staged-copy refusal, Multi re-entry; V1.8BC = `BC_MULTI2` byte for byte (mainos
+  cancelled (one and two), the staged-copy refusal, Multi re-entry; V1.9BC = `BC_MULTI2` byte for byte (mainos
   `62f33ac8…`, syx `123a6a27…`): ONE 303 PER CORE! card refusal, allowed card reload, `T2 LOAD CANCELLED`, an allowed
-  waiting load landing, Multi re-entry. CLYPS (`590c59cc…`) and V1.8C (`db09ff4b…`) carry the same Clyps code (no
+  waiting load landing, Multi re-entry. CLYPS (`590c59cc…`) and V1.9C (`db09ff4b…`) carry the same Clyps code (no
   machine limit there), route A only (`check_clyps_multi_last`), not flashed as such.
 - **PROMOTED FINAL 2026-12-03, CLYPS C2-AG..AI (the author's word, after `OBCLYPS5` passed on the unit):** CLYPS,
-  KYOTI V1.8C and V1.8BC. CREATE EMPTY PROJECT (and every other route to stock's empty project) clears the names and
+  KYOTI V1.9C and V1.9BC. CREATE EMPTY PROJECT (and every other route to stock's empty project) clears the names and
   temp saves; temp saves are never filled for you (TRACK + [NO] says `SAVE FIRST!` until a TRACK + [YES]); SAVE AS NEW
   retakes the originals; a save's retake clears the x marks in an open Clyps view at once; a lone [NO] with the Multi
   showing hides it, a second [NO] closes Clyps. What was confirmed on the unit (an MKI): the octabam form `OBCLYPS5`
-  (`CLYPS-BP 5`, `.bin` `e4961bbf…`): new project, SAVE AS NEW, temp saves, [NO] with the Multi. KYOTI V1.8BC (mainos
-  `b4e53ac7…` = the emulator-checked `KY18BCC2AI` byte for byte), V1.8C and CLYPS carry the same Clyps code and were
+  (`CLYPS-BP 5`, `.bin` `e4961bbf…`): new project, SAVE AS NEW, temp saves, [NO] with the Multi. KYOTI V1.9BC (mainos
+  `b4e53ac7…` = the emulator-checked `KY18BCC2AI` byte for byte), V1.9C and CLYPS carry the same Clyps code and were
   checked in the emulator (`check_clyps_newproj`, `check_clyps_multi_no`), not flashed as such.
 - **PROMOTED FINAL 2026-12-02 (later), VARISPEED rp_bpm (Sam's PR #7, the author's word):** the same seven images.
   On octabam, VARI's gate keeps off only the machines the remix carries; KYOTI has no machine table, so its behaviour
-  is unchanged, only its bytes. **Not flashed:** emulator only -- the V1.8BC BLKPYRAMD <-> VARI round trips, Part
+  is unchanged, only its bytes. **Not flashed:** emulator only -- the V1.9BC BLKPYRAMD <-> VARI round trips, Part
   switch and reload byte-identical to the previous final; the VARI entry suite as before on the feature images.
 - **PROMOTED FINAL 2026-12-02, VARISPEED octabam#1337 fix (the author's word):** VARISPEED, VARISPEED_EMUS (units
-  and feature images), KYOTI V1.8 / V1.8C / V1.8BC. VARISPEED no longer writes over another machine's signature
+  and feature images), KYOTI V1.9 / V1.9C / V1.9BC. VARISPEED no longer writes over another machine's signature
   (octabam's WAVE / OCTA-303 / CX OSC / DRUMMER / ANALOG BD tracks turned FLEX) and keeps off a signed FLEX track.
-  **Not flashed:** checked in the emulator only -- the BLKPYRAMD <-> VARI round trips, Part switch and reload on V1.8BC
+  **Not flashed:** checked in the emulator only -- the BLKPYRAMD <-> VARI round trips, Part switch and reload on V1.9BC
   byte-identical to the previous final; the VARISPEED / VARISPEED_EMUS suites as before. On the unit, behaviour differs
   from the previous finals only on a track that carries another machine's signature (an imported octabam project).
-- **PROMOTED FINAL 2026-12-01, PURGE SAMPLES fix (the author's word):** KYOTI V1.8 / V1.8C / V1.8BC, CLYPS,
+- **PROMOTED FINAL 2026-12-01, PURGE SAMPLES fix (the author's word):** KYOTI V1.9 / V1.9C / V1.9BC, CLYPS,
   RELOAD_FROM_PROJECT, VARISPEED_EMUS, BLACKPYRAMIDS_303. Each differs from its previous final only in the 4 bytes of
   PURGE SAMPLES' bank-walk end (`0x400254fa`), which the DRAM loader had moved: PURGE SAMPLES walked off the end of RAM
-  and froze. What was confirmed on the unit (an MKI): KYOTI V1.8BC (`.bin` `72036b32…`, mainos `f265cfb3…`), PURGE
+  and froze. What was confirmed on the unit (an MKI): KYOTI V1.9BC (`.bin` `72036b32…`, mainos `f265cfb3…`), PURGE
   SAMPLES ran on a project and the unit kept working. The other six were checked in the emulator (the walk ends after
   16 banks), not flashed as such. **Check after any build with DRAM code: PURGE SAMPLES on a copy of a project.**
 - **PROMOTED FINAL 2026-12-01 (the author's word, after `KY18BCC2AE` passed on the unit):** CLYPS 2 -- CLYPS, KYOTI
-  V1.8C and V1.8BC. What was confirmed on the unit (an MKI): KYOTI V1.8BC as `KY18BCC2AE` (mainos `d11cc242…`, the
+  V1.9C and V1.9BC. What was confirmed on the unit (an MKI): KYOTI V1.9BC as `KY18BCC2AE` (mainos `d11cc242…`, the
   final's byte for byte; the name is applied at the wrap): the walk-through below, parts A-P (P emulator only). KYOTI
-  V1.8C (`fbe224bc…`) and CLYPS (`9a2aa761…`) carry the same Clyps code and were not flashed as such.
+  V1.9C (`fbe224bc…`) and CLYPS (`9a2aa761…`) carry the same Clyps code and were not flashed as such.
 - **PROMOTED FINAL 2026-11-28 (the author's word, after `KY18 RLC2` passed):** RELOAD_FROM_PROJECT (the CLYPS 2 toast
   changes, split out of the clyps2 branch: the toast names the track -- `T3 SEQ` / `M2 FULL`, line 2 `RELOADED FROM
-  PROJ` -- the track asked last, no plural) and KYOTI V1.8 (it carries RELOAD). What was confirmed on the unit: KYOTI V1.8
+  PROJ` -- the track asked last, no plural) and KYOTI V1.9 (it carries RELOAD). What was confirmed on the unit: KYOTI V1.9
   as `KY18 RLC2` (mainos `fb40d210…`, the final's byte for byte; the name is applied at the wrap), [PTN] / [BANK] + TRACK
   toasts, MIDI side, several TRACKs in one hold. The standalone RELOAD image (`140C_RL`, `.bin` `7c465cdb…`, mainos
   `92f7f2d1…`) carries the same RELOAD code and was not flashed as such.
 - **CLYPS 2 full walk-through** (PROMOTED FINAL 2026-12-01 as `C2-AE`, see the bullet above; written for `C2-AC`, parts O
   and P added for `C2-AD` / `C2-AE`; scope `reference/handoffs/CLYPS_2_SCOPE.md`).
-  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.8BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin`
+  Everything new since the final CLYPS (CL47c). Image A = KYOTI V1.9BC `out/c2ac/OCTATRACK_KYOTI_V1.8BC.bin`
   (`KY18BCC2AC`, sha256 `a58141c9…`; part N = C2-AB / C2-AC, passed on `KY18BCC2AB` 2026-11-30 bar N9-N12 (C2-AC); the
   switch glitch fixed in C2-AA (M passed); earlier: A-G passed on `KY18BCC2-H`, H-K on `KY18BCC2-I`; C2-N timing fixed
   (C2-L / C2-M's whole-Part apply reverted), C2-O no gestures begun outside Clyps -- [FUNC]+[PTN] is stock's arranger, the
@@ -289,12 +291,12 @@ quick check for each:
   hold [PTN], press T2 + T4 before it lands: the toast names the track pressed last; [BANK] + several: the same; MIDI side
   `M2 ...`.
 - **PROMOTED FINAL 2026-11-25 (the author's word, 2026-11-24, after `KY18BCCLBH` passed every test):** CLYPS (CL47c),
-  BLACKPYRAMIDS_303 (the machine-list silence and the switch-away blip fixed) and KYOTI V1.8 / V1.8C / V1.8BC. The
-  finals' mainos are the tested builds' byte for byte (the OS VERSION is applied at the wrap): KYOTI V1.8BC
-  (`KYOTI1.8BC`) = the flashed `KY18BCCLBH`; KYOTI V1.8C (`KYOTI 1.8C`) and CLYPS (`CLYPS V1.0`) = `KY18C CLBH` /
-  `CLYPS CLBH` (emulator-gated, not flashed as such: the same Clyps code); KYOTI V1.8 (`KYOTI V1.8`) = `KY18 RC2`
+  BLACKPYRAMIDS_303 (the machine-list silence and the switch-away blip fixed) and KYOTI V1.9 / V1.9C / V1.9BC. The
+  finals' mainos are the tested builds' byte for byte (the OS VERSION is applied at the wrap): KYOTI V1.9BC
+  (`KYOTI1.8BC`) = the flashed `KY18BCCLBH`; KYOTI V1.9C (`KYOTI 1.8C`) and CLYPS (`CLYPS V1.0`) = `KY18C CLBH` /
+  `CLYPS CLBH` (emulator-gated, not flashed as such: the same Clyps code); KYOTI V1.9 (`KYOTI V1.8`) = `KY18 RC2`
   (not flashed as such; nothing it contains changed since); BLACKPYRAMIDS_303 (`140C_BP303`): its two fixes
-  confirmed inside V1.8BC (RC2, the CLB test images, `KY18BCCLBH`), this image not flashed as such. Pins: NOTES
+  confirmed inside V1.9BC (RC2, the CLB test images, `KY18BCCLBH`), this image not flashed as such. Pins: NOTES
   2026-11-25 (`promote-1125`).
 - **PROMOTED FINAL 2026-11-20 (from RC1 / RC2, the author's word):** VARISPEED VRG3, VARISPEED_EMUS (VEMG4 code),
   ERASE_EMPTY_TRIGLESS_LOCKS on MIDI tracks, EMPTY_PATTERN_LED_FIX's `[BANK]` change (BATCH_BUGFIXES), and every
@@ -305,7 +307,7 @@ quick check for each:
   `140CVEMRC1` (every item; = the VARISPEED_EMUS final's mainos), `KY18BC RC1` / `KY18C RC1` (VARISPEED, the LED matrix,
   `[BANK]` held) and `KY18BC RC2` (ERASE on MIDI and audio tracks), all passed on the author's MKI. Not flashed as
   these images: VARISPEED (`140C_VRRC1` skipped), ERASE, BATCH_BUGFIXES and the six other feature images. **Not
-  promoted that day:** BLACKPYRAMIDS_303, CLYPS, KYOTI V1.8 / V1.8C / V1.8BC (promoted 2026-11-25, above). Pins: NOTES 2026-11-20 (`promote-1120`).
+  promoted that day:** BLACKPYRAMIDS_303, CLYPS, KYOTI V1.9 / V1.9C / V1.9BC (promoted 2026-11-25, above). Pins: NOTES 2026-11-20 (`promote-1120`).
 - **RELEASE CANDIDATE RC3** (WIP, NOT promoted, NOT flashed; branch `release-1119` `0c465ee`, NOTES 2026-11-20 cont.).
   RC2 + one BLACKPYRAMIDS_303 fix: a track that stops being a BLKPYRAMD (chooser, SRC SETUP, a page paste, the net) no
   longer plays a blip of its FLEX sample (a short fast loop) until its next trig. Only `KY18BC RC3` changes for the
@@ -376,7 +378,7 @@ quick check for each:
   | (4, optional) | `OCTATRACK_OS1.40C_VARISPEED.syx` | `140C_VRRC1` | `f752032d…` |
   | not needed | `OCTATRACK_OS1.40C_KYOTI_V1.8.syx` `KY18 RC1` (`4edb7163…`), `OCTATRACK_OS1.40C_BATCH_BUGFIXES.syx` `140CFIXRC1` (`283a1d29…`) | | |
 
-  KYOTI V1.8 differs from V1.8C only by RELOAD in Clyps' place (RELOAD: emulator PASS, line for line as the FINAL);
+  KYOTI V1.9 differs from V1.9C only by RELOAD in Clyps' place (RELOAD: emulator PASS, line for line as the FINAL);
   the LED predicate is the same 318 bytes in every image, and VARISPEED's code the same as in KYOTI. Before flash 1,
   **save a project on the FINAL V1.8BC (or V1.8C) you run now** with: T1 STATIC on `VARI`, QUAN `3/2`, its PTCH
   `+12` before VARI; T2 off VARI (PTCH `-5`); T5 a BLKPYRAMD with knobs you will recognise; T6 STATIC that used to be
@@ -426,7 +428,7 @@ quick check for each:
      In 7 note whether the trig row still shows a trigless lock on that step (stock keeps the MIDI flag; it must
      stay dark). **`[BANK]` held:** sequencer playing, a few banks holding trigless-lock-only patterns: hold
      `[BANK]` ~10 s: grid and controls responsive, timing steady (emulator: +0.5 % on real content, +2 % worst).
-  4. **V1.8BC smoke:** OS VERSION `KY18BC RC1`; a BLKPYRAMD on T2 and on T6 plays, a second on T1–T4 is refused
+  4. **V1.9BC smoke:** OS VERSION `KY18BC RC1`; a BLKPYRAMD on T2 and on T6 plays, a second on T1–T4 is refused
      (`ONE 303 PER CORE!`); FX2 chooser has no PLATE / SPRING REV, DARK REV rings; a Clyps load (plain and FULL)
      plays at its landing; a DIRECT JUMP between two Parts lands in time; MUTE MODE DT-T on the BLKPYRAMD track;
      a keyed COMPRESSOR ducks. Power-cycle at the end.
@@ -550,7 +552,7 @@ quick check for each:
 
 - **MUTE_MODES** — PERSONALIZE → MUTE MODE → `OTFX`. Mute a track playing through a
   reverb: the dry sound cuts, the tail rings out, and unmuting picks up in time.
-  **0.2.5c (FINAL 2026-12-02; all pass on the author's MKI in KYOTI V1.8BC: 1-5 as MM025 BC1, 5b as
+  **0.2.5c (FINAL 2026-12-02; all pass on the author's MKI in KYOTI V1.9BC: 1-5 as MM025 BC1, 5b as
   MM025 BC2, 5c and a rerun of 1-4 and 5b as MM025 BC3).** One project,
   playing: T1 a long sample (a pad, or AMP HOLD long) with different PTCH locks on its trigs; T3 a
   THRU with a synth on its inputs and a DELAY; T5 a sample, T6 a NEIGHBOR with a DELAY.

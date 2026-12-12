@@ -107,7 +107,7 @@ octamax's feature code is in a build, only its concepts and a few setup scripts 
 | VARISPEED_EMUS DSP kernel gate | `tools/varispeed_emus_dsp_*` (bit-exact against the reference engine) |
 | DSP assembly | `tools/dsp_xasm.py` over `vendor/dsp56300`'s `dsp_asm` |
 | a final build | `tools/build_<feature>.py` → `out/<FEATURE>/` `.syx` (MIDI) + `.bin` (CF card), always with the three BATCH_BUGFIXES (composed by `tools/feature_image.py`; `KYOTI_UNIT=1` builds the bare unit for the harnesses); see `BUILD_KYOTI.md` |
-| the combined images | `tools/build_kyoti.py` — **KYOTI V1.9** (V1.8 renamed 2026-12-11; RELOAD + DIRECT JUMP V7.3) and, with `--clyps`, **KYOTI V1.9C** (V1.8C renamed 2026-12-11; CLYPS in RELOAD's place), both FINAL (re-pinned 2026-11-16 with DIRECT JUMP V7.3); `--clyps-standalone` is what `build_clyps.py` builds; V1.7 builds from tag `ref/kyoti-v1.7-2026-11-09`, V1.6 from `ref/kyoti-v1.6-2026-10-29`, V1.5 from `ref/kyoti-v1.5-2026-10-22` (see §6) |
+| the combined images | `tools/build_kyoti.py` — **KYOTI V1.9** (released as V1.8 until 2026-12-11; RELOAD + DIRECT JUMP V7.3) and, with `--clyps`, **KYOTI V1.9C** (released as V1.8C until 2026-12-11; CLYPS in RELOAD's place), both FINAL (re-pinned 2026-11-16 with DIRECT JUMP V7.3); `--clyps-standalone` is what `build_clyps.py` builds; V1.7 builds from tag `ref/kyoti-v1.7-2026-11-09`, V1.6 from `ref/kyoti-v1.6-2026-10-29`, V1.5 from `ref/kyoti-v1.5-2026-10-22` (see §6) |
 | octabam's remixer (`make remix`) | `sh tools/octabam_remixer.sh` — its own clone at `~/Documents/octabam`, fast-forwarded to octabam's `main` on every launch; `refs/octabam` stays the pinned research harness |
 | every feature image in one run | `tools/feature_image.py` (`--only NAME,...`); was `build_bugbuilds.py` until 2026-11-15 |
 | DIRECT JUMP V6.4, the OT↔AR parity build | `tools/build_direct_jump_v6_4.py` — WIP **by design**: kept buildable at the user's request (hardware-confirmed image `4a6c1b5e…`), never to be promoted |
@@ -158,86 +158,86 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
-- **2026-12-11: KYOTI V1.9C and V1.9BC PROMOTED FINAL** (the author's word). V1.9C = V1.8C renamed (mainos
-  `429093f2…`, unchanged); V1.9BC = V1.8BC with the lite voice, MAIN OS `0f91feb2…` = BC_LITE9's (passed on the unit),
+- **2026-12-11: KYOTI V1.9C and V1.9BC PROMOTED FINAL** (the author's word). V1.9C = the image released as V1.8C, renamed (mainos
+  `429093f2…`, unchanged); V1.9BC = the one released as V1.8BC, with the lite voice, MAIN OS `0f91feb2…` = BC_LITE9's (passed on the unit),
   OS VERSION `KYOTI1.9BC`. `build_kyoti.py --clyps` / `--clyps-bp` now write KYOTI_V1.9C / KYOTI_V1.9BC.
 - **2026-12-11: BLACKPYRAMIDS_303's lite voice PROMOTED FINAL; KYOTI V1.8 renamed V1.9** (the author's word, after
   BC_LITE9 passed on the unit). The builders' default is now the lite voice (2× ladder, control path every 8 samples,
   ATK05, NO_RESGUARD, range C0–C6, minimum gate, Trig Count, PTCH knob fixes); `OT303_HEAVY=1` builds the earlier 4×
   voice, the start of the studio "heavy" voice (`reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md`; KYOTI main only,
-  never octabam or Modwerk). Pinned (mainos): BP unit `87873f99…` / image `4e03fdd7…`; V1.9 `ca522069…` (= V1.8's,
-  the name lives in the container). V1.8C / V1.8BC became 1.9C / 1.9BC the same day (above); V1.8BC's final (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
+  never octabam or Modwerk). Pinned (mainos): BP unit `87873f99…` / image `4e03fdd7…`; V1.9 `ca522069…` (= the V1.8 release's,
+  the name lives in the container). V1.8C / V1.8BC became V1.9C / V1.9BC the same day (above); the V1.8BC release (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
   `ref/blackpyramids-303-2026-12-05`. The Modwerk form (`base_engine.py`) is pinned to the 4× voice. Next: the octabam
   form (regenerated module, test image on the unit, then the pin PR). NOTES 2026-12-11 (`bp-opt`).
 - **2026-12-10: SIDECHAIN_COMPRESSOR idle gate + MON only-3 + sc_norm KEY-8 reset + MUTED SC KEY DUCKS PROMOTED FINAL**
   (the author's word, after `BC_SCMK5` and `C_SCMK5` passed on the unit). Re-pinned (mainos): SC unit `cb6ab51a…` /
-  image `33117ec6…`, V1.8 `ca522069…`, V1.8C `429093f2…`. **V1.8BC NOT re-pinned** (the author: it goes with the next
+  image `33117ec6…`, V1.9 `ca522069…`, V1.9C `429093f2…`. **V1.9BC NOT re-pinned** (the author: it goes with the next
   BLACKPYRAMIDS_303 promotion; until then `--clyps-bp` from main is WIP). The idle gate is always on
   (the `SC_IDLE_GATE` switch is gone, the author 2026-12-10; the ungated form is in git history). Sam's PR #8 superseded (he agreed the design). The octabam form
   (hook in `tools/sc_mutekey.s` as DRAM unit `sc_mk`, BRAIN setting MUTE STOPS) passed on the unit 2026-12-11 (OB_SCMK1);
   octabam#1389 becomes Sam's re-pin. Next:
   Modwerk SC 0.2.3 (#2789; precheck change waits on Jannik). NOTES 2026-12-10 (`sc-mon3`).
 - **2026-12-05: CLYPS machine limits / refused loads / Multi re-entry PROMOTED FINAL** (the author's word, after
-  `OBCLYPS12` and V1.8BC `BC_MULTI2` passed on the unit). Re-pinned (mainos): CLYPS `590c59cc…`, V1.8C `db09ff4b…`,
-  V1.8BC `62f33ac8…` (= BC_MULTI2); V1.8 unchanged. octabam references 41,804 B / BP 42,012 B; TEMPORARY build guard
+  `OBCLYPS12` and V1.9BC `BC_MULTI2` passed on the unit). Re-pinned (mainos): CLYPS `590c59cc…`, V1.9C `db09ff4b…`,
+  V1.9BC `62f33ac8…` (= BC_MULTI2); V1.9 unchanged. octabam references 41,804 B / BP 42,012 B; TEMPORARY build guard
   CHECKED_MACHINES until MACHINES has an admit hook (sambanks/octabam#1364). PR #1353 re-pinned. NOTES 2026-12-05.
 - **2026-12-03: CLYPS C2-AG..AI PROMOTED FINAL + the octabam form** (the author's word, after the octabam form
   `OBCLYPS5` passed on the unit). A new project is a clean slate (no names, no temp saves); temp saves are never filled
   for you; SAVE AS NEW retakes the originals; a save's retake redraws an open view; a lone [NO] hides a showing Multi
-  first. Re-pinned (mainos): CLYPS `96a216b7…`, V1.8C `d864407a…`, V1.8BC `b4e53ac7…`; V1.8 and RELOAD unchanged.
+  first. Re-pinned (mainos): CLYPS `96a216b7…`, V1.9C `d864407a…`, V1.9BC `b4e53ac7…`; V1.9 and RELOAD unchanged.
   octabam: module `clyps` (requires STORE + direct-jump-kyoti, beside blackpyramids-303 via `select`), DRAFT PR
   sambanks/octabam#1353 (mounts clyps + direct-jump-kyoti at 9dc824d; CI pending, then ready on the author's word). Modwerk port next (parked until the author starts it). NOTES 2026-12-03 (`clyps-port`).
-- **2026-12-02 (evening): MUTE_MODES 0.2.5c PROMOTED FINAL** (the author's word; V1.8BC flashed as MM025 BC3, all
+- **2026-12-02 (evening): MUTE_MODES 0.2.5c PROMOTED FINAL** (the author's word; V1.9BC flashed as MM025 BC3, all
   checks pass): NEIGHBOR chains (Modwerk #2002), THRU / PICKUP dry cut (#2537), a muted trig's locks (#2502, gated
   where the trig sounds: `lockflags` 0x4000c42c), keyed chains. Re-pinned (mainos): MUTE_MODES unit `2ab1d82c…` /
-  image `a37072c6…`, V1.8 `a41d9975…`, V1.8C `fac3281f…`, V1.8BC `d8ad7ef8…`. Open: octabam pin PR, Modwerk 0.2.5 package (on 0.2.4 = PR #5, merged e68fee7), BP's
+  image `a37072c6…`, V1.9 `a41d9975…`, V1.9C `fac3281f…`, V1.9BC `d8ad7ef8…`. Open: octabam pin PR, Modwerk 0.2.5 package (on 0.2.4 = PR #5, merged e68fee7), BP's
   mm_drops -> VSIL (reference/handoffs/MM025_BP_VSIL_HANDOFF.md), #2504 not reproduced. NOTES 2026-12-02 (`mm-025`).
 
 - **2026-12-02 (later): VARISPEED rp_bpm PROMOTED FINAL** (Sam's PR #7 + ab9eb6b; the author's word; emulator-checked,
   not flashed). Re-pinned (mainos): VARISPEED unit `979725b5…` / image `194c93e0…`, VARISPEED_EMUS unit `afc1c602…` /
-  image `d6fa4542…`, V1.8 `0205e101…`, V1.8C `f11f6248…`, V1.8BC `236eda34…`. Octabam re-pin to main 3cec1cf waits on
+  image `d6fa4542…`, V1.9 `0205e101…`, V1.9C `f11f6248…`, V1.9BC `236eda34…`. Octabam re-pin to main 3cec1cf waits on
   Sam (#1337). NOTES 2026-12-02 (`vari-bpm`).
 - **2026-12-02: VARISPEED octabam#1337 fix PROMOTED FINAL** (the author's word; emulator-checked, not flashed):
   `rp_bpt` keeps VARISPEED off any signed FLEX track (Sam's #6), `rp_sig` stops `rp_migrate` writing 0x50 over a
   signature on any type. Re-pinned (mainos): VARISPEED unit `fb1a94e5…` / image `a28b9cc1…`, VARISPEED_EMUS unit
-  `3bf41783…` / image `a98e3b2c…`, V1.8 `05ae7b9e…`, V1.8C `0787f702…`, V1.8BC `35c054cc…`; every other final rebuilt
+  `3bf41783…` / image `a98e3b2c…`, V1.9 `05ae7b9e…`, V1.9C `0787f702…`, V1.9BC `35c054cc…`; every other final rebuilt
   byte-identical. Octabam re-pin to main 56e5816 waits on Sam (#1337). NOTES 2026-12-01 (`vs-sig-guard`).
-- **2026-12-01: PURGE SAMPLES fix PROMOTED FINAL** (the author's word, after KYOTI V1.8BC ran PURGE SAMPLES on the
+- **2026-12-01: PURGE SAMPLES fix PROMOTED FINAL** (the author's word, after KYOTI V1.9BC ran PURGE SAMPLES on the
   unit): our DRAM loader (`tools/dram/dram.py`, `tools/ot303/dram.py`) no longer moves `0x400254f8`, the end of
   PURGE SAMPLES' bank walk (octabam a49a38de); `seal()` refuses any image that does. Re-pinned, each only that operand
-  changed: V1.8 `66a17548…`, V1.8C `946e34d2…`, V1.8BC `f265cfb3…`, CLYPS `c3d70c41…`, RELOAD unit `0c799ca6…` / image
+  changed: V1.9 `66a17548…`, V1.9C `946e34d2…`, V1.9BC `f265cfb3…`, CLYPS `c3d70c41…`, RELOAD unit `0c799ca6…` / image
   `086c7ee9…`, VARISPEED_EMUS unit `b6d534f3…` / image `0f98552c…`, BLACKPYRAMIDS_303 unit `06fc1d3f…` / image
   `950b77b0…`. The pins quoted in older entries below are the previous finals. `tools/refs/vendored.py` now tracks every
   file copied from octabam (builds refuse on unreviewed upstream changes; `refresh.sh` runs it daily). NOTES 2026-12-01
   (`purge-fix`).
-- **2026-12-01: CLYPS 2 PROMOTED FINAL: CLYPS, KYOTI V1.8C and V1.8BC** (the author's word, after `KY18BCC2AE`
-  passed on the unit, an MKI). Pins (mainos): V1.8BC `d11cc242…` (= the flashed `KY18BCC2AE`, byte for byte), V1.8C
+- **2026-12-01: CLYPS 2 PROMOTED FINAL: CLYPS, KYOTI V1.9C and V1.9BC** (the author's word, after `KY18BCC2AE`
+  passed on the unit, an MKI). Pins (mainos): V1.9BC `d11cc242…` (= the flashed `KY18BCC2AE`, byte for byte), V1.9C
   `fbe224bc…`, CLYPS `9a2aa761…` (= `KY18CC2-AE` / `CLYPSC2-AE`, emulator-gated, the same Clyps code, not flashed as
   such). README entries back, with the manual link. Every Clyps form blocks the MKII-only [ARR] / [FUNC]+[ARR]
   (emulator only). Next: octabam / Modwerk Clyps forms, if any, need the same [ARR] records (handoff
   `reference/handoffs/CLYPS_OCTABAM_MODWERK_HANDOFF.md`, worktree `clyps-port`). octabam RELOAD pin PR #1304 was
   MERGED 2026-11-30 (checked 2026-12-01), as were #1202 (VARISPEED) and #1195 (BlackPyramids). DJ's self-hook is dead code in the Clyps images (`reference/handoffs/DJ_POP_SCOPE.md`, last section;
   DJ parked). NOTES 2026-12-01 (`clyps2`).
-- **2026-11-28 (ended 2026-12-01, above): CLYPS, KYOTI V1.8C and V1.8BC are WIP until CLYPS 2** (the author's word): their pins are out of
+- **2026-11-28 (ended 2026-12-01, above): CLYPS, KYOTI V1.9C and V1.9BC are WIP until CLYPS 2** (the author's word): their pins are out of
   `kyoti_status.FINAL` and their README entries are gone; `build_kyoti.py --clyps` / `--clyps-bp` /
-  `--clyps-standalone` (`build_clyps.py`) need `KYOTI_ALLOW_WIP=1`. The last finals (V1.8C `94fe94c2…`, V1.8BC
+  `--clyps-standalone` (`build_clyps.py`) need `KYOTI_ALLOW_WIP=1`. The last finals (V1.9C `94fe94c2…`, V1.9BC
   `0a8aad47…`, CLYPS `eb3cc85b…`) stay rebuildable from `211055b`. CLYPS 2 (worktree `clyps2`) re-promotes all three
-  and restores their README entries. KYOTI V1.8, BLACKPYRAMIDS_303, VARISPEED and VARISPEED_EMUS stay final.
+  and restores their README entries. KYOTI V1.9, BLACKPYRAMIDS_303, VARISPEED and VARISPEED_EMUS stay final.
 - **2026-11-28: BLACKPYRAMIDS_303 RE-PROMOTED FINAL** (the author's word, after OCTABAM45 passed every test): unit
   `d73bbc34…`, feature image `64333506…` (`140C_BP303`, syx `9dadf588…`; its runtime = OCTABAM45's, not flashed as
   this image). In it: VARI_TAKE / VARI_BACK through weak symbols (octabam's VARISPEED resolves them) and the
   stale-pair fix (a cued switch back and forth between two BLKPYRAMD tracks of a core lost the outgoing last step
   from the second switch; gate `tools/ot303/verify_part_roundtrip.py`). VARISPEED's octabam manifest takes the VEM_BP
-  unit beside BLACKPYRAMIDS_303. **KYOTI V1.8BC's pin (`0a8aad47…`) is stale until the Clyps 2 promotion** (the
-  author's choice: Clyps 2 merges `main` and re-pins V1.8BC once; `--clyps-bp` needs `KYOTI_ALLOW_WIP=1` until then;
+  unit beside BLACKPYRAMIDS_303. **KYOTI V1.9BC's pin (`0a8aad47…`) is stale until the Clyps 2 promotion** (the
+  author's choice: Clyps 2 merges `main` and re-pins V1.9BC once; `--clyps-bp` needs `KYOTI_ALLOW_WIP=1` until then;
   KY18BC WK2 `a9cd7072…` = this code, not flashed). Next: octabam #1202 (VARISPEED pin) then #1195 (BlackPyramids pin,
   VARISPEED conflict dropped, remixes/test/bp-varispeed), the kyoti-bp session. NOTES 2026-11-27 (`kyoti-bp`).
-- **2026-11-25: CLYPS (CL47c), BLACKPYRAMIDS_303 and KYOTI V1.8 / V1.8C / V1.8BC PROMOTED FINAL** (the author,
+- **2026-11-25: CLYPS (CL47c), BLACKPYRAMIDS_303 and KYOTI V1.9 / V1.9C / V1.9BC PROMOTED FINAL** (the author,
   2026-11-24, after `KY18BCCLBH` passed every test; branch `promote-1125` = origin/main + `release-1119` 9db8bc6, firmware
-  f847ace). Pins: KYOTI V1.8BC mainos `0a8aad47…` (= the flashed `KY18BCCLBH`), V1.8C `94fe94c2…`, CLYPS `eb3cc85b…`
-  (= `KY18C CLBH` / `CLYPS CLBH`, the same Clyps code, not flashed as such), V1.8 `02e30123…` (= `KY18 RC2`, not flashed
+  f847ace). Pins: KYOTI V1.9BC mainos `0a8aad47…` (= the flashed `KY18BCCLBH`), V1.9C `94fe94c2…`, CLYPS `eb3cc85b…`
+  (= `KY18C CLBH` / `CLYPS CLBH`, the same Clyps code, not flashed as such), V1.9 `02e30123…` (= `KY18 RC2`, not flashed
   as such), BLACKPYRAMIDS_303 unit `2a0b9901…`, feature image `4f2b2ec9…` (`140C_BP303`, not flashed as such; its
-  chooser / blip fixes confirmed inside V1.8BC). Every FINAL builder seals without the opt-in again. Table: NOTES
+  chooser / blip fixes confirmed inside V1.9BC). Every FINAL builder seals without the opt-in again. Table: NOTES
   2026-11-25 (`promote-1125`). Next: octabam's `blackpyramids-303` pin (#1195, the BlackPyramids session's) can move to
   this control.c; Clyps' manual is the trkseq session's (up to date with CL47c, 9f64bf5); the open BLKPYRAMD items below
   (ties across DIRECT JUMP / Clyps / a two-track Part switch) are unscheduled.
@@ -246,7 +246,7 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   ERASE_EMPTY_TRIGLESS_LOCKS on MIDI tracks (unit `3d60c731…`, image `0f9f1f6f…`), EMPTY_PATTERN_LED_FIX's `[BANK]`
   change (unit `074315c2…`, BATCH_BUGFIXES `fa374dd8…`), and the six other feature images with the new fix bytes
   (MUTE_MODES `316f01f7…`, QLR `9b51ad03…`, SC `2d5a4016…`, RELOAD `38f2f7de…`, DJK `79b422fd…`, RTM `f8ee2d55…`; units
-  unchanged). Table: NOTES 2026-11-20 (`promote-1120`). BLACKPYRAMIDS_303, CLYPS and KYOTI V1.8 / V1.8C / V1.8BC
+  unchanged). Table: NOTES 2026-11-20 (`promote-1120`). BLACKPYRAMIDS_303, CLYPS and KYOTI V1.9 / V1.9C / V1.9BC
   were left out that day; they are FINAL since 2026-11-25 (above). octabam pin PRs (all on 2cd3109, base 382a478b, every gate green,
   waiting on Sam): batch-bugfixes sambanks/octabam#1200, erase-empty-trigless-locks #1201, varispeed #1202 (#1201 and
   #1200 edit one THIRD_PARTY row; #1202 shares a row with #1195); no varispeed-emus module (none should exist). VARISPEED's `vh_bptake` / `vh_bpback` (VARI_TAKE /

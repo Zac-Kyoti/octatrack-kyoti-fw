@@ -255,7 +255,7 @@ slot number in your sample list.
 sound too, as with any Part edit. Clyps remembers each track's earlier sound, so ORIGINAL FULL, and FULL loads from
 patterns sharing the Part, still get the right one.
 
-**Machine limits.** Some builds limit how many of a machine a Part can hold: KYOTI V1.8BC allows one BLKPYRAMD per DSP
+**Machine limits.** Some builds limit how many of a machine a Part can hold: KYOTI V1.9BC allows one BLKPYRAMD per DSP
 core (T1–4 and T5–8), and octabam builds follow their machine modules' limits. A load that would go past one is refused
 with that machine's message (`ONE 303 PER CORE!`, `MAX 2 MACHINES`, …), and nothing changes. If a load is waiting
 when you pick a machine that leaves it no room, the load is cancelled (`T3 LOAD CANCELLED`) and the machine you picked
