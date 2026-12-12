@@ -42486,3 +42486,7 @@ any other track's before the lite voice can be final.
   line; KYOTI V1.9; V1.8BC from its tag), BUILD_KYOTI.md, START_HERE (§5 table, §6), reference/BLACKPYRAMIDS_303.md
   (header, the Open303 table, §1, §2's chain, a §3 "lite voice" subsection, §4 costs, §5), the backlog (11, 30, 31,
   32, 34, 35 closed), the heavy roadmap ("Where the code is").
+- **octabam form test image (WIP, NOT flashed):** scratch clone out/octabam-bplite (octabam main 28913a31, BP upstream
+  pinned to 4cffc81; vendor / out/raw linked from clyps-port's clone), `make image REMIX=test/blackpyramids-303 BUILD=46`:
+  both payloads the 924 / 921-word voice, mainos_bus 1,144,484 B. out/BP_LITE/OCTATRACK_OCTABAM46_BPLITE.bin + .syx
+  (OS VERSION OCTABAM46). After it passes on the unit: the octabam pin PR (wrapper README/usage, THIRD_PARTY row, CI).
