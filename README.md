@@ -84,8 +84,8 @@ SOLO follows the same rule as a manual mute; `CUE MUTES TRK` stays a hard cut. T
 setting survives a power cycle.
 
 **Hardware:** the feature confirmed, its latest version (NEIGHBOR chains, THRU / PICKUP, muted trigs'
-locks) in KYOTI V1.8BC; the bug fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI
-V1.8BC / V1.8C release candidates); this image not flashed as such.\
+locks) in KYOTI V1.9BC; the bug fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI
+V1.9BC / V1.9C release candidates); this image not flashed as such.\
 **Final build:** [`tools/build_mute_modes.py`](tools/build_mute_modes.py) →
 `out/MUTE_MODES/OCTATRACK_OS1.40C_MUTE_MODES`
 
@@ -105,9 +105,9 @@ The arranger and chains are untouched; with DIRECT JUMP off, pattern changes are
 does not combine with CLYPS, which has it built in.
 
 **Hardware:** confirmed: the clock-locked timing, the Part change, trig conditions and the
-SILENCE TRACKS fade, and (in KYOTI V1.8C) a jump after a normal pattern change landing in step
+SILENCE TRACKS fade, and (in KYOTI V1.9C) a jump after a normal pattern change landing in step
 with it. Not specifically tested: MIDI tracks, Program Change on fast re-cues, START SILENT.
-The bug fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI V1.8BC / V1.8C release
+The bug fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI V1.9BC / V1.9C release
 candidates); this image not flashed as such.\
 **Final build:** [`tools/build_direct_jump_kyoti.py`](tools/build_direct_jump_kyoti.py) →
 `out/DIRECT_JUMP_KYOTI/OCTATRACK_OS1.40C_DIRECT_JUMP_KYOTI`
@@ -153,8 +153,8 @@ still uses it loads it as NONE.
 > [`tools/build_sidechain_compressor_light.py`](tools/build_sidechain_compressor_light.py)
 > builds it behind the WIP gate (`KYOTI_ALLOW_WIP=1`, see above); OS VERSION reads `140C_SCLT`.
 
-**Hardware:** the feature confirmed, this version in the KYOTI V1.8C and V1.8BC images (10 Dec 2026); the bug
-fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI V1.8BC / V1.8C release candidates); this
+**Hardware:** the feature confirmed, this version in the KYOTI V1.9C and V1.9BC images (10 Dec 2026); the bug
+fixes confirmed (their latest change, the `[BANK]` LEDs, in the KYOTI V1.9BC / V1.9C release candidates); this
 image not flashed as such.\
 **Final build:** [`tools/build_sidechain_compressor.py`](tools/build_sidechain_compressor.py) →
 `out/SIDECHAIN_COMPRESSOR/OCTATRACK_OS1.40C_SIDECHAIN_COMPRESSOR`
@@ -167,7 +167,7 @@ circuit against recordings of a real 303, and made light enough for one voice pe
 FX setup. It is the sixth row of a track's machine list (double-tap the
 track, or `[FUNC]` + `[SRC]` → MACHINE). One per DSP core: one on T1–T4, one on T5–T8. A second one
 on a core is refused wherever it would arrive (the machine list, TRACK PASTE, an SRC page paste, and Clyps
-loads in KYOTI V1.8BC) with `ONE 303 PER CORE!`, and nothing changes; a project saved with two on a core
+loads in KYOTI V1.9BC) with `ONE 303 PER CORE!`, and nothing changes; a project saved with two on a core
 keeps the lower-numbered one and turns the other back into its Flex track.
 
 - **SRC:** `PTCH` (C0–C6, a semitone a detent, shown as note names; `FUNC` + turn or push + turn
@@ -216,12 +216,12 @@ calibration and voicing are by Zac Kyoti, every choice made by ear, as is the ha
 Open303's and what is new, every voicing decision and full attribution:
 [`reference/BLACKPYRAMIDS_303.md`](reference/BLACKPYRAMIDS_303.md) and [`CREDITS.md`](CREDITS.md).
 
-**Hardware:** this voice confirmed in KYOTI V1.8BC test images (December 11, 2026: all checks passed, one
+**Hardware:** this voice confirmed in KYOTI V1.9BC test images (December 11, 2026: all checks passed, one
 voice per core beside eight DJ EQs) and in A/B test images against the earlier voice; the one-per-core refusals (machine list, TRACK PASTE, SRC page paste,
-Clyps), SRC page copy and paste and a project round trip confirmed in KYOTI V1.8BC; Part and pattern changes
+Clyps), SRC page copy and paste and a project round trip confirmed in KYOTI V1.9BC; Part and pattern changes
 (no pop, the last step, also switching back and forth between Parts with it on two tracks of a core, ties
 across, the first note's GATE) confirmed in the octabam form; choosing it in the machine list (it sounds at once)
-and switching a track away from it (no stray sample) confirmed in KYOTI V1.8BC test images and in the octabam
+and switching a track away from it (no stray sample) confirmed in KYOTI V1.9BC test images and in the octabam
 form (November 20–28, 2026, the last flashed with all tests passed); loading a project saved with two on a core
 not tried on the unit. This image, with the three bug fixes, not flashed as such; its octabam form not yet
 flashed with this voice.\
@@ -256,7 +256,7 @@ Clyps keeps its originals and working copies in sample memory, about 10 MB of th
 Everything else, from groups to peeking at a parameter page, is in the
 **[Clyps user manual](docs/clyps/MANUAL.md)**, a living document that will keep changing.
 
-**Hardware:** confirmed in KYOTI V1.8BC, the same Clyps code (flashed December 5, 2026: all tests passed;
+**Hardware:** confirmed in an earlier KYOTI V1.9BC build, the same Clyps code (flashed December 5, 2026: all tests passed;
 on an MKI). This image (Clyps, Direct Jump Kyoti and the three bug fixes) not flashed as such.\
 **Final build:** [`tools/build_clyps.py`](tools/build_clyps.py) →
 `out/CLYPS/OCTATRACK_OS1.40C_CLYPS`, and in [KYOTI V1.9C](#kyoti-v19c), below.
@@ -273,7 +273,7 @@ editor → ATTR) is VARI plays the same way.
 - Above twice the sample's own speed, it folds down an octave.
 - A sample or project tempo outside 30–300 BPM plays as `TSTR` OFF.
 
-**Hardware:** confirmed in the KYOTI V1.8BC / V1.8C release candidates and in VARISPEED_EMUS (the same code):
+**Hardware:** confirmed in the KYOTI V1.9BC / V1.9C release candidates and in VARISPEED_EMUS (the same code):
 `QUAN` on entering VARI and across a save, a project saved with the earlier version, a held VARI note's speed
 through a Part switch; the bug fixes there too. This image not flashed as such.\
 **Final build:** [`tools/build_varispeed.py`](tools/build_varispeed.py) →
@@ -326,7 +326,7 @@ played all along. `[CUE]` + `[TRACK n]` stays stock. It does not combine with CL
 its own card reloads.
 
 **Hardware:** the feature confirmed; the bug fixes confirmed (their latest change, the `[BANK]` LEDs, in
-the KYOTI V1.8BC / V1.8C release candidates); this image not flashed as such.\
+the KYOTI V1.9BC / V1.9C release candidates); this image not flashed as such.\
 **Final build:** [`tools/build_reload_from_project.py`](tools/build_reload_from_project.py) →
 `out/RELOAD_FROM_PROJECT/OCTATRACK_OS1.40C_RELOAD_FROM_PROJECT`
 
@@ -339,7 +339,7 @@ mark follows. Once the toast has gone (1 s), a tap just shows the setting again.
 `[REC]` + `[PLAY]` still starts live recording as on stock.
 
 **Hardware:** the feature confirmed; the bug fixes confirmed (their latest change, the `[BANK]` LEDs, in
-the KYOTI V1.8BC / V1.8C release candidates); this image not flashed as such.\
+the KYOTI V1.9BC / V1.9C release candidates); this image not flashed as such.\
 **Final build:** [`tools/build_quantize_live_rec_toggle.py`](tools/build_quantize_live_rec_toggle.py) →
 `out/QUANTIZE_LIVE_REC_TOGGLE/OCTATRACK_OS1.40C_QUANTIZE_LIVE_REC_TOGGLE`
 
@@ -349,7 +349,7 @@ A trigless lock — a step with parameter locks but no audible trig, on an audio
 track — now disappears from the trig row once you erase its last lock, instead of staying lit. One placed
 deliberately with `FUNC` + `TRIG` is left alone.
 
-**Hardware:** confirmed on audio and MIDI tracks in the KYOTI V1.8BC release candidate (the same code), with
+**Hardware:** confirmed on audio and MIDI tracks in the KYOTI V1.9BC release candidate (the same code), with
 the bug fixes; this image not flashed as such.\
 **Final build:** [`tools/build_erase_empty_trigless_locks.py`](tools/build_erase_empty_trigless_locks.py) →
 `out/ERASE_EMPTY_TRIGLESS_LOCKS/OCTATRACK_OS1.40C_ERASE_EMPTY_TRIGLESS_LOCKS`
@@ -374,7 +374,7 @@ track's channel. Both need AUDIO CC IN / OUT on, as for every audio-track CC. `[
 
 **Hardware:** confirmed in KYOTI V1.6 (`[TRACK]` + `[REC]`, the per-track toggle, the toast).
 MIDI CC 80 not specifically tested. The bug fixes confirmed (their latest change, the `[BANK]` LEDs, in the
-KYOTI V1.8BC / V1.8C release candidates); this image not flashed as such.\
+KYOTI V1.9BC / V1.9C release candidates); this image not flashed as such.\
 **Final build:** [`tools/build_rec_trig_mute.py`](tools/build_rec_trig_mute.py) →
 `out/REC_TRIG_MUTE/OCTATRACK_OS1.40C_REC_TRIG_MUTE`
 
@@ -392,7 +392,7 @@ Three fixes to stock bugs. Every image here carries all three; this build is the
   PICKUP track no longer marks the Part edited when nothing changed.
 
 **Hardware:** each fix confirmed (the `[BANK]` trigless-lock LEDs, also with `[BANK]` held and the sequencer
-running, in the KYOTI V1.8BC / V1.8C release candidates and VARISPEED_EMUS); this image of the three together
+running, in the KYOTI V1.9BC / V1.9C release candidates and VARISPEED_EMUS); this image of the three together
 not flashed as such.\
 **Final build:** [`tools/build_batch_bugfixes.py`](tools/build_batch_bugfixes.py) →
 `out/BATCH_BUGFIXES/OCTATRACK_OS1.40C_BATCH_BUGFIXES`
@@ -401,12 +401,12 @@ not flashed as such.\
 
 Every feature above except BLACKPYRAMIDS_303, VARISPEED_EMUS and CLYPS in **one image**:
 RELOAD_FROM_PROJECT and DIRECT_JUMP_KYOTI side by side. The boot splash and SYSTEM STATUS →
-OS VERSION read `KYOTI V1.9`. It replaces KYOTI V1.8 (the same image, renamed) and earlier, and the withdrawn V1.0
+OS VERSION read `KYOTI V1.9`. It replaces every earlier KYOTI image, those released as V1.8 included, and the withdrawn V1.0
 (see below). A COMPRESSOR saved with V1.5 or earlier keeps its `KEY`; set its `KGN`, `KBAS`,
 `KWID` and `MON` again.
 
 **Hardware:** each feature confirmed (RELOAD_FROM_PROJECT in its own image, the others in the KYOTI
-V1.8BC / V1.8C release candidates); this combined image not flashed as such (RELOAD after a DIRECT JUMP
+V1.9BC / V1.9C release candidates); this combined image not flashed as such (RELOAD after a DIRECT JUMP
 jump checked in the emulator only).\
 **Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) →
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9`
@@ -414,19 +414,19 @@ jump checked in the emulator only).\
 ### KYOTI V1.9C
 
 KYOTI V1.9 with CLYPS in RELOAD_FROM_PROJECT's place: Clyps, with Direct Jump Kyoti built in,
-carries its own card reloads. OS VERSION reads `KYOTI 1.9C`. It replaces KYOTI V1.8C (the same image,
-renamed). Clyps keeps about 10 MB of sample memory.
+carries its own card reloads. OS VERSION reads `KYOTI 1.9C`. It replaces the images released as
+KYOTI V1.8C. Clyps keeps about 10 MB of sample memory.
 
-**Hardware:** its Clyps confirmed in KYOTI V1.8BC, the same Clyps code (flashed December 5, 2026: all
-tests passed); its other features in the KYOTI V1.8C / V1.8BC release candidates. This image not flashed as
+**Hardware:** its Clyps confirmed in an earlier KYOTI V1.9BC build, the same Clyps code (flashed December 5, 2026: all
+tests passed); its other features in the KYOTI V1.9C / V1.9BC release candidates. This image not flashed as
 such.\
 **Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps` →
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9C`
 
 ### KYOTI V1.9BC
 
-KYOTI V1.9C with BLACKPYRAMIDS_303. OS VERSION reads `KYOTI1.9BC`. It replaces KYOTI V1.8BC, which carried
-the earlier, 4× voice. SPRING REVERB **and** PLATE
+KYOTI V1.9C with BLACKPYRAMIDS_303. OS VERSION reads `KYOTI1.9BC`. It replaces the images released as KYOTI
+V1.8BC, which carried the earlier, 4× voice. SPRING REVERB **and** PLATE
 REVERB are given up: their DSP space holds the voice and the side-chain; a project saved with either
 loads that FX2 as NONE. Clyps loads (FULL, groups, ORIG, temp and card reloads) that would put a second
 BLKPYRAMD on a core are refused whole, with `ONE 303 PER CORE!`; a load waiting for the pattern change that
@@ -435,7 +435,7 @@ BLKPYRAMD track's trigless locks alone (there they are ties). Clyps and the voic
 sample memory.
 
 **Hardware:** this image flashed December 11, 2026 as a test image with its own name (the same code): all
-checks passed. KYOTI V1.8BC, the same image with the earlier voice, flashed December 5, 2026: all tests passed
+checks passed. An earlier KYOTI V1.9BC build, with the earlier voice, flashed December 5, 2026: all tests passed
 (the one-per-core card refusal, a cancelled waiting load, Multi re-entry among them). With its earlier release
 candidates and test images
 (November 19 – December 1): the voice on both cores, the
