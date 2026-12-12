@@ -50,8 +50,8 @@ SLA = [(0x000, 1, 1, 1, 0), (0x008, 1, 1, 1, 0), (0x012, 2, 2, 1, 0), (0x022, 1,
 
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--image", default=str(OUT / "mainos_kyoti_v1.8bc.bin"))
-    ap.add_argument("--map", default=str(OUT / "kyoti_v1.8bc_map.json"))
+    ap.add_argument("--image", default=str(OUT / "mainos_kyoti_v1.9bc.bin"))
+    ap.add_argument("--map", default=str(OUT / "kyoti_v1.9bc_map.json"))
     ap.add_argument("--project", default="~/Desktop/OT Backup/KYOTI/OT DEMO")
     ap.add_argument("--name", default="OT DEMO")
     a = ap.parse_args(argv)

@@ -65,9 +65,9 @@ FINAL = {
     },
     "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05 + SIDECHAIN idle gate / MON only-3 / MUTED SC KEY DUCKS in V1.8 + V1.8C, the author 2026-12-10 (V1.8BC pin left for the BLACKPYRAMIDS_303 promotion)
         "mainos_kyoti_v1.9.bin":                             "ca522069d6606b4886564931a92dc96d17ebc6c7b081f4d4df9c50dc4197bf30",   # V1.8 renamed V1.9, the author 2026-12-11 (same MAIN OS)
-        "mainos_kyoti_v1.8c.bin":                            "429093f275f737568a969b58a8406b1541cd2a4c2615bbc847c9b5e700fe4ca7",
+        "mainos_kyoti_v1.9c.bin":                            "429093f275f737568a969b58a8406b1541cd2a4c2615bbc847c9b5e700fe4ca7",   # V1.8C renamed V1.9C, the author 2026-12-11 (same MAIN OS)
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
-        "mainos_kyoti_v1.8bc.bin":                           "62f33ac88add2db1cad260885beca60a200458fa1d0daaff210c1530150d8123",
+        "mainos_kyoti_v1.9bc.bin":                           "0f91feb2b673379577b6bb97dc5ccd4b984fba30755db8e68f713a874e1aa162",   # V1.8BC + the lite voice = BC_LITE9's MAIN OS (flashed OK by the author), renamed V1.9BC, the author 2026-12-11
     },
     "build_blackpyramids_303.py":          "87873f99b43146f69049ea475e300440768ccfd02be9e03c516e4a5fc77deafa",   # the lite voice, the author 2026-12-11
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",

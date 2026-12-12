@@ -259,7 +259,7 @@ Everything else, from groups to peeking at a parameter page, is in the
 **Hardware:** confirmed in KYOTI V1.8BC, the same Clyps code (flashed December 5, 2026: all tests passed;
 on an MKI). This image (Clyps, Direct Jump Kyoti and the three bug fixes) not flashed as such.\
 **Final build:** [`tools/build_clyps.py`](tools/build_clyps.py) →
-`out/CLYPS/OCTATRACK_OS1.40C_CLYPS`, and in [KYOTI V1.8C](#kyoti-v18c), below.
+`out/CLYPS/OCTATRACK_OS1.40C_CLYPS`, and in [KYOTI V1.9C](#kyoti-v19c), below.
 
 ### VARISPEED
 
@@ -411,21 +411,22 @@ jump checked in the emulator only).\
 **Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) →
 `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9`
 
-### KYOTI V1.8C
+### KYOTI V1.9C
 
 KYOTI V1.9 with CLYPS in RELOAD_FROM_PROJECT's place: Clyps, with Direct Jump Kyoti built in,
-carries its own card reloads. OS VERSION reads `KYOTI 1.8C`. Clyps keeps about 10 MB of
-sample memory.
+carries its own card reloads. OS VERSION reads `KYOTI 1.9C`. It replaces KYOTI V1.8C (the same image,
+renamed). Clyps keeps about 10 MB of sample memory.
 
 **Hardware:** its Clyps confirmed in KYOTI V1.8BC, the same Clyps code (flashed December 5, 2026: all
 tests passed); its other features in the KYOTI V1.8C / V1.8BC release candidates. This image not flashed as
 such.\
 **Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps` →
-`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8C`
+`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9C`
 
-### KYOTI V1.8BC
+### KYOTI V1.9BC
 
-KYOTI V1.8C with BLACKPYRAMIDS_303 (its earlier, 4× voice). OS VERSION reads `KYOTI1.8BC`. SPRING REVERB **and** PLATE
+KYOTI V1.9C with BLACKPYRAMIDS_303. OS VERSION reads `KYOTI1.9BC`. It replaces KYOTI V1.8BC, which carried
+the earlier, 4× voice. SPRING REVERB **and** PLATE
 REVERB are given up: their DSP space holds the voice and the side-chain; a project saved with either
 loads that FX2 as NONE. Clyps loads (FULL, groups, ORIG, temp and card reloads) that would put a second
 BLKPYRAMD on a core are refused whole, with `ONE 303 PER CORE!`; a load waiting for the pattern change that
@@ -433,16 +434,18 @@ no longer fits when it is due is cancelled, with `T2 LOAD CANCELLED`. ERASE_EMPT
 BLKPYRAMD track's trigless locks alone (there they are ties). Clyps and the voice keep about 10 MB of
 sample memory.
 
-**Hardware:** this image flashed December 5, 2026: all tests passed (the one-per-core card refusal, a
-cancelled waiting load, Multi re-entry among them). With its earlier release candidates and test images
+**Hardware:** this image flashed December 11, 2026 as a test image with its own name (the same code): all
+checks passed. KYOTI V1.8BC, the same image with the earlier voice, flashed December 5, 2026: all tests passed
+(the one-per-core card refusal, a cancelled waiting load, Multi re-entry among them). With its earlier release
+candidates and test images
 (November 19 – December 1): the voice on both cores, the
 FX2 list, SIDE-CHAIN keyed from and onto a BLKPYRAMD track, every MUTE MODE on a BLKPYRAMD track, the
 trigless-lock erase on audio and MIDI tracks, Clyps and DIRECT JUMP with a BLKPYRAMD track, a project round
 trip, the one-per-core refusals, SRC page copy and paste, and choosing BLKPYRAMD in the machine list and
 switching away from it. Its BLACKPYRAMIDS_303's Part and pattern changes are confirmed in the octabam form (the
 same code), not in this image. Loading a project saved with two on a core not tried on the unit.\
-**Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps-bp` from tag
-`ref/kyoti-v1.8bc-2026-12-05` → `out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.8BC`
+**Final build:** [`tools/build_kyoti.py`](tools/build_kyoti.py) `--clyps-bp` →
+`out/KYOTI/OCTATRACK_OS1.40C_KYOTI_V1.9BC`
 
 ---
 
@@ -450,14 +453,14 @@ same code), not in this image. Loading a project saved with two on a core not tr
 
 **KYOTI V1.0 (the earlier all-in-one image) is withdrawn as of 2026-10-06.** It can crash
 the unit when an encoder is turned on an FX page set to NONE, and when T8's PLAYBACK or LFO
-page is shown with T8 as MASTER. If you flashed it, flash KYOTI V1.8 or V1.8C above, one of the
+page is shown with T8 as MASTER. If you flashed it, flash KYOTI V1.9 or V1.9C above, one of the
 single-feature builds, or stock OS 1.40C. None of those has this problem.
 
-**KYOTI V1.2 breaks PLATE REVERB** (a damaged page, and its knobs do nothing). Flash KYOTI V1.8 or V1.8C.
+**KYOTI V1.2 breaks PLATE REVERB** (a damaged page, and its knobs do nothing). Flash KYOTI V1.9 or V1.9C.
 
 **KYOTI V1.1–V1.6 change the stock DELAY's tone**, and so does the VARISPEED_EMUS + BATCH_BUGFIXES
 image (OS VERSION `BUG_VEM10`) built before 2026-11-02: at most BASE / WDTH settings, the defaults included, the
-repeats are filtered darker than on stock. Flash KYOTI V1.8 or V1.8C, or rebuild VARISPEED_EMUS.
+repeats are filtered darker than on stock. Flash KYOTI V1.9 or V1.9C, or rebuild VARISPEED_EMUS.
 
 **This is for personal study.** Updating an Elektron unit with anything other than
 official firmware is risky: it puts the warranty in question and can leave the unit

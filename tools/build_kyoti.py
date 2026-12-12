@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Zac Kyoti
 """
-KYOTI V1.9 / V1.8C -- every FINAL feature in one image except BLACKPYRAMIDS_303 and VARISPEED_EMUS.
+KYOTI V1.9 / V1.9C -- every FINAL feature in one image except BLACKPYRAMIDS_303 and VARISPEED_EMUS.
 Two images (the author, 2026-11-15; the plain one renamed V1.9 on 2026-12-11):
 
   KYOTI V1.9   (default)  RELOAD_FROM_PROJECT + DIRECT JUMP V7.3, no Clyps       OS VERSION "KYOTI V1.9"
-  KYOTI V1.8C  (--clyps)  CLYPS with DIRECT JUMP V7.3 built in, no RELOAD         OS VERSION "KYOTI 1.8C"
+  KYOTI V1.9C  (--clyps)  CLYPS with DIRECT JUMP V7.3 built in, no RELOAD         OS VERSION "KYOTI 1.9C"
 
     MUTE MODE (OT / OTFX / OTFX-T / DT-T)      QUANTIZE LIVE REC toggle
     SIDE-CHAIN COMPRESSOR (cross-core)         TRIGLESS-LOCK AUTO-REMOVE
@@ -14,8 +14,10 @@ Two images (the author, 2026-11-15; the plain one renamed V1.9 on 2026-12-11):
     REC TRIG MUTE ([TRACK]+[REC], CC 80)       VARISPEED (TSTR VARI + QUAN)
     the bug fixes: MIDI_PLAYS_FREE_FIX, PATTERN LED, PART_CHANGE_CARRYOVER_FIX
 
-V1.9 vs V1.8 (the author, 2026-12-11): the name only -- the same features, OS VERSION "KYOTI V1.9"; the Clyps
-forms (V1.8C, V1.8BC) take the 1.9 name when they are next promoted.
+V1.9 vs V1.8 (the author, 2026-12-11): the name only -- the same features, OS VERSION "KYOTI V1.9". The Clyps
+forms took the 1.9 name the same day: V1.9C = V1.8C renamed (the same MAIN OS, 429093f2...); V1.9BC = V1.8BC
+with BLACKPYRAMIDS_303's lite voice (BC_LITE9's MAIN OS, flashed and checked by the author 2026-12-11).
+V1.8BC (the 4x voice) builds from tag ref/kyoti-v1.8bc-2026-12-05.
 
 V1.8 vs V1.7 (FINAL 2026-11-15; V1.7 builds from tag ref/kyoti-v1.7-2026-11-09): RELOAD_FROM_PROJECT with
 Clyps' landing rules (FINAL 2026-11-14) and DIRECT JUMP V7.3 (FINAL 2026-11-16: the last restart, PLAY or a
@@ -38,7 +40,7 @@ empty trigless lock is a tie there). One BLKPYRAMD per DSP core on every path (2
 assembled with the voice runtime's bp_refuse_load (BP_CLASH: a FULL load that would put a second one on a
 core is refused whole) and bp_uitail (BP_UITAIL: the UI-tail net); Clyps owns the tail site 0x40062d1c and
 calls the net first (SUPERSEDE), so the voice is built before Clyps here. out/KYOTI/, OS VERSION BC_VERSTR,
-pinned in kyoti_status.FINAL (mainos_kyoti_v1.8bc.bin). Flashed and checked by the author (FLASHING §4).
+pinned in kyoti_status.FINAL (mainos_kyoti_v1.9bc.bin). Flashed and checked by the author (FLASHING §4).
 
 --clyps-standalone: the standalone CLYPS image (out/CLYPS/, OS VERSION "CLYPS V1.0"), what
 `python3 tools/build_clyps.py` builds. Clyps never ships without DIRECT JUMP (the author, 2026-11-15),
@@ -154,8 +156,8 @@ may move caves and the pointers into them, nothing else); no branch lands
 inside any displaced span; B1, B2 and the reclaim invariants.
 
 Usage:  python3 tools/build_kyoti.py                       KYOTI V1.9
-        python3 tools/build_kyoti.py --clyps               KYOTI V1.8C
-        python3 tools/build_kyoti.py --clyps-bp            KYOTI V1.8BC
+        python3 tools/build_kyoti.py --clyps               KYOTI V1.9C
+        python3 tools/build_kyoti.py --clyps-bp            KYOTI V1.9BC
         python3 tools/build_kyoti.py --clyps-standalone    the standalone CLYPS image
 Outputs (out/KYOTI/, or out/CLYPS/): OCTATRACK_OS1.40C_<TAG>.syx (MIDI), OCTATRACK_<TAG>.bin
 (CF card), mainos_<tag>.bin, <tag>_map.json (every placement + symbol).
@@ -169,7 +171,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "dram"))
 import dram                                    # noqa: E402  (tools/dram/dram.py)
 
 gate(__file__, note="""
-KYOTI V1.9 (V1.8C with --clyps): every FINAL feature except BLACKPYRAMIDS_303 and VARISPEED_EMUS in
+KYOTI V1.9 (V1.9C with --clyps): every FINAL feature except BLACKPYRAMIDS_303 and VARISPEED_EMUS in
 one image, nothing placed in the parameter-page descriptor table (V1.0, withdrawn 2026-10-06, crashed
 because it did). RELOAD_FROM_PROJECT (or CLYPS) and DIRECT JUMP in DRAM.
 """)
@@ -290,8 +292,8 @@ CLYPS_FEATURE = {"CLYPS": ("build_clyps.py", "mainos_clyps.bin", "prep",
 # --clyps-bp (KYOTI V1.8BC; the author, 2026-11-17, FINAL 2026-11-19): V1.8C + BLACKPYRAMIDS_303. Not in V1.8 / V1.8C.
 BP_FEATURE = {"BLACKPYRAMIDS_303": ("build_blackpyramids_303.py", "mainos_blackpyramids_303.bin", "prep",
                                     {"bp_runtime": "ot303/cf/ot303_runtime.bin"})}
-BC_VERSTR = "KYOTI1.8BC"            # the 10-char OS VERSION field (the author's name "KYOTI 1.8BC" is 11)
-BC_TAG = "KYOTI_V1.8BC"
+BC_VERSTR = "KYOTI1.9BC"            # the 10-char OS VERSION field (the author's name "KYOTI 1.9BC" is 11)
+BC_TAG = "KYOTI_V1.9BC"
 # The DSP donors (both payloads; read off our image: X:$215[$14] / [$15] and the P module walk):
 # PLATE REV's module ends where SPRING REV's begins, 594 + 1,063 = 1,657 contiguous words.
 DSP_DONORS = {"A": dict(va=0x400e2324, ln=0x136cb, plate=0x01000, spring=0x01252, end=0x01679),
@@ -614,9 +616,9 @@ def apply_without(argv):
 
 
 def apply_clyps(argv):
-    """--clyps: KYOTI V1.8C (CLYPS in RELOAD_FROM_PROJECT's place). --clyps-standalone: the standalone CLYPS
+    """--clyps: KYOTI V1.9C (CLYPS in RELOAD_FROM_PROJECT's place). --clyps-standalone: the standalone CLYPS
     image (CLYPS_IMAGE), out/CLYPS/, OS VERSION "CLYPS V1.0". Each is pinned on its own in
-    kyoti_status.FINAL (mainos_kyoti_v1.8c.bin, mainos_clyps.bin)."""
+    kyoti_status.FINAL (mainos_kyoti_v1.9c.bin, mainos_clyps.bin)."""
     global VERSTR, TAG, OUTDIR, SANDBOX
     alone = "--clyps-standalone" in argv
     bc = "--clyps-bp" in argv or "--bc" in argv
@@ -631,7 +633,7 @@ def apply_clyps(argv):
         drop_features([f for f in FEATURES if f not in CLYPS_IMAGE])
         VERSTR, TAG, OUTDIR = "CLYPS V1.0", "CLYPS", ROOT / "out/CLYPS"
     else:
-        VERSTR, TAG = "KYOTI 1.8C", "KYOTI_V1.8C"
+        VERSTR, TAG = "KYOTI 1.9C", "KYOTI_V1.9C"
     from kyoti_status import FINAL
     if f"mainos_{TAG.lower()}.bin" not in FINAL.get("build_kyoti.py", {}):
         wip_variant("--clyps-standalone" if alone else "--clyps")
@@ -640,8 +642,8 @@ def apply_clyps(argv):
 
 
 def apply_bp():
-    """--clyps-bp / --bc: KYOTI V1.8BC = V1.8C + BLACKPYRAMIDS_303, pinned on its own in kyoti_status.FINAL
-    (mainos_kyoti_v1.8bc.bin), out/KYOTI/ beside V1.8 and V1.8C."""
+    """--clyps-bp / --bc: KYOTI V1.9BC = V1.9C + BLACKPYRAMIDS_303, pinned on its own in kyoti_status.FINAL
+    (mainos_kyoti_v1.9bc.bin), out/KYOTI/ beside V1.9 and V1.9C."""
     global VERSTR, TAG, OUTDIR, SANDBOX
     FEATURES.pop("RELOAD_FROM_PROJECT")
     FEATURES.update(BP_FEATURE)                  # before CLYPS: Clyps is built with the voice runtime's entries

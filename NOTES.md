@@ -42508,3 +42508,16 @@ OT303_R4F); runtime 51,416 B, 49 detours; ERASE skip exists (patch_triglock_bp);
   up to 8 % over full scale on up to 0.3 % of 2x samples (mostly square), output below full scale.
 - host_check re-run (final): saw 280.7 (worst plain 311.9, note 334.9), square 296.6 (335.8 / 351.8), BIT-EXACT.
 - Backlog: 1 updated, 18 and 26 closed.
+## 2026-12-11 (`kyoti-19c`, KYOTI) — KYOTI V1.9C and V1.9BC PROMOTED FINAL
+
+The author's word ("KYOTI 1.9C and 1.9BC should be built and pushed"), after BLACKPYRAMIDS_303's lite voice was
+promoted (a633549) and the plain image renamed V1.9 (4cffc81). `build_kyoti.py`: `--clyps` = KYOTI_V1.9C (OS
+VERSION `KYOTI 1.9C`), `--clyps-bp` = KYOTI_V1.9BC (`KYOTI1.9BC`).
+- V1.9C: MAIN OS `429093f2…`, byte-identical to V1.8C's pin (seal: matches the promoted FINAL). syx
+  `702eaad4…`, bin `f0b18b74…`.
+- V1.9BC: MAIN OS `0f91feb2…`, byte-identical to BC_LITE9's (flashed by the author 2026-12-11, all checks passed);
+  only the container's name differs. syx `e2c699bc…`, bin `cf5b75c9…`. 1,750 DRAM pages.
+  `kyoti_bc_check_onepercore.py` and `kyoti_bc_check_erase.py` ALL GOOD on it.
+- V1.8BC (4× voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`. The kyoti_bc_check_* tools default to the
+  V1.9BC file names; `emu_sc_mon_cf.py` / `emu_sc_mutekey.py` (SC thread) still name V1.8BC in their usage lines.
+- The CLYPS octabam work (#1364 item 4, OBCLYPS13) is octabam-only and not in these images.

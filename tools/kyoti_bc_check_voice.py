@@ -23,14 +23,14 @@ import json, os, pathlib, re, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "out/KYOTI"
-os.environ["OT303_IMAGE"] = str((OUT / "mainos_kyoti_v1.8bc.bin").relative_to(ROOT / "out"))
+os.environ["OT303_IMAGE"] = str((OUT / "mainos_kyoti_v1.9bc.bin").relative_to(ROOT / "out"))
 sys.path.insert(0, str(ROOT / "tools/ot303"))
 import verify_ot303 as v                    # noqa: E402
 
 v.ELF = str(OUT / "bp_runtime/ot303_runtime.elf")
 v.RUNTIME = str(OUT / "bp_runtime/ot303_runtime.bin")
 LAY = json.loads((OUT / "bp_runtime/dsp_layout.json").read_text())
-MAP = json.loads((OUT / "kyoti_v1.8bc_map.json").read_text())
+MAP = json.loads((OUT / "kyoti_v1.9bc_map.json").read_text())
 _build = v.hwprobe_image.build
 
 
