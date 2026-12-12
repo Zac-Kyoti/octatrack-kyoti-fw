@@ -49,8 +49,8 @@ each judged by its own FX id. It also resets the exact set a stock-saved COMPRES
 (KEY 8, KGN 0, KBAS OFF, KWID 0: the load clamps stock's 127 to the end of KEY's range). Any other
 KEY of 0..8 is never touched. MON: only 3 is ON (page, switch, step handler and DSP), so a
 stray 0 or 1 never switches it on; mon_widget hands stock's switch FMT_ONOFF for its label.
-MUTED SC KEY (patch_sidechain.s under SC_MUTEKEY, tools/sc_mutekey.s upstream) is not in this
-form: the block is not assembled here, and the 16-word ptable has no zero word for it.
+MUTED SC KEY (tools/patch_sidechain.s under SC_MUTEKEY, tools/sc_mutekey.s) is left out of this
+copy of patch_sidechain.s (Modwerk refuses `.include`), and the 16-word ptable has no zero word for it.
 
 DSP. MenuEntry(replaces="COMPRESSOR", stock_dsp=True): the effect IS stock COMPRESSOR, its
 dispatch entry untouched. This module's code (patch_sc_dsp3.asm; sc_keyfilt.py is
