@@ -42548,3 +42548,14 @@ refused FULL load. A waiting load also met a stock Part reload ([FUNC] + [CUE] o
 back, and was cancelled with `T3 LOAD CANCELLED` over `MACHINE LIMIT`.
 Rebased onto origin/main (the cl_mc_after commit is now d93fe9b; tools/clyps and octabam-modules/clyps are
 byte-identical to the tested 8c9108c). Next: octabam re-pin to d93fe9b, PR, note to Sam on #1364.
+
+## 2026-12-12 (`readme-19`, BLACKPYRAMIDS_303) — the octabam form with the lite voice passed on the unit (OCTABAM46)
+
+- **OCTABAM46** (`remixes/test/blackpyramids-303` at octabam main 28913a31, BP pinned to 4cffc81; `.bin`
+  `78d31c26…`) flashed on the author's MKI, 2026-12-12: **all checks pass** — boot / OS VERSION, BLKPYRAMD on T1
+  and T5, a second on T2 refused, FX2 list (SPRING gone, PLATE there and working), T1 and T5 alike, PTCH C0–C6 with
+  octave steps, very short notes sound, note starts click-free, CUT / RES sweeps, a cued Part switch without pop,
+  a tie across the pattern end, the first note after a load / Part switch, switching away (no stray sample), a
+  project round trip, by ear the same as KYOTI V1.9BC.
+- The module's README / manifest docstring now say so (and V1.9BC for the lite-voice load test). Next: the octabam
+  pin PR (BP upstream -> this commit; wrapper README, usage page, THIRD_PARTY row, Evidence OCTABAM46).

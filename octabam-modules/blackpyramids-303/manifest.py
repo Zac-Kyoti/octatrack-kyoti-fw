@@ -44,12 +44,12 @@ the others go back to FLEX with their pre-303 settings.
 A REMIX WITH THIS MODULE gives up SPRING REV (the voice is its code) and carries no other DSP
 module and no ANALOG BD (each owns the source seam, SPRING's words or DSP memory the voice uses).
 
-MEASURED. The voice (the light voice of 11 Dec 2026): in KYOTI V1.8BC images on the author's MKI, one voice per
+MEASURED. The voice (the light voice of 11 Dec 2026): in KYOTI V1.9BC images on the author's MKI, one voice per
 core beside eight DJ EQs, all checks pass, and in A/B images against the earlier 4x voice. One per core and the
 SRC page paste: in KYOTI V1.8BC (the same runtime source, other placement) on the author's MKI, 18-19 Nov 2026:
 all checks pass (a project saved with two on a core not tried). This octabam form: the runtime and both DSP
-payloads are the standalone's bytes; earlier voices' forms flashed on the author's MKI (remixes/test/
-blackpyramids-303): all good; this one not flashed yet.
+payloads are the standalone's bytes; flashed on the author's MKI (remixes/test/blackpyramids-303,
+OCTABAM46), 12 Dec 2026: all checks pass, as the earlier voices' forms did.
 """
 
 import os

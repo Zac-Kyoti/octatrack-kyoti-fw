@@ -66,7 +66,7 @@ instead.
 
 - **The voice** (FINAL 11 Dec 2026, standalone mainos `4e03fdd7…`): the light form of the recalibrated voice, the
   filter 2× oversampled with its coefficients fitted to the 4× response, the control path every 8 samples.
-  Judged by ear on the author's MKI against the 4× voice (A/B images) and load-tested in KYOTI V1.8BC: one voice
+  Judged by ear on the author's MKI against the 4× voice (A/B images) and load-tested in KYOTI V1.9BC: one voice
   per core beside DJ EQ in both FX slots of all eight tracks, all checks pass. The earlier 4× voice is described
   below.
 - **One per core and the SRC page paste** (FINAL 19 Nov 2026, standalone mainos `6a124db1…`): checked on the
@@ -94,8 +94,11 @@ instead.
   - the image differs from the standalone only in octabam's platform plumbing (loader, arena
     reserve, chooser relocation, its own DSP payload edits);
   - flashed in this form on the author's MKI, 21 Oct 2026: all good (the 19 Oct form, with the previous
-    voice: every check passes). Later forms (the clips, the 936 / 932-word voice, one per core, the light
-    voice) are not flashed in octabam.
+    voice: every check passes); the one-per-core form with the Part / pattern change fixes, OCTABAM43,
+    19 Nov 2026: all checks pass; this form, with the light voice, OCTABAM46, 12 Dec 2026: all checks pass
+    (boot, one per core on the machine list, the FX2 list, both cores alike, the C0–C6 range and octave
+    steps, short notes, click-free note starts, CUT / RES sweeps, cued Part switches, ties across a pattern
+    change, the first note after a load, switching away, a project round trip, by ear against KYOTI V1.9BC).
 
 ## Limits
 
