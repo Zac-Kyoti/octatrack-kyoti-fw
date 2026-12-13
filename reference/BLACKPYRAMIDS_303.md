@@ -610,9 +610,10 @@ merged with the first form (sambanks/octabam#779, 16 Oct 2026).
     chooser relocation, and its own DSP payload edits).
   - A Part naming SPRING REV keeps SPRING's page (as with ANALOG BD) rather than the NONE page
     shown here.
-- **The lite voice's form:** regenerated 2026-12-11 (runtime sha256 `1e0ca248…`). Its octabam test image
-  OCTABAM46 is built but not flashed yet. octabam's main still pins the 4× voice (e525f92), whose forms
-  passed on the author's MKI; the new pin waits for OCTABAM46.
+- **The lite voice's form:** its octabam test image OCTABAM46 (runtime `1e0ca248…`) passed on the author's
+  MKI on 2026-12-12. Regenerated 2026-12-13 (runtime `bf02854b…`): the ColdFire keeps each group of words per knob
+  (the same records, bit for bit), not flashed in this form yet. octabam's main still pins the 4× voice (e525f92)
+  until the lite pin merges.
 
 - **Why FLEX plus a signature, not a sixth machine type:**
   - **The risk:** the OS knows five machine types. A sixth would have to be taught to the Part validator,

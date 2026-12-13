@@ -277,6 +277,16 @@ def main():
     sha = hashlib.sha256(ref).hexdigest()
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "bp_runtime.s").write_text(src)
+    # the manifest's pin (its `reference`) follows the runtime it was just proved against
+    man = OUT / "manifest.py"
+    m = man.read_text()
+    m2 = re.sub(r'^RUNTIME_SHA256 = "[0-9a-f]{64}"$', f'RUNTIME_SHA256 = "{sha}"', m, count=1, flags=re.M)
+    m2 = re.sub(r'sha256\n[0-9a-f]{8}\.\.\., for -mcpu', f'sha256\n{sha[:8]}..., for -mcpu', m2, count=1)
+    if 'RUNTIME_SHA256 = "' + sha + '"' not in m2:
+        sys.exit("manifest.py: no RUNTIME_SHA256 line to pin")
+    if m2 != m:
+        man.write_text(m2)
+        print(f"  manifest.py: RUNTIME_SHA256 pinned to {sha[:16]}...")
     print(f"  bp_runtime.s: {len(ref)} B linked alone at 0x{dram.RESERVE:08x} (5407 and 54455) = the standalone "
           f"runtime, sha256 {sha}")
 
