@@ -42538,3 +42538,13 @@ VERSION `KYOTI 1.9C`), `--clyps-bp` = KYOTI_V1.9BC (`KYOTI1.9BC`).
   for clyps-machines and clyps-bp; octabam make docs / verify-docs / verify_hooks pass.
 - octabam branch `clyps-mc-after` (d46e844c, local): upstream pin 8c9108c + usage page Machine limits.
 - Test image, NOT flashed: OBCLYPS13 (remix test/clyps-machines) syx 2d9c0514….
+
+## 2026-12-12 (`clyps-port`, CLYPS) — OBCLYPS13 passed on the unit
+
+The author flashed OBCLYPS13 (syx `2d9c0514…`) on the MKI: every test passed. That covered a waiting FULL load keeping
+its room against a machine-list pick and a paste on another track (`MACHINE LIMIT`, pick refused, the load lands), the
+cancel control, a pick on the waiting track itself, a waiting load that removes a machine, and `MACHINE LIMIT` on a
+refused FULL load. A waiting load also met a stock Part reload ([FUNC] + [CUE] outside CLYPS) that brought a machine
+back, and was cancelled with `T3 LOAD CANCELLED` over `MACHINE LIMIT`.
+Rebased onto origin/main (the cl_mc_after commit is now d93fe9b; tools/clyps and octabam-modules/clyps are
+byte-identical to the tested 8c9108c). Next: octabam re-pin to d93fe9b, PR, note to Sam on #1364.
