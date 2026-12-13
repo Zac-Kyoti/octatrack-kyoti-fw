@@ -134,6 +134,10 @@ In the KYOTI images, **PERSONALIZE → MUTED SC KEY** decides what a muted `KEY`
 cut by another track's solo, stops the ducking: the key fades out within about 50 ms and comes
 back when you unmute. This image has no such setting: a muted `KEY` track always ducks.
 
+A COMPRESSOR set up on stock firmware comes up with the side-chain off (`KEY` `OFF`). After a
+project load it reads as `KEY` `T8` with `KGN` 0, `KBAS` `OFF` and `KWID` 0, so that exact
+setting is reset to `KEY` `OFF` even when you dial it in yourself.
+
 The DSP space comes from **SPRING REVERB**, which leaves the FX2 list; a project that
 still uses it loads it as NONE.
 

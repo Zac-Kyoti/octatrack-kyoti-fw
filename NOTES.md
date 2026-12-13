@@ -42579,3 +42579,12 @@ pointer in d0 (as MUTE MODE's); setter: index 0 ACTIVE, 1 INACTIVE = the word, [
 - 2026-12-13: the author flashed V1.9BC (42a35098...): working. PROMOTED FINAL: V1.9 59ddd752, V1.9C 3d027d92, V1.9BC
   30e497c4 (mainos) re-pinned; all three rebuild as FINAL without the WIP switch; standalone SC, VARISPEED_EMUS and
   MUTE_MODES rebuild = their finals.
+
+## 2026-12-13 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — the KEY-8 reset's false alarm, documented; exact fix = follow-up
+
+Modwerk #2932's review: with `sc_norm` reset on KEY 8 + KGN 0 + KBAS OFF + KWID 0 (the bytes a stock-saved COMPRESSOR
+arrives as, its KEY 127 clamped at load), a user who dials exactly that is reset every frame. Same bytes, so no rule on
+the loaded bytes can tell them apart. The author: document it now (README SC entry, octabam and Modwerk READMEs), and
+keep the exact fix as a follow-up: catch KEY 127 at the load-time clamp (routine not located; 2026-12-09 idea), reset
+there, drop the KEY-8 rule (START_HERE §6). On Modwerk's base 0.8.6 the old precheck never calls `sc_norm` for KEY 8,
+so neither the reset nor the false alarm happens there until the new precheck ships.

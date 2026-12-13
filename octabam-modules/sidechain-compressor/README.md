@@ -46,7 +46,9 @@ saved with the previous version sounds different** until its knobs are set again
 | — | MON (now slot 7) | comes up OFF |
 
 A COMPRESSOR saved on stock firmware is not affected: it comes up with the side-chain off, as
-before. The previous version still builds, as a WIP standalone image only and not recommended:
+before. It is recognised after a load as KEY above T8, or KEY T8 with KGN 0, KBAS OFF and KWID 0
+(stock's KEY 127 arrives as T8), so that last setting is reset to KEY OFF even when you dial it in
+yourself. The previous version still builds, as a WIP standalone image only and not recommended:
 `tools/build_sidechain_compressor_light.py`.
 
 **Hardware-confirmed in the standalone image** (the author's MKI, 22 Oct 2026, build

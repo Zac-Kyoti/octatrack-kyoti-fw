@@ -169,6 +169,11 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   the name lives in the container). V1.8C / V1.8BC became V1.9C / V1.9BC the same day (above); the V1.8BC release (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
   `ref/blackpyramids-303-2026-12-05`. The Modwerk form (`base_engine.py`) is pinned to the 4× voice. Next: the octabam
   form (regenerated module, test image on the unit, then the pin PR). NOTES 2026-12-11 (`bp-opt`).
+- **FOLLOW-UP (the author, 2026-12-13): SIDECHAIN_COMPRESSOR's exact stock reset.** `sc_norm` resets KEY 8 + KGN 0 +
+  KBAS OFF + KWID 0 because a stock-saved COMPRESSOR (KEY 127) arrives as that after a project load, so a user who
+  dials exactly that is reset too (documented in the READMEs; raised in Modwerk #2932's review). The exact fix: find
+  the load routine that clamps KEY 127 to 8 and reset there on 127 itself, then drop the KEY-8 rule; a change to SC
+  in every form (standalone, KYOTI, octabam, Modwerk). Not started: the clamp site is not located (NOTES 2026-12-09).
 - **2026-12-13: KYOTI's MUTED SC KEY row back to ACTIVE / INACTIVE, PROMOTED FINAL** (the author's word after V1.9BC
   passed on the unit). Re-pinned (mainos): V1.9 `59ddd752…`, V1.9C `3d027d92…`, V1.9BC `30e497c4…` (V1.9BC is re-pinned
   with it, the BP lite voice included). Standalone SC (`33117ec6…`), VARISPEED_EMUS and MUTE_MODES rebuilt = their
