@@ -42588,3 +42588,43 @@ the loaded bytes can tell them apart. The author: document it now (README SC ent
 keep the exact fix as a follow-up: catch KEY 127 at the load-time clamp (routine not located; 2026-12-09 idea), reset
 there, drop the KEY-8 rule (START_HERE §6). On Modwerk's base 0.8.6 the old precheck never calls `sc_norm` for KEY 8,
 so neither the reset nor the false alarm happens there until the new precheck ships.
+## 2026-12-13 (`bp-mw-lite`, BLACKPYRAMIDS_303) — the lite voice in the Modwerk base form; its ColdFire side made lighter than the 4x voice's
+
+**Base form (Modwerk, OT303_BASE_RUNTIME):** the lite voice by default; the X claim says the tables are complete
+(D_STG 2, D_EXP = YEND) and the base writes the Y image at every placement, so record.c sends no table chunk (the copy
+cost ~3 % of a frame) and the unit carries no Y-image copy (`ytab` dropped from the runtime); `dsp_ready` = four frames
+on the core. host_check / host_probe(_lite) load the Y image the base would write (`y.txt`). Card forms unchanged by this
+part.
+
+**Found on the MKI (12-13):** T1 read 41-50 % against the 4x voice's 33 % (12-06). Not a like-for-like run (another Part
+state, FX on), but the lite voice's ColdFire side had never been benchmarked: a frame that remakes the words (a CUT / RES
+move, a PTCH change, a note at a new pitch) cost up to ~800 instructions more than the 4x voice's (ot_params_lite_pitch,
+the c^8 powers, all through libgcc's __muldi3: half a remake's instructions).
+
+**Fix, every form (bit-exact):** params.c keeps each group of words that does not follow CUT / ENV in a memo in the voice
+(`struct ot_memo`, record.h/params.h), keyed by the knobs it is made from: SLID (cs), the tapered RES (resonance before
+the ring law, ring amount), RES (soft attack), WAVE (oscillator words), PTCH x TUNE x RES x WAVE (the lite pitch words),
+PTCH x TUNE (the increment), DEC or the accent (a note's words, two slots: plain and accented); the lite soft attack per
+note in a table made at first use. `ot_params_cont_q8` / `ot_params_note` / `ot_params_lite_pitch` stay for the host
+tools (same expressions, split into group helpers); record.c calls the `_memo` forms. Also: VOL read as 7 bits in the
+drive and GD8 tests too (a byte 128-192 read OT_GD8 / OT_DRIVE_Q20 before the table; the knob never sends one).
+- Proof: old vs new over 3 M random frames x 2 modes (random jumps incl. out-of-range bytes; LFO-like) in six
+  configurations (lite / 4x x card / base, MIXED, R4F): identical records and voice state (VOL kept in range for the
+  comparison: the old code's out-of-range read differs with the table layout); ASan/UBSan clean with any VOL byte (the
+  old code trips index -49). host_check ALL GOOD (card and base); params_check fails identically before and after
+  (pre-existing).
+- ColdFire bench (Unicorn cfv4e, instructions a frame; old 4x / old lite / new lite): a 303 line with an LFO on CUT, worst
+  5,161 / 5,975 / 3,912, average 3,932 / 4,557 / 3,313; without the LFO worst 2,908 / 3,728 / 2,366. Still above the 4x
+  voice: a PTCH change with no note (1,185 vs 700), RES sweeping (2,465 vs 2,116).
+- Sizes: base runtime 46,500 B (was 43,156; 4x form 47,232); octabam runtime 54,764 B; KYOTI V1.9BC 1,751 pages (+1).
+
+**MKI (12-13, same boot; project 261130 — its bank A was empty, so T1 trigs 1/5/9/13 entered on A01, unsaved; T1 only):**
+guard % average of 8 windows, pattern only: 4x 39.1, old lite 38.8, new lite 37.1; six SRC knobs turning: 4x 41.1, old
+lite 43.1, new lite 39.7. DSP T1-4 229 (4x) / 186 (lite). No crash, stall or skipped render. Session-to-session spread
+~4 points (the 4x voice read 35.3 before a power cycle): compare within one boot only.
+Trial gotcha: setting the track back to STATIC after STOP leaves the base "busy" (a machine is freed at the track's next
+trig), the trial's rollback answers needs-recovery and staging / boot are refused until a power cycle (a USB replug did
+not clear it): play a few seconds after the reset, inside the trial.
+
+Status: WIP — BLACKPYRAMIDS_303 standalone and KYOTI V1.9BC rebuild with a new runtime (not flashed; re-promotion on the
+author's word); octabam #1422 re-pinned to this commit; Modwerk #2495 numbers posted.

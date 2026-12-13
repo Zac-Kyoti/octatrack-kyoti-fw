@@ -51,6 +51,7 @@ struct ot_voice {
     uint32_t drv;           /* body: the path (0 clean, 1 the soft drive, 3 leaving it) */
     uint32_t split;         /* body: the level / drive trade while the path changes, Q16 (1 = settled; 0 = never set) */
     ot_w sco;               /* body: the level last sent */
+    struct ot_memo m;       /* the words that do not follow CUT / ENV, kept (params.h; zeroed: none yet) */
 };
 
 /* the frame's record: the continuous words from knobs k (made again only when they change), a

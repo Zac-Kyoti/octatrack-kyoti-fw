@@ -84,6 +84,12 @@ static void meg(int64_t x, struct ot_note *n) {
     n->m48l = (ot_w)(m & 0xffffff);
 }
 
+/* a memo key: the knobs + 1 (0: none yet); OT303_MIXED: which voice too */
+#ifdef OT303_MIXED
+#define MKEY(v) (((uint32_t)(v) | (uint32_t)ot_lite_now << 31) + 1u)
+#else
+#define MKEY(v) ((uint32_t)(v) + 1u)
+#endif
 /* pitch: A4 = 440 + (TUNE - 64) 80 / 127 Hz, f = A4 2^((note - 69) / 12), inc = 2 f / (4 fs):
  * (127 A4) * OT_INC12[s] >> (31 - o), the semitone's 2^(s/12) 2^54 / (127 * 88200) */
 static ot_w inc_of(const uint8_t k[12]) {
@@ -93,24 +99,72 @@ static ot_w inc_of(const uint8_t k[12]) {
     unsigned sh = (unsigned)(31 - o);
     return clamp24((t127 * (int64_t)OT_INC12[s] + ((int64_t)1 << (sh - 1))) >> sh);
 }
+static ot_w inc_memo(const uint8_t k[12], struct ot_memo *m) {
+    const uint32_t key = MKEY((uint32_t)k[OT_PTCH] | (uint32_t)k[OT_TUNE] << 8);
+    if (m->k_inc != key) { m->inc = inc_of(k); m->k_inc = key; }
+    return m->inc;
+}
 
 void ot_params_cont(const uint8_t k[12], struct ot_cont *c) {
     ot_params_cont_q8(k, (unsigned)k[OT_CUT] << 8, (unsigned)k[OT_ENV] << 8, c);
 }
 
-void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c) {
+/* ot_params_cont_q8's groups: each word by the expressions that always made it (ot_params_cont_memo keeps all but the
+ * last) */
+static ot_w cont_cs(unsigned s) {
     /* slide: the pitch slew limiter, tau = 0.2 * (1.5625 SLID) ms; SLID 0 = no slew.
      * x = 1 / (13.78125 SLID) = 2^39 / (1764 SLID) as Q32, by two 32-bit divides */
-    unsigned s = k[OT_SLID];
-    if (!s) c->cs = 0x7fffff;
+    ot_w cs;
+    if (!s) cs = 0x7fffff;
     else {
         uint32_t d = 1764u * s, q1 = 0x80000000u / d, r = 0x80000000u % d;
         int64_t x = ((int64_t)q1 << 8) + (((r << 8) + d / 2) / d);
-        c->cs = q23(expm1q(x, 32, -1), 32);
+        cs = q23(expm1q(x, 32, -1), 32);
     }
 #if defined(OT303_LITE) || defined(OT303_MIXED)
-    if (LITE_ON) c->cs = lite_ctl4(c->cs);
+    if (LITE_ON) cs = lite_ctl4(cs);
 #endif
+    return cs;
+}
+/* resonance: rs = (1 - e^-3r) / (1 - e^-3), from the 303-matched RES taper, 8.8 (record.c) */
+static int64_t cont_rs0(uint32_t rq8) {
+    int64_t y = exp2q(-(int32_t)(((int64_t)rq8 * OT_RES_ARG24) >> 8));
+    return ((((int64_t)1 << 30) - y) * OT_RES_K) >> 30;
+}
+/* the ring law's RES part: ring_d RES/127 (Q20) */
+static int64_t cont_ringd(uint32_t rq8) {
+    uint32_t r16 = (rq8 << 16) / (127u * 256u);          /* RES / 127, Q16 (a 32-bit divide) */
+    return (OT_RING_D_Q20 * (int64_t)r16) >> 16;
+}
+/* the soft attack: before the switches (rc1b) and as sent */
+static void cont_rc1(unsigned res, ot_w *rc1b, ot_w *rc1) {
+    ot_w r = res >= 115 ? 0 : OT_RC1[res > 100 ? res - 100 : 0];
+    *rc1b = r;                                       /* (the soft attack before the switches: ot_params_lite_pitch) */
+#ifdef OT303_ATK05
+    if (LITE_ON) r = (ot_w)(((int64_t)r * r + (1 << 22)) >> 23);     /* listening switch: tau halved (1 -> 0.5 ms) */
+#endif
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+    if (LITE_ON) r = lite_pow4(r);
+#endif
+    *rc1 = r;
+}
+/* waveform: blend b = WAVE / 127; osc/2 = G (-(1 - b)/2 saw + b/4 tanh(..) + b sqDC / 4); MT29: G the WAVE
+ * gain (Q14), which holds the saw's loudness across the blend (Open303 has none: the blends sound up to
+ * 2-3 dB quieter) */
+static void cont_wave(uint32_t w, struct ot_cont *c) {
+    int64_t g = OT_WGAIN[w & 127];
+    c->w1 = -(ot_w)(((int64_t)((((127 - w) << 22) + 63) / 127) * g + 8192) >> 14);
+    c->w2 = (ot_w)(((int64_t)(((w << 21) + 63) / 127) * g + 8192) >> 14);
+    c->w3 = -(ot_w)(((int64_t)((((w * (uint32_t)OT_SQDC4_MAG_Q30 + 63) / 127 + 64) >> 7)) * g + 8192) >> 14);
+#if defined(OT303_LITE) || defined(OT303_MIXED)
+    /* the lite voice's oscillator words are the ladder's input as they are: the weights a quarter (rounded) */
+    if (LITE_ON) {
+    c->w1 = (ot_w)(((int32_t)c->w1 + 2) >> 2); c->w2 = (ot_w)(((int32_t)c->w2 + 2) >> 2); c->w3 = (ot_w)(((int32_t)c->w3 + 2) >> 2);
+    }
+#endif
+}
+/* the words that follow CUT / ENV: the cutoff, the env amount, the resonance through the ring law, the level */
+static void cont_cut(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, int64_t rs0, int64_t ringd, struct ot_cont *c) {
     /* cutoff 200 * 50^f Hz and env mod: Open303's measured mapping (scaler and offset lines), Q28 */
     /* Q24; with an integer knob (cut_q8 = CUT << 8) the same words as before MT24 */
     int64_t fc = (((uint32_t)cut_q8 << 16) + 63) / 127, e = (((uint32_t)env_q8 << 16) + 63) / 127;
@@ -125,16 +179,12 @@ void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
      * octave unit): the base moves up by log2(200 / floor) and every cutoff word scales by OT_LT_SPO / 32 */
     c->l0_16 = clamp24((((int64_t)c->l0_16 + OT_LT_OFF_Q23) * OT_LT_SCALE_Q20) >> 20);
     c->es8 = clamp24(((int64_t)c->es8 * OT_LT_SCALE_Q20) >> 20);
-    /* resonance: rs = (1 - e^-3r) / (1 - e^-3) */
-    /* the 303-matched RES taper, 8.8 (record.c), and the ring law: rs x (1 - ring_d RES/127 (fc / 1 kHz)^q) */
-    uint32_t rq8 = ot_body_res_q8 != 0xffffffffu ? ot_body_res_q8 : (uint32_t)k[OT_RES] << 8;
-    int64_t y = exp2q(-(int32_t)(((int64_t)rq8 * OT_RES_ARG24) >> 8));
-    int64_t rs = ((((int64_t)1 << 30) - y) * OT_RES_K) >> 30;
+    /* the resonance (cont_rs0) through the ring law: rs x (1 - ring_d RES/127 (fc / 1 kHz)^q) */
+    int64_t rs = rs0;
     {
         unsigned ci = cut_q8 >> 8, cf = cut_q8 & 255u; if (ci > 127) { ci = 127; cf = 256; }
         int64_t rf = OT_RINGF[ci] + (((int64_t)(OT_RINGF[ci + 1] - OT_RINGF[ci]) * cf) >> 8);          /* Q20 */
-        uint32_t r16 = (rq8 << 16) / (127u * 256u);          /* RES / 127, Q16 (a 32-bit divide) */
-        int64_t m = ((int64_t)1 << 20) - ((((OT_RING_D_Q20 * (int64_t)r16) >> 16) * rf) >> 20);       /* Q20 */
+        int64_t m = ((int64_t)1 << 20) - ((ringd * rf) >> 20);       /* Q20 */
         rs = (rs * m) >> 20;
     }
     if (rs > ((int64_t)1 << 30)) rs = (int64_t)1 << 30;
@@ -153,32 +203,35 @@ void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
         int64_t lg = OT_LG[ci] + (((int64_t)(OT_LG[ci + 1] - OT_LG[ci]) * cf) >> 8);                   /* Q20 */
         c->sc = clamp24((((int64_t)c->sc * lg) >> 20) * OT_SC_MULT_Q20 >> 20);
         /* more level into the VOL drive (VOL 65..127; ramped from VOL 65, so no jump) */
-        if (k[OT_VOL] > 64) c->sc = clamp24(((int64_t)c->sc * OT_DRIVE_Q20[(k[OT_VOL] & 127) - 65]) >> 20);
+        if ((k[OT_VOL] & 127) > 64) c->sc = clamp24(((int64_t)c->sc * OT_DRIVE_Q20[(k[OT_VOL] & 127) - 65]) >> 20);
     }
-    c->gd8 = k[OT_VOL] > 64 ? OT_GD8[(k[OT_VOL] & 127) - 65] : 0;
-    c->rc1 = k[OT_RES] >= 115 ? 0 : OT_RC1[k[OT_RES] > 100 ? k[OT_RES] - 100 : 0];
-    c->rc1b = c->rc1;                                /* (the soft attack before the switches: ot_params_lite_pitch) */
-#ifdef OT303_ATK05
-    if (LITE_ON) c->rc1 = (ot_w)(((int64_t)c->rc1 * c->rc1 + (1 << 22)) >> 23);     /* listening switch: tau halved (1 -> 0.5 ms) */
-#endif
-#if defined(OT303_LITE) || defined(OT303_MIXED)
-    if (LITE_ON) c->rc1 = lite_pow4(c->rc1);
-#endif
-    /* waveform: blend b = WAVE / 127; osc/2 = G (-(1 - b)/2 saw + b/4 tanh(..) + b sqDC / 4); MT29: G the WAVE
-     * gain (Q14), which holds the saw's loudness across the blend (Open303 has none: the blends sound up to
-     * 2-3 dB quieter) */
-    uint32_t w = k[OT_WAVE];
-    int64_t g = OT_WGAIN[w & 127];
-    c->w1 = -(ot_w)(((int64_t)((((127 - w) << 22) + 63) / 127) * g + 8192) >> 14);
-    c->w2 = (ot_w)(((int64_t)(((w << 21) + 63) / 127) * g + 8192) >> 14);
-    c->w3 = -(ot_w)(((int64_t)((((w * (uint32_t)OT_SQDC4_MAG_Q30 + 63) / 127 + 64) >> 7)) * g + 8192) >> 14);
-#if defined(OT303_LITE) || defined(OT303_MIXED)
-    /* the lite voice's oscillator words are the ladder's input as they are: the weights a quarter (rounded) */
-    if (LITE_ON) {
-    c->w1 = (ot_w)(((int32_t)c->w1 + 2) >> 2); c->w2 = (ot_w)(((int32_t)c->w2 + 2) >> 2); c->w3 = (ot_w)(((int32_t)c->w3 + 2) >> 2);
-    }
-#endif
-    c->sq = w ? 1 : 0;
+}
+
+void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c) {
+    c->cs = cont_cs(k[OT_SLID]);
+    uint32_t rq8 = ot_body_res_q8 != 0xffffffffu ? ot_body_res_q8 : (uint32_t)k[OT_RES] << 8;
+    cont_cut(k, cut_q8, env_q8, cont_rs0(rq8), cont_ringd(rq8), c);
+    c->gd8 = (k[OT_VOL] & 127) > 64 ? OT_GD8[(k[OT_VOL] & 127) - 65] : 0;   /* VOL read as 7 bits throughout (a byte above 127 read before the table) */
+    cont_rc1(k[OT_RES], &c->rc1b, &c->rc1);
+    cont_wave(k[OT_WAVE], c);
+    c->sq = k[OT_WAVE] ? 1 : 0;
+    c->w1b = c->w1; c->w2b = c->w2; c->w3b = c->w3; c->scb = c->sc;     /* (the lite voice's words before ot_params_lite_pitch) */
+}
+
+void ot_params_cont_memo(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c, struct ot_memo *m) {
+    if (m->k_cs != MKEY(k[OT_SLID])) { m->cs = cont_cs(k[OT_SLID]); m->k_cs = MKEY(k[OT_SLID]); }
+    c->cs = m->cs;
+    uint32_t rq8 = ot_body_res_q8 != 0xffffffffu ? ot_body_res_q8 : (uint32_t)k[OT_RES] << 8;
+    if (m->k_res != MKEY(rq8)) { m->rs0 = cont_rs0(rq8); m->ringd = cont_ringd(rq8); m->k_res = MKEY(rq8); }
+    cont_cut(k, cut_q8, env_q8, m->rs0, m->ringd, c);
+    c->gd8 = (k[OT_VOL] & 127) > 64 ? OT_GD8[(k[OT_VOL] & 127) - 65] : 0;
+    if (m->k_rc1 != MKEY(k[OT_RES])) { cont_rc1(k[OT_RES], &m->rc1b, &m->rc1); m->k_rc1 = MKEY(k[OT_RES]); }
+    c->rc1b = m->rc1b; c->rc1 = m->rc1;
+    if (m->k_wave != MKEY(k[OT_WAVE])) {
+        cont_wave(k[OT_WAVE], c);
+        m->w1 = c->w1; m->w2 = c->w2; m->w3 = c->w3; m->k_wave = MKEY(k[OT_WAVE]);
+    } else { c->w1 = m->w1; c->w2 = m->w2; c->w3 = m->w3; }
+    c->sq = k[OT_WAVE] ? 1 : 0;
     c->w1b = c->w1; c->w2b = c->w2; c->w3b = c->w3; c->scb = c->sc;     /* (the lite voice's words before ot_params_lite_pitch) */
 }
 
@@ -191,26 +244,55 @@ void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
  *     the ladder (no internal clip up top at RES 118+), the level x 10^(+3t/20) after it (the resonant peak 3 dB lower)
  *   the blends' level beside the saw's by RES: x 1 + (RBOOST - 1) WSHAPE (up to +1.4 dB, never down)
  * lite 0: the 4x voice (OT303_R4F): the tamer and the blends' level only (its square's slope is the builder's S70) */
-void ot_params_lite_pitch(const uint8_t k[12], unsigned res_knob, struct ot_cont *c, unsigned lite) {
+/* ot_params_lite_pitch in two: its words from the knobs (and c's oscillator words before it, which follow WAVE alone) */
+static void pitch_words(const uint8_t k[12], unsigned res_knob, const struct ot_cont *c, unsigned lite, struct ot_memo *m) {
     unsigned p = k[OT_PTCH] > 96 ? 96 : k[OT_PTCH], r = res_knob & 127, w = k[OT_WAVE] & 127;
     unsigned tt = (OT_LITE_TOPN[p] * (unsigned)OT_LITE_TOPR[r] + 128) >> 8, ti = (tt + 2) >> 2;
     int32_t pre = OT_LITE_TPRE[ti];
-    c->w1 = (ot_w)(((int64_t)c->w1b * pre + 8192) >> 14);
-    c->w2 = (ot_w)(((int64_t)c->w2b * pre + 8192) >> 14);
-    c->w3 = (ot_w)(((int64_t)c->w3b * pre + 8192) >> 14);
-    int64_t b = 16384 + ((((int64_t)OT_LITE_RBOOST[r] - 16384) * OT_LITE_WSHAPE[w] + 128) >> 8);
-    c->sc = clamp24(((((int64_t)c->scb * OT_LITE_TPOST[ti] + 8192) >> 14) * b + 8192) >> 14);
-    c->sq = w ? 1 : 0;                          /* (the 4x voice: OT303_R4F) */
+    m->pw1 = (ot_w)(((int64_t)c->w1b * pre + 8192) >> 14);
+    m->pw2 = (ot_w)(((int64_t)c->w2b * pre + 8192) >> 14);
+    m->pw3 = (ot_w)(((int64_t)c->w3b * pre + 8192) >> 14);
+    m->b = 16384 + ((((int64_t)OT_LITE_RBOOST[r] - 16384) * OT_LITE_WSHAPE[w] + 128) >> 8);
+    m->tpost = OT_LITE_TPOST[ti];
+    m->sq = w ? 1 : 0;                          /* (the 4x voice: OT303_R4F) */
 #if defined(OT303_ATK05) && (defined(OT303_LITE) || defined(OT303_MIXED))
     /* round 5: the lite voice's soft attack follows the note, 0.5 ms to F#5, 1 ms at C7, 1.5 ms at C8 (OT_LITE_RC1);
      * only the plain 1 ms case (MT10's RES fade reads the tapered RES and never leaves it: backlog 37) */
-    if (lite && c->rc1b == OT_RC1[0]) c->rc1 = lite_pow4(OT_LITE_RC1[p]);
+    if (lite) {                                 /* one per note, made at its first use (0: not yet) */
+        static ot_w rc1p[97] = {0};
+        if (!rc1p[p]) rc1p[p] = lite_pow4(OT_LITE_RC1[p]);
+        m->rc1p = rc1p[p];
+    } else m->rc1p = 0;
 #endif
     if (lite && w) {
-        uint32_t i2 = 2u * (uint32_t)inc_of(k), q = 0xffffffffu / (i2 ? i2 : 1u);
+        uint32_t i2 = 2u * (uint32_t)inc_memo(k, m), q = 0xffffffffu / (i2 ? i2 : 1u);
         uint32_t h = q > ((uint32_t)OT_LITE_S70H >> 6) ? (uint32_t)OT_LITE_S70H : q << 6;
-        c->sq = (ot_w)(h < (uint32_t)OT_LITE_S70HMIN ? (uint32_t)OT_LITE_S70HMIN : h);
+        m->sq = (ot_w)(h < (uint32_t)OT_LITE_S70HMIN ? (uint32_t)OT_LITE_S70HMIN : h);
     }
+}
+/* and into c (the level from c's level before it, which follows CUT: made every time) */
+static void pitch_apply(struct ot_cont *c, unsigned lite, const struct ot_memo *m) {
+    c->w1 = m->pw1; c->w2 = m->pw2; c->w3 = m->pw3;
+    c->sc = clamp24(((((int64_t)c->scb * m->tpost + 8192) >> 14) * m->b + 8192) >> 14);
+    c->sq = m->sq;
+#if defined(OT303_ATK05) && (defined(OT303_LITE) || defined(OT303_MIXED))
+    if (lite && c->rc1b == OT_RC1[0]) c->rc1 = m->rc1p;
+#else
+    (void)lite;
+#endif
+}
+void ot_params_lite_pitch(const uint8_t k[12], unsigned res_knob, struct ot_cont *c, unsigned lite) {
+    struct ot_memo m;
+    m.k_inc = 0;                                /* (no memo here: the increment made again; no memset in the runtime) */
+    pitch_words(k, res_knob, c, lite, &m);
+    pitch_apply(c, lite, &m);
+}
+/* the memo's: made again when PTCH, TUNE, RES or WAVE (or the voice) changes */
+void ot_params_lite_pitch_memo(const uint8_t k[12], unsigned res_knob, struct ot_cont *c, unsigned lite, struct ot_memo *m) {
+    const uint32_t key = MKEY((uint32_t)k[OT_PTCH] | (uint32_t)k[OT_TUNE] << 8 | (uint32_t)(res_knob & 127) << 16 | (uint32_t)(lite & 1) << 23),
+                   kw = MKEY(k[OT_WAVE]);
+    if (m->k_pitch != key || m->k_pw != kw) { pitch_words(k, res_knob, c, lite, m); m->k_pitch = key; m->k_pw = kw; }
+    pitch_apply(c, lite, m);
 }
 #endif
 
@@ -254,6 +336,17 @@ void ot_params_note(const uint8_t k[12], struct ot_note *n) {
     n->m_amp_on = OT_M_AMP_ON_BODY;                         /* body: the 303's VCA decay (tau 1.35 s) */
     n->k8_on = clamp24(((int64_t)n->k8_on * OT_K8_MULT_Q20) >> 20);   /* body: the accent VCA amount */
     n->amp2 = OT_AMP2;
+}
+
+/* the memo's (params.h): the words follow DEC (or the accent: the tapered ACCENT), inc_t PTCH and TUNE */
+void ot_params_note_memo(const uint8_t k[12], struct ot_note *n, struct ot_memo *m) {
+    const uint32_t a = k[OT_ACC];
+    const uint32_t aq8 = a ? (ot_body_acc_q8 != 0xffffffffu && ot_body_acc_q8 ? ot_body_acc_q8 : a << 8) : 0;
+    const unsigned s = a != 0;
+    const uint32_t key = MKEY(s ? aq8 & 0xffffu : (uint32_t)k[OT_DEC]);
+    if (m->k_note[s] != key || aq8 > 0xffffu) { ot_params_note(k, &m->note[s]); m->k_note[s] = key; }
+    *n = m->note[s];
+    n->inc_t = inc_memo(k, m);
 }
 
 uint32_t ot_gate_samples(unsigned gate, uint32_t steplen) {

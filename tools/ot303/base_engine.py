@@ -4,8 +4,9 @@
 #
 # BLACKPYRAMIDS_303's voice in its Modwerk-base form: one DSP engine for both cores, placed by the base on the per-track
 # source site's hook chain (Modwerk sdk/machines/octatrack/dsp-sites.json, site 5), instead of being written over
-# SPRING REV's words by the card build (hwprobe_image.py, host=True). The same host.asm and ot303_engine.asm, with four
-# changes made here, so the card FINAL's words stay as they are:
+# SPRING REV's words by the card build (hwprobe_image.py, host=True). The card form's voice (the lite voice by default,
+# OT303_HEAVY=1 the 4x; hwprobe_image.source's switches) and host.asm, with these changes made here, so the card FINAL's
+# words stay as they are:
 #   * no RELOC: run 1 (the engine's X block and the wrapper's words, 216 words at X:$7c24) is the X claim's initial
 #     words, so nothing is copied from SPRING's records and XD is 0 on both cores;
 #   * the X block sits XSHIFT ($100) above the card form's: the Modwerk base keeps its effect dispatch tables
@@ -15,10 +16,12 @@
 #   * the raw-path test (payload A's RAWCHK, folded out of payload B at build time) reads RAWF, X:$7c05, at run time:
 #     the claim starts it at 1 on core 0 (payload A) and 0 on core 1 (B);
 #   * the exit is a long BRA at bp_exit with a zero displacement: the base writes each core's (dsp-sites.json's exit);
-#   * the Y image ($7a5-$feb, the tables and the state block) is the Y claim's initial words;
+#   * the Y image ($7a5-$feb, the tables and the state block) is the Y claim's initial words, and the X claim's say the
+#     tables are complete (D_STG 2): the base writes both claims at every placement, so no chunk is streamed;
 #   * its first word branches to the seam's entry (sg_entry): a chain member is entered at its word 0.
 # And its own ColdFire runtime, bp_base_runtime.s: octabam_module.py's unit with OT303_BASE_RUNTIME (cf/record.c: the
-# accent sweep's 64-bit products without __muldi3 and skipped while idle, bit-exact). Over the base every render pays
+# accent sweep's 64-bit products without __muldi3 and skipped while idle, bit-exact; no table chunks, so no copy of the
+# Y image in the unit). Over the base every render pays
 # the controller's write lease first (~20 % of a frame on an MKI), so the voice's own share has to shrink there; the
 # card builds keep their runtime and bytes. Its pin, RUNTIME_SHA256, is in bp_base_data.py.
 # The chain's contract is the card seam's: the engine replays `move a,x:>$20e` itself, returns (rts) for a track that
@@ -34,7 +37,6 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools' / 'ot303'))
 import asm_macros  # noqa: E402
 import dsp_xasm  # noqa: E402
-os.environ.setdefault('OT303_HEAVY', '1')   # the Modwerk form stays the 4x voice (the lite voice is the card forms' default)
 import hwprobe_image as H  # noqa: E402
 
 OUT = ROOT / 'octabam-modules' / 'blackpyramids-303'
@@ -85,18 +87,17 @@ def _wrap():
 
 
 def source():
-    """The engine text, the same on both cores. -> (text with macros expanded, ysyms)"""
+    """The engine text, the same on both cores (the card form's own engine and wrapper switches, hwprobe_image.source,
+    with the base form's wrapper). -> (text with macros expanded, ysyms)"""
     with _moved():
         d = H.PAYLOAD['A']
         xb = d['xrun1'][0][0] + 0x1c - d['xd']
         assert xb == H.PAYLOAD['B']['xrun1'][0][0] + 0x1c - H.PAYLOAD['B']['xd'], 'the X block differs between the cores'
-    assert xb - 0x3c == X_LO, f'the X block {xb:x} is not the claim\'s'
-    eng = (ROOT / 'tools/ot303/ot303_engine.asm').read_text()
-    lay = dict(XD=0, NXD=0, CONT=0, RAWP=1)
-    text = asm_macros.layout(eng, XB=xb, YS=H.YS, LT=H.LT, TH=H.TH) + asm_macros.layout(_wrap(), **lay)
+        assert xb - 0x3c == X_LO, f'the X block {xb:x} is not the claim\'s'
+        text, ysyms = H.source('A', host=True, wrap=_wrap(), lay=dict(XD=0, NXD=0, CONT=0, RAWP=1))
     text = _one(text, '\not303:\n', '\n        bra     sg_entry                        ; a chain member is entered at its '
                 'word 0\not303:\n', 'the engine\'s first label')
-    return asm_macros.expand(text), asm_macros.yspace(eng)
+    return asm_macros.expand(text), ysyms
 
 
 def claims(tag):
@@ -111,6 +112,14 @@ def claims(tag):
         elif v:
             raise ValueError(f'payload {tag}: X:{a:x} = {v:x} is outside run 1')
     x[RAWF - X_LO] = card['rawp']
+    # the tables are complete from the start: the base writes the Y claim's initial words (the whole Y image) with the X
+    # claim's at every placement, so the voice starts at once and the ColdFire sends no chunks (cf/record.c)
+    s = card['syms']
+    for name, v in (('D_STG', 2), ('D_EXP', s['YEND'])):
+        a = s['XM'] + s[name] - X_LO
+        if not 0 <= a < X_N or x[a] != (s['YBEG'] if name == 'D_EXP' else 0):
+            raise ValueError(f'payload {tag}: {name} is not the card form\'s initial word')
+        x[a] = v
     y = [v & 0xffffff for v in card['y']]          # yimage: YBEG ($7a5, TH) .. YEND
     if card['syms']['YBEG'] != Y_LO or len(y) != Y_N:
         raise ValueError(f'payload {tag}: the Y image is not exactly the Y claim')

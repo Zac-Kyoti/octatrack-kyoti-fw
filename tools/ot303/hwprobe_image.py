@@ -300,7 +300,9 @@ def twin_constants(host=False):
     return out
 
 
-def source(tag, host=False):
+def source(tag, host=False, wrap=None, lay=None):
+    """`wrap`, `lay`: the wrapper's text and layout instead of host.asm's / the payload's (tools/ot303/base_engine.py, the
+    Modwerk-base form); the card builds pass neither"""
     d = PAYLOAD[tag]
     xd = d['xd']
     xb = d['xrun1'][0][0] + 0x1c - xd
@@ -316,7 +318,8 @@ def source(tag, host=False):
         eng = re.sub(r'^(SOFTATK|ODRIVE|GLIDE)(\s+)macro\n.*?^\s+endm\n', r'\1\2macro\n        endm\n', eng, flags=re.M | re.S)
         eng = re.sub(r'^(MLIN)(\s+)macro\n.*?^\s+endm\n', 'MLIN macro\n' + ''.join(f'        move    #>$ffffff,m{i}\n' for i in range(8))
                      + '        endm\n', eng, flags=re.M | re.S)
-    wrap = (ROOT / 'tools/ot303' / ('host.asm' if host else 'hwprobe.asm')).read_text()
+    if wrap is None:
+        wrap = (ROOT / 'tools/ot303' / ('host.asm' if host else 'hwprobe.asm')).read_text()
     if LITE:                            # the lite engine's X walker starts with M_AMP, K8; its Y walker with AMP2
         for name, old, new in (('N_MAMP', '$34', '$40'), ('N_K8', '$33', '$3f'), ('E_AMP2', '8', '$10')):
             wrap, n = re.subn(rf'^({name}\s+equ\s+){re.escape(old)}\b', rf'\g<1>{new}', wrap, flags=re.M)
@@ -328,7 +331,7 @@ def source(tag, host=False):
             assert n == 1, name
     if not d['rawp']:                   # host.asm's raw-path test is payload A's alone
         wrap = re.sub(r'^(RAWCHK)(\s+)macro\n.*?^\s+endm\n', r'\1\2macro\n        endm\n', wrap, flags=re.M | re.S)
-    lay = dict(XD=xd, NXD=(-xd) & 0xffffff, CONT=d['cont'], RAWP=d['rawp'])
+    lay = dict(XD=xd, NXD=(-xd) & 0xffffff, CONT=d['cont'], RAWP=d['rawp']) if lay is None else lay
     if not host:
         lay['R2'] = d['xrun2'][0][0]
     if LITE:                            # the square's clamps as immediates (twin constants)

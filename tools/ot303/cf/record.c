@@ -102,7 +102,7 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
 #endif
     struct ot_note n;
     if (ev & OT_EV_NOTE) {
-        ot_params_note(k, &n);
+        ot_params_note_memo(k, &n, &v->m);
 #if defined(OT303_LITE) || defined(OT303_MIXED)
         if (LITE_REC && gl < OT_GL_HELD && n.inc_t > 0) {
             const uint32_t cyc = ((1u << 22) + (uint32_t)n.inc_t - 1u) / (uint32_t)n.inc_t;
@@ -120,15 +120,15 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     (void)pitch;
     v->cut_q8 = cut_q8; v->env_q8 = env_q8;
     if (!same) {
-        ot_params_cont_q8(k, cut_q8, env_q8, &v->c);
+        ot_params_cont_memo(k, cut_q8, env_q8, &v->c, &v->m);
 #if defined(OT303_LITE) || defined(OT303_MIXED) || defined(OT303_R4F)
-        if (R4_REC) ot_params_lite_pitch(k, k_in[OT_RES], &v->c, LITE_REC);   /* (round 4: the words that follow the note) */
+        if (R4_REC) ot_params_lite_pitch_memo(k, k_in[OT_RES], &v->c, LITE_REC, &v->m);   /* (round 4: the words that follow the note) */
 #endif
         if (!v->have) { v->rs = v->c.rs; v->bg = v->c.bg; v->ag_8 = v->c.ag_8; v->sc = v->c.sc; }
         v->have = 1;
     }
 #if defined(OT303_LITE) || defined(OT303_MIXED) || defined(OT303_R4F)
-    else if (R4_REC && pitch) ot_params_lite_pitch(k, k_in[OT_RES], &v->c, LITE_REC);
+    else if (R4_REC && pitch) ot_params_lite_pitch_memo(k, k_in[OT_RES], &v->c, LITE_REC, &v->m);
 #endif
     const struct ot_cont *c = &v->c;
     /* MT20: RES steps (and locks) ease in instead of jumping at the frame: each word moves 1/6 of
@@ -214,6 +214,13 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     } else {
         for (unsigned i = 0; i < 11; ++i) rec[16 + i] = 0;
     }
+#ifdef OT303_BASE_RUNTIME
+    /* the Modwerk-base form: the base writes the Y claim's initial words (the whole Y image) and the X claim's at every
+     * placement, and the X claim's say the tables are complete (tools/ot303/base_engine.py), so the DSP never reads a
+     * chunk here: none is sent (the copy cost ~3 % of a frame, every frame, on an MKI) */
+    rec[27] = 0;
+    rec[28] = 0;
+#else
 #ifdef OT303_MIXED
     const uint32_t ylen = ot_lite_now ? ot_ylen_l : ot_ylen, ybeg = ot_lite_now ? ot_ybeg_l : ot_ybeg;
     const uint32_t *ytab = ot_lite_now ? ot_ytab_pk_l : ot_ytab_pk;
@@ -231,4 +238,5 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     for (uint32_t i = cnt; i; --i) *dst++ = *src++;
     for (uint32_t i = OT_CHUNK - cnt; i; --i) *dst++ = 0;
     v->chunk = off + cnt >= ylen ? 0 : v->chunk + 1;
+#endif
 }

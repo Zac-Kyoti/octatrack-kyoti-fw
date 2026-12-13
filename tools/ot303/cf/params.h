@@ -46,6 +46,22 @@ void ot_params_note(const uint8_t k[12], struct ot_note *n);
 /* round 4 (OT303_LITE / OT303_MIXED / OT303_R4F, WIP): the words that follow the note, from c's (params.c); lite: the
  * lite voice's (its square's slope too) */
 void ot_params_lite_pitch(const uint8_t k[12], unsigned res_knob, struct ot_cont *c, unsigned lite);
+/* The same words, for the ColdFire's frame path (record.c): each group of words that does not follow CUT / ENV is kept in
+ * m with the knobs it was made from and made again only when one of them changes (a key is its knobs + 1; 0: none, so
+ * a zeroed memo makes everything). A CUT or ENV move (an LFO, a sweep) then makes only the words that follow them.
+ * Every word as ot_params_cont_q8 / ot_params_lite_pitch make it, bit for bit. */
+struct ot_memo {
+    uint32_t k_cs, k_res, k_rc1, k_wave, k_pitch, k_pw, k_inc, k_note[2];
+    ot_w cs, rc1b, rc1, w1, w2, w3;          /* SLID; RES (soft attack); WAVE (the oscillator words) */
+    int64_t rs0, ringd;                      /* the tapered RES: the resonance before the ring law, its ring amount */
+    ot_w pw1, pw2, pw3, tpost, sq, rc1p;     /* PTCH x RES x WAVE (x TUNE): ot_params_lite_pitch's words */
+    int64_t b;
+    ot_w inc;                                /* PTCH x TUNE: the oscillator's increment */
+    struct ot_note note[2];                  /* a note's words (its inc_t from inc): [0] DEC, [1] the accent (a line has both) */
+};
+void ot_params_cont_memo(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c, struct ot_memo *m);
+void ot_params_note_memo(const uint8_t k[12], struct ot_note *n, struct ot_memo *m);
+void ot_params_lite_pitch_memo(const uint8_t k[12], unsigned res_knob, struct ot_cont *c, unsigned lite, struct ot_memo *m);
 /* the note PTCH plays: MIDI 12 (C0) + PTCH, the knob 0..96 (C0 .. C8, a semitone a value; MT13, the
  * user's choice); a larger value (a CC, an old project) plays C8.
  * The lite voice (2026-12-11, the author): the knob ends at C6 (0..72, still a semitone a value), and a larger value

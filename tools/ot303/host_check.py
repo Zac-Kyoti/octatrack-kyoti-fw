@@ -64,9 +64,10 @@ def main():
             b = H.build(tag, host=True)
         d = OUT / tag
         d.mkdir(exist_ok=True)
-        (d / 'base.txt').unlink(missing_ok=True)
+        (d / 'base.txt').unlink(missing_ok=True); (d / 'y.txt').unlink(missing_ok=True)
         if os.environ.get('OT303_BASE'):
             (d / 'base.txt').write_text('1\n')
+            (d / 'y.txt').write_text(''.join(f'{a:x} {v:x}\n' for a, v in sorted(b['y'].items())))   # the Y claim
         (d / 'p1.bin').write_bytes(w24(b['words'])); (d / 'p1.org').write_text(f'{b["org"]:x}\n')
         (d / 'cont.txt').write_text(f'{b["cont"]:x}\n'); (d / 'rawp.txt').write_text(f'{b["rawp"]:x}\n')
         (d / 'kp.txt').write_text(''.join(f'{f!r} {m!r}\n' for f, m in (H.KP_PTS or [])))

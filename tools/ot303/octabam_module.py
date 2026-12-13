@@ -189,6 +189,8 @@ def absolute(lines, here, every):
 def runtime_source(defines=()):
     """the runtime as one unit; `defines` (e.g. ("OT303_BASE_RUNTIME",)) go to every C unit: base_engine.py's form"""
     hwprobe_image.write_ytab(WORK / "ytab.c")
+    # the Modwerk-base form sends no table chunks (cf/record.c): no copy of the Y image in its unit
+    C_UNITS = tuple(u for u in globals()["C_UNITS"] if not (u == "ytab" and "OT303_BASE_RUNTIME" in defines))
     pieces, aligns = {}, {}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
