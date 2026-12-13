@@ -129,8 +129,8 @@ The base-width filter isolates the key — a kick's fundamental, for example, wi
 cutting the sub-sonic rumble below it — which reduces distortion and keeps the compression
 smooth at short attack and release settings. The two knobs cannot cross.
 
-In the KYOTI images, **PERSONALIZE → MUTED SC KEY DUCKS** decides what a muted `KEY` track does.
-Ticked (the default), it keeps driving the compression. Cleared, a `KEY` track you mute, or one
+In the KYOTI images, **PERSONALIZE → MUTED SC KEY** decides what a muted `KEY` track does.
+`ACTIVE` (the default), it keeps driving the compression. `INACTIVE`, a `KEY` track you mute, or one
 cut by another track's solo, stops the ducking: the key fades out within about 50 ms and comes
 back when you unmute. This image has no such setting: a muted `KEY` track always ducks.
 

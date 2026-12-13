@@ -42559,3 +42559,20 @@ byte-identical to the tested 8c9108c). Next: octabam re-pin to d93fe9b, PR, note
   project round trip, by ear the same as KYOTI V1.9BC.
 - The module's README / manifest docstring now say so (and V1.9BC for the lite-voice load test). Next: the octabam
   pin PR (BP upstream -> this commit; wrapper README, usage page, THIRD_PARTY row, Evidence OCTABAM46).
+
+## 2026-12-12 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — PERSONALIZE row back to MUTED SC KEY = ACTIVE / INACTIVE
+
+The author changed their mind (KYOTI only): the row is "MUTED SC KEY" with ACTIVE / INACTIVE text again, as
+first designed on 2026-12-09 (ACTIVE = a muted KEY track still ducks, the default). The stored word is unchanged
+(only exactly 1 = INACTIVE), so a setting saved under the checkbox carries over. Getter returns the string
+pointer in d0 (as MUTE MODE's); setter: index 0 ACTIVE, 1 INACTIVE = the word, [YES] wraps, LEFT/RIGHT clamp.
+- Not affected: standalone SC (no row; rebuilt = FINAL 33117ec6), octabam (BRAIN MUTE STOPS; tools/sc_mutekey.s
+  left untouched, its one comment saying "DUCKS empty" can follow at the next octabam change; the octabam
+  README's cross-reference to KYOTI's row name likewise), Modwerk (no MUTED SC KEY).
+- patch_sidechain grows 4 B in KYOTI: ui_switch, patch_trigscale and patch_mutemode_dt move +4 in the cave
+  (every reference updated by the composer), as BC_SCMK5's +8 did.
+- emu_sc_mutekey.py (getter/setter as text, 10 setter cases): ALL GOOD on V1.9, V1.9C, V1.9BC; emu_sc_mon_cf
+  ALL GOOD on V1.9BC (unit base 0x400d74a0, out/mkunit ELF).
+- WIP images (KYOTI_ALLOW_WIP=1, final names; NOT flashed): out/KYOTI/OCTATRACK_KYOTI_V1.9.bin d2a55587...,
+  V1.9C 436e77db..., V1.9BC 42a35098... (mainos 59ddd752 / 3d027d92 / 30e497c4). Not pushed: promotion after the
+  author's unit check re-pins all three.

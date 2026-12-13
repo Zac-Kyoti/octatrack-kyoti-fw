@@ -6,12 +6,12 @@ from a KYOTI image under Unicorn (cfv4e) against voice-record fixtures.
 
 sc_mutekey is entered as the frame builder's detour at 0x4000d0e4 would enter it; the stock record
 writer it replays (0x40004bd4) is stubbed, and the run stops at its return address 0x4000d0ea.
-Checked: the setting (only exactly 1 = DUCKS empty), mute and solo (stock's rule: not soloed and muted,
+Checked: the setting (only exactly 1 = INACTIVE), mute and solo (stock's rule: not soloed and muted,
 or any solo), FX1 and FX2, both pings, KEY OFF / out of range, other effects, the KGN byte written as
 exactly 0x80 (not OR'd), registers and stack intact, and the row's getter/setter (both copies of the
 setting written).
 
-usage: tools/emu_sc_mutekey.py [out/KYOTI/mainos_kyoti_v1.8bc.bin [its _map.json]]"""
+usage: tools/emu_sc_mutekey.py [out/KYOTI/mainos_kyoti_v1.9bc.bin [its _map.json]]"""
 import json, pathlib, struct, sys
 from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_CODE
 from unicorn.m68k_const import (UC_M68K_REG_A7, UC_M68K_REG_PC, UC_CPU_M68K_CFV4E,
@@ -19,7 +19,7 @@ from unicorn.m68k_const import (UC_M68K_REG_A7, UC_M68K_REG_PC, UC_CPU_M68K_CFV4
                                 UC_M68K_REG_D4, UC_M68K_REG_A0, UC_M68K_REG_A1)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-img_path = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "out/KYOTI/mainos_kyoti_v1.8bc.bin")
+img_path = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "out/KYOTI/mainos_kyoti_v1.9bc.bin")
 map_path = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else
                         str(img_path).replace("mainos_", "").replace(".bin", "_map.json"))
 img = img_path.read_bytes()
@@ -100,29 +100,29 @@ print("sc_mutekey (the frame hook):")
 # T2 FX2 COMPRESSOR keyed from T1 (KEY 1), KGN 64; T3 FX1 COMPRESSOR keyed from T3 (KEY 3), KGN 100
 S = ((1, 2, COMP, 1, 64), (2, 1, COMP, 3, 100))
 r = frame(0, mute=0b1, slots=S)
-check("DUCKS ticked (0), T1 muted: records untouched", r["after"] == r["before"])
+check("ACTIVE (0), T1 muted: records untouched", r["after"] == r["before"])
 check("returns to 0x4000d0ea, stock writer called once, sp and registers intact",
       r["pc"] == BACK and r["calls"] == 1 and r["sp"] == r["sp0"] and r["regs"] == r["want_regs"])
 r = frame(1, mute=0b1, slots=S)
-check("DUCKS empty (1), T1 muted: T2's KGN (KEY T1) = 0x80, T3's (KEY T3) kept", r["kgn"] == [0x80, 100], r["kgn"])
+check("INACTIVE (1), T1 muted: T2's KGN (KEY T1) = 0x80, T3's (KEY T3) kept", r["kgn"] == [0x80, 100], r["kgn"])
 diff = [i for i in range(0x400) if r["after"][i] != r["before"][i]]
 check("... and nothing else in either ping's records changes", diff == [rec(0, 1) - RECORDS + 51], diff)
 check("... registers d0-d4/a0/a1 and sp intact", r["regs"] == r["want_regs"] and r["sp"] == r["sp0"])
 r = frame(1, mute=0, slots=S)
-check("empty, nothing muted: untouched", r["after"] == r["before"])
+check("INACTIVE, nothing muted: untouched", r["after"] == r["before"])
 r = frame(1, mute=0b100, slots=S)
-check("empty, T3 muted: T3-keyed FX1 slot = 0x80, T1-keyed kept", r["kgn"] == [64, 0x80], r["kgn"])
+check("INACTIVE, T3 muted: T3-keyed FX1 slot = 0x80, T1-keyed kept", r["kgn"] == [64, 0x80], r["kgn"])
 r = frame(1, solo=0b100, slots=S)
-check("empty, T3 soloed: T1 is cut -> its key 0x80; T3's key kept", r["kgn"] == [0x80, 100], r["kgn"])
+check("INACTIVE, T3 soloed: T1 is cut -> its key 0x80; T3's key kept", r["kgn"] == [0x80, 100], r["kgn"])
 r = frame(1, mute=0b1, solo=0b1, slots=S)
-check("empty, T1 muted AND soloed: T1's key kept (a soloed track plays, stock 0x40004db8); "
+check("INACTIVE, T1 muted AND soloed: T1's key kept (a soloed track plays, stock 0x40004db8); "
       "T3 cut by the solo -> 0x80", r["kgn"] == [64, 0x80], r["kgn"])
 r = frame(1, mute=0b1, ping=1, slots=S)
 check("ping 1: writes ping 1's record only", r["kgn"] == [0x80, 100] and
       r["after"][:0x200] == r["before"][:0x200])
 r = frame(1, mute=0xff, slots=((0, 1, COMP, 0, 64), (1, 2, COMP, 9, 64), (2, 1, DELAY, 1, 64),
                                 (3, 2, COMP, 0x7f, 64)))
-check("empty, all muted: KEY OFF, KEY 9, KEY 127 and a DELAY slot untouched",
+check("INACTIVE, all muted: KEY OFF, KEY 9, KEY 127 and a DELAY slot untouched",
       r["after"] == r["before"], r["kgn"])
 r = frame(1, mute=0b1, slots=((1, 2, COMP, 1, 0x7f),))
 check("KGN 127 -> exactly 0x80 (written, not OR'd)", r["kgn"] == [0x80], r["kgn"])
@@ -130,7 +130,7 @@ r = frame(1, mute=0b10000000, slots=((0, 1, COMP, 8, 5), (7, 2, COMP, 8, 6)))
 check("T8 muted: KEY T8 on T1 FX1 and on T8 FX2 (the master) -> 0x80", r["kgn"] == [0x80, 0x80], r["kgn"])
 for mode in (2, 0xff, 0xffffffff, 0x100):
     r = frame(mode, mute=0b1, slots=S)
-    check(f"setting {mode:#x} (not exactly 1) = ticked: untouched", r["after"] == r["before"])
+    check(f"setting {mode:#x} (not exactly 1) = ACTIVE: untouched", r["after"] == r["before"])
 
 
 def call(entry, args, mode=None):
@@ -156,21 +156,15 @@ def cstr(a):
 
 
 print("\nthe PERSONALIZE row:")
-check(f"label: {cstr(sym['lbl_sckey'])!r}", cstr(sym["lbl_sckey"]) == "MUTED SC KEY DUCKS")
-# ticked / empty as stock's PREVIEW WITHOUT FX getter (0x40068d38) draws a SET / clear value:
-# move.l #<shown when set>,d0; tst.l 0x800000b0; bne.s rts; move.l #<shown when clear>,d0; rts
-g = img[0x40068d38 - BASE:0x40068d38 - BASE + 20]
-assert g[0:2] == b"\x20\x3c" and g[6:8] == b"\x4a\xb9" and g[12:13] == b"\x66" and g[14:16] == b"\x20\x3c", g.hex()
-CHK_ON, CHK_OFF = struct.unpack(">I", g[2:6])[0], struct.unpack(">I", g[16:20])[0]
-check(f"stock checkbox: set -> {CHK_ON:#x}, clear -> {CHK_OFF:#x} (from PREVIEW WITHOUT FX's getter)",
-      (CHK_ON, CHK_OFF) == (0x400b5e90, 0x400b5e8e))
-for mode, want in ((0, CHK_ON), (1, CHK_OFF), (2, CHK_ON), (0xffffffff, CHK_ON)):
+check(f"label: {cstr(sym['lbl_sckey'])!r}", cstr(sym["lbl_sckey"]) == "MUTED SC KEY")
+# ACTIVE / INACTIVE as text, as MUTE MODE's getter: the right-hand column gets a string pointer in d0
+for mode, want in ((0, "ACTIVE"), (1, "INACTIVE"), (2, "ACTIVE"), (0xffffffff, "ACTIVE")):
     d0, _, _ = call(sym["get_sckey"], [], mode)
-    check(f"getter, setting {mode:#x} -> {'ticked' if want == CHK_ON else 'empty'}", d0 == want, hex(d0))
-# (word, delta, wrap, word after): tick = word != 1, + delta like stock's checkbox rows, word = 1 - tick
-for mode, delta, wrap, want in ((0, 1, 1, 1), (1, 1, 1, 0), (0, 1, 0, 0), (1, 1, 0, 0), (1, -1, 0, 1),
-                                (0, -1, 0, 1), (0, -1, 1, 1), (1, -1, 1, 0), (7, 1, 1, 1),
-                                (0xffffffff, 1, 0, 0)):
+    check(f"getter, setting {mode:#x} -> {want}", cstr(d0) == want, hex(d0))
+# (word, delta, wrap, word after): index 0 ACTIVE, 1 INACTIVE = the word; [YES] wraps, LEFT/RIGHT clamp
+for mode, delta, wrap, want in ((0, 1, 1, 1), (1, 1, 1, 0), (0, 1, 0, 1), (1, 1, 0, 1), (1, -1, 0, 0),
+                                (0, -1, 0, 0), (0, -1, 1, 1), (1, -1, 1, 0), (7, 1, 1, 1),
+                                (0xffffffff, 1, 0, 1)):
     _, m, sh = call(sym["set_sckey"], [delta, wrap], mode)
     check(f"setter: setting {mode:#x}, delta {delta:+d}, wrap {wrap} -> {want} (runtime and shadow)",
           m == want and sh == want, f"runtime {m:#x} shadow {sh:#x}")
@@ -274,7 +268,7 @@ norm([(1, 2, COMP, [0, 2, 3, 64, 0, 127])], ids=0); c1 = NCOUNT[0]
 print(f"  sc_norm, one keyed COMPRESSOR (store only): {c1}")
 for mode, mute in ((0, 0b1), (1, 0), (1, 0b1)):
     r = frame(mode, mute=mute, slots=S)
-    print(f"  sc_mutekey, {'empty ' if mode == 1 else 'ticked'} mute {mute:#04x}: {r['n']}")
+    print(f"  sc_mutekey, {'INACTIVE' if mode == 1 else 'ACTIVE  '} mute {mute:#04x}: {r['n']}")
 
 print("\nALL GOOD" if not bad else f"\nFAIL -- {bad}")
 sys.exit(1 if bad else 0)
