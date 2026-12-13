@@ -142,6 +142,11 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-13, MUTED SC KEY = ACTIVE / INACTIVE (the author's word, after the V1.9BC image passed on
+  the unit):** KYOTI V1.9, V1.9C and V1.9BC. KYOTI's PERSONALIZE row is `MUTED SC KEY` again, `ACTIVE` (default: a
+  muted KEY track still ducks) / `INACTIVE` (it stops on mute or solo-cut), in place of the `MUTED SC KEY DUCKS`
+  checkbox; the stored setting is unchanged. What was confirmed on the unit (an MKI, V1.9BC): the row, both values and
+  their behaviour. The standalone SIDECHAIN_COMPRESSOR, octabam and Modwerk forms are unchanged.
 - **PROMOTED FINAL 2026-12-10, SIDECHAIN_COMPRESSOR idle gate, MON only-3, MUTED SC KEY DUCKS (the author's word,
   after `BC_SCMK5` and `C_SCMK5` passed on the unit):** SIDECHAIN_COMPRESSOR, KYOTI V1.9 and V1.9C (V1.9BC is
   re-pinned with the next BLACKPYRAMIDS_303 promotion). The key tap and MON commit idle while no COMPRESSOR is keyed;

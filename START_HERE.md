@@ -169,6 +169,11 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   the name lives in the container). V1.8C / V1.8BC became V1.9C / V1.9BC the same day (above); the V1.8BC release (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
   `ref/blackpyramids-303-2026-12-05`. The Modwerk form (`base_engine.py`) is pinned to the 4× voice. Next: the octabam
   form (regenerated module, test image on the unit, then the pin PR). NOTES 2026-12-11 (`bp-opt`).
+- **2026-12-13: KYOTI's MUTED SC KEY row back to ACTIVE / INACTIVE, PROMOTED FINAL** (the author's word after V1.9BC
+  passed on the unit). Re-pinned (mainos): V1.9 `59ddd752…`, V1.9C `3d027d92…`, V1.9BC `30e497c4…` (V1.9BC is re-pinned
+  with it, the BP lite voice included). Standalone SC (`33117ec6…`), VARISPEED_EMUS and MUTE_MODES rebuilt = their
+  finals. octabam's `tools/sc_mutekey.s` comment and its README's cross-reference still say `DUCKS`: fix at the next
+  octabam change. NOTES 2026-12-12 (`sc-mon3`).
 - **2026-12-10: SIDECHAIN_COMPRESSOR idle gate + MON only-3 + sc_norm KEY-8 reset + MUTED SC KEY DUCKS PROMOTED FINAL**
   (the author's word, after `BC_SCMK5` and `C_SCMK5` passed on the unit). Re-pinned (mainos): SC unit `cb6ab51a…` /
   image `33117ec6…`, V1.9 `ca522069…`, V1.9C `429093f2…`. **V1.9BC NOT re-pinned** (the author: it goes with the next

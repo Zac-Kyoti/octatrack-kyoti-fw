@@ -42576,3 +42576,6 @@ pointer in d0 (as MUTE MODE's); setter: index 0 ACTIVE, 1 INACTIVE = the word, [
 - WIP images (KYOTI_ALLOW_WIP=1, final names; NOT flashed): out/KYOTI/OCTATRACK_KYOTI_V1.9.bin d2a55587...,
   V1.9C 436e77db..., V1.9BC 42a35098... (mainos 59ddd752 / 3d027d92 / 30e497c4). Not pushed: promotion after the
   author's unit check re-pins all three.
+- 2026-12-13: the author flashed V1.9BC (42a35098...): working. PROMOTED FINAL: V1.9 59ddd752, V1.9C 3d027d92, V1.9BC
+  30e497c4 (mainos) re-pinned; all three rebuild as FINAL without the WIP switch; standalone SC, VARISPEED_EMUS and
+  MUTE_MODES rebuild = their finals.
