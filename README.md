@@ -225,8 +225,8 @@ across, the first note's GATE) confirmed in the octabam form; choosing it in the
 and switching a track away from it (no stray sample) confirmed in KYOTI V1.9BC test images and in the octabam
 form. The octabam form with this voice flashed December 12, 2026: all tests passed (both cores, the one-per-core
 refusal, PTCH C0–C6, very short notes, click-free starts, a cued Part switch, a tie across the pattern end, a
-project round trip). Loading a project saved with two on a core not tried on the unit. This image not flashed
-as such.\
+project round trip). Loading a project saved with two on a core not tried on the unit. This image flashed
+December 13, 2026: no issues.\
 **Final build:** [`tools/build_blackpyramids_303.py`](tools/build_blackpyramids_303.py) →
 `out/BLACKPYRAMIDS_303/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303`
 

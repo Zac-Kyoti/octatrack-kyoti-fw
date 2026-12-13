@@ -42628,3 +42628,10 @@ not clear it): play a few seconds after the reset, inside the trial.
 
 Status: WIP — BLACKPYRAMIDS_303 standalone and KYOTI V1.9BC rebuild with a new runtime (not flashed; re-promotion on the
 author's word); octabam #1422 re-pinned to this commit; Modwerk #2495 numbers posted.
+
+## 2026-12-13 (`bp-mw-lite`, BLACKPYRAMIDS_303) — standalone PROMOTED FINAL with the per-knob-group ColdFire runtime
+
+The author flashed the standalone (bin `614f6615…`) and KYOTI V1.9BC (bin `a8c8ff40…`, built before the rebase onto the
+MUTED SC KEY promotion), "no issues", and said promote. Pinned: BP unit `15bfdb2a…`, image (feature_image)
+`e8afa22d…` (= the flashed bin). KYOTI V1.9BC NOT re-pinned: main builds `7b36a8fc…` (bin `d3d2ea11…`) = this runtime
++ MUTED SC KEY, an image not yet on the unit; it stays WIP until flashed (pin still `30e497c4…`).
