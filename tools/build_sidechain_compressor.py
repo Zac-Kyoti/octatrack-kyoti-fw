@@ -62,6 +62,10 @@ CF_PATCHES = [
     ("patch_sidechain", kyoti_place.at("patch_sidechain", 0x400d7000), [
         (0x4000cae8, "sc_norm", "47f980000a50", 6, "jsr"),   # frame builder's copier
         (0x40003d1c, "sc_norm", "47f980000a50", 6, "jsr"),   # its twin
+        # sc_key127 (2026-12-13): the Part validator's "too high" store for the slot SIDE-CHAIN
+        # reads as KEY; a stock COMPRESSOR's 127 resets the side-chain there instead of becoming T8.
+        (0x400028ea, "sc_key127_fx1", "200153801940000c5282", 10, "jsr"),
+        (0x4000295a, "sc_key127_fx2", "20015380194000125282", 10, "jsr"),
     ] + ([(0x4000d0e4, "sc_mutekey", "4eb940004bd4", 6, "jmp")] if MUTEKEY else [])),
     # the panel drawings shared with VARISPEED: KEY's rotary switch, KWID's link clip. None =
     # 0x400d7300, or just after patch_sidechain if that has grown past it (MUTED SC KEY, sized
@@ -395,6 +399,10 @@ def main():
             print(f"    0x{site:08x} -> {name}:{sym} 0x{s[sym]:08x}")
     if max(b for _, b in spans) > CF_FREE_END:
         sys.exit("CF cave past free zone")
+    # sc_key127 tells COMPRESSOR by the validator's page-2 descriptor pointer (patch_sidechain.s COMP_P2DESC).
+    for tab in (0x400d5f58, 0x400d5fdc):
+        d = int.from_bytes(img[o(tab + 4 * 0x18):o(tab + 4 * 0x18) + 4], "big") + 8
+        assert d == 0x400d5a8a, f"COMPRESSOR's descriptor via 0x{tab:08x} is 0x{d - 8:08x}, not 0x400d5a82"
     fmt_sym = {**syms["patch_sidechain"], **syms["ui_switch"]}
 
     # ---------------- ColdFire: COMPRESSOR descriptor (KEY/KFLT/KGAIN/MON) ----

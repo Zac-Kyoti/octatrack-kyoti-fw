@@ -219,10 +219,12 @@ print("\nsc_norm (every SC build):")
 OFF = [0, 2, 0, 64, 0, 127]                        # RMS kept (0 here); the side-chain's defaults
 for blk, want, why in (
         ([0, 1, 127, 0, 0, 0], OFF, "stock's own 1/127/0/0/0 (KEY > 8)"),
-        ([0, 1, 8, 0, 0, 0], OFF, "stock's, KEY pulled to 8 by the load (OT DEMO Part 2 T1 FX2)"),
-        ([0, 2, 8, 0, 0, 0], OFF, "the same, saved after MON was fixed"),
-        ([0, 3, 8, 0, 0, 0], OFF, "the same with MON ON (Andrey's silent master)"),
-        ([1, 2, 8, 0, 0, 0], [1] + OFF[1:], "RMS 1 is kept"),
+        ([1, 1, 127, 0, 0, 0], [1] + OFF[1:], "RMS 1 is kept"),
+        # 2026-12-13: stock's 127 is reset at load (sc_key127, tools/emu_sc_key127.py), so KEY T8 with
+        # KGN -64 / KBAS OFF / KWID 0.5 is the user's own and kept; only a stale MON is set OFF.
+        ([0, 1, 8, 0, 0, 0], [0, 2, 8, 0, 0, 0], "KEY T8, KGN -64, KBAS OFF, KWID 0.5, MON 1: only MON -> OFF"),
+        ([0, 2, 8, 0, 0, 0], [0, 2, 8, 0, 0, 0], "KEY T8, KGN -64, KBAS OFF, KWID 0.5 by hand: kept"),
+        ([0, 3, 8, 0, 0, 0], [0, 3, 8, 0, 0, 0], "the same with MON ON: kept"),
         ([0, 2, 8, 1, 0, 0], [0, 2, 8, 1, 0, 0], "KEY T8, KGN 1: the user's"),
         ([0, 2, 8, 0, 1, 0], [0, 2, 8, 0, 1, 0], "KEY T8, KBAS 20 Hz: the user's"),
         ([0, 2, 8, 0, 0, 1], [0, 2, 8, 0, 0, 1], "KEY T8, KWID 1: the user's"),
@@ -233,10 +235,10 @@ for blk, want, why in (
     (s,), (l,), spok = norm([(1, 2, COMP, blk)], [(1, 2, COMP, blk)])
     check(f"{why}: store {s == want and 'ok' or s}, lane {l == want and 'ok' or l}",
           s == want and l == want and spok, f"want {want}")
-(s1, s2), (l1,), _ = norm([(2, 1, COMP, [0, 1, 8, 0, 0, 0]), (3, 2, DELAY, [0, 1, 8, 0, 0, 0])],
-                          [(4, 1, DELAY, [0, 1, 8, 0, 0, 0])])
+(s1, s2), (l1,), _ = norm([(2, 1, COMP, [0, 1, 127, 0, 0, 0]), (3, 2, DELAY, [0, 1, 127, 0, 0, 0])],
+                          [(4, 1, DELAY, [0, 1, 127, 0, 0, 0])])
 check("FX1 COMPRESSOR reset; a DELAY's identical bytes (store and lane) untouched",
-      s1 == OFF and s2 == [0, 1, 8, 0, 0, 0] and l1 == [0, 1, 8, 0, 0, 0], f"{s1} {s2} {l1}")
+      s1 == OFF and s2 == [0, 1, 127, 0, 0, 0] and l1 == [0, 1, 127, 0, 0, 0], f"{s1} {s2} {l1}")
 
 # the quick test (2026-12-09 trim): every one of the 32 FX id positions, every part alignment, is
 # found; ids around and between that are not COMPRESSOR change nothing

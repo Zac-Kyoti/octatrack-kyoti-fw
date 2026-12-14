@@ -42641,3 +42641,28 @@ MUTED SC KEY promotion), "no issues", and said promote. Pinned: BP unit `15bfdb2
 The author flashed main's V1.9BC (bin `d3d2ea11…`, mainos `7b36a8fc…`: the MUTED SC KEY promotion + BLACKPYRAMIDS_303's
 per-knob-group ColdFire runtime) and said promote. Pinned `7b36a8fc…` (was `30e497c4…`). V1.9, V1.9C and the CLYPS
 image carry no BLACKPYRAMIDS_303 code and keep their pins.
+
+## 2026-12-13 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — sc_key127: a stock COMPRESSOR's KEY 127 is reset at load, not guessed every frame
+
+- **The false alarm, on the author's MKI (KYOTI V1.9BC 0780c59, d3d2ea11…):** KGN −64, KBAS OFF, KWID 0.5, then KEY turned to T8:
+  KEY snaps to OFF and KGN to 64 (sc_norm's 2026-12-09 KEY-8 rule, every frame). The docs' "KGN 0 / KWID 0" are raw
+  bytes: on screen KGN 0 = "−64" (bipolar about 64), KWID 0 = "0.5" (OFF = 127, the knob's other end).
+- **Where KEY 127 becomes 8 (located):** stock's Part validator 0x40002318 (every Part load) clamps each page slot to
+  [min, min + count); SIDE-CHAIN's KEY slot has count 9, so 127 -> 8. Unicorn on the validator alone
+  (out/key127/probe_validator.py): FX1's KEY written at 0x400028ee, FX2's at 0x4000295e, each the "too high" store
+  `move.l d1,d0 / subq.l #1,d0 / move.b d0,(12|18,a4) / addq.l #1,d2` (10 B at 0x400028ea / 0x4000295a). The slot's
+  page-2 descriptor is the validator's sp@64 (FX1) / sp@56 (FX2): COMPRESSOR's = 0x400d5a8a (tables 0x400d5f58 /
+  0x400d5fdc [0x18] + 8). BLACKPYRAMIDS_303 jmps the validator's entry to ot_validate (DRAM) and returns into the same
+  stock body, so the sites are the same in every form.
+- **Fix:** both stores jsr'd to sc_key127_fx1/_fx2 (patch_sidechain.s): a COMPRESSOR -> sn_reset (MON OFF, KEY OFF,
+  KGN 64, KBAS OFF, KWID OFF; RMS kept); any other effect -> stock's clamp. sn_fix drops the KEY-8 rule (KEY > 8 and the
+  MON rule stay). Builder asserts the stock bytes and the descriptor pointer via both tables.
+- **Tests:** tools/emu_sc_key127.py (validator from 0x40002320, entry's two instructions done by the test): stock
+  1/127/0/0/0 in FX1 and FX2 reset, KEY 127 with SC-era bytes reset, hand-dialled KEY T8 / KGN −64 / KBAS OFF /
+  KWID 0.5 kept, ordinary settings kept, 640 other-effect slots byte-identical to the stock image's validator: ALL GOOD on
+  standalone, V1.9, V1.9C, V1.9BC; the current finals FAIL the three reset cases (control). emu_sc_mutekey.py's sc_norm
+  table flipped for KEY 8 (kept, only a stale MON -> OFF): ALL GOOD on V1.9BC.
+- **Trade-off:** a stock COMPRESSOR loaded on a KYOTI build from before 2026-12-10 and then SAVED holds 8/0/0/0 on the
+  card; it now stays keyed (T8, KGN −64, KBAS OFF, KWID 0.5) until set by hand.
+- WIP builds (not flashed, not promoted): standalone SC 2dba4fb0…, V1.9 90c19e9e…, V1.9C 4768ad7a…, V1.9BC bbd8da0b…
+  (.bin sha256). octabam form (links patch_sidechain.s) and Modwerk (base hook + precheck without the KEY-8 test) not yet.

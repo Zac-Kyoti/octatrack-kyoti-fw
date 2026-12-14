@@ -387,28 +387,51 @@ sn_lane:
 | a1 -> a page-2 block (slot 6).  KEY > 8 -> the major version's defaults: MON OFF (2),
 | KEY OFF, KGN 64, KBAS OFF (0), KWID OFF (127).  KEY 0..8 is the user's own setting; only a
 | MON other than 2/3 (saved before 2026-10-25) is set OFF.
-| 2026-12-09 (Modwerk #2789, the author's MKI): a stock COMPRESSOR's KEY 127 does not reach here.
-| Loading the project pulls it to KEY's last value, 8, before the first frame (factory OT DEMO:
-| Part 2 T1 FX2 stored 1/127/0/0/0, shows KEY T8), so it arrives as KEY 8 + KGN 0 + KBAS OFF +
-| KWID 0: keyed from T8 through a ~28 Hz key at -24 dB. That exact set is reset as KEY > 8 is.
+| A stock COMPRESSOR's KEY 127 is caught earlier, at load, by sc_key127 below (2026-12-13);
+| KEY > 8 here is what reaches a copy some other way. The 2026-12-09 rule (KEY 8 + KGN, KBAS and
+| KWID 0 reset as stock's) is gone: it also reset that setting dialled by hand.
 sn_fix:
     moveq   #0,%d1
     move.b  (2,%a1),%d1
     cmpi.l  #8,%d1
     bhi.s   sn_reset
-    bne.s   sn_mon                      | KEY 0..7: the user's
-    tst.b   (3,%a1)                     | KEY 8: stock's own, pulled from 127, if KGN, KBAS and
-    bne.s   sn_mon                      | KWID are all still stock's 0
-    tst.b   (4,%a1)
-    bne.s   sn_mon
-    tst.b   (5,%a1)
-    beq.s   sn_reset
 sn_mon:
     move.b  (1,%a1),%d1
     subq.l  #2,%d1
     cmpi.l  #1,%d1
     bls.s   sn_done                     | 2 or 3: this version's MON
     move.b  #2,(1,%a1)
+    rts
+| =====================================================================
+|  sc_key127  --  a stock COMPRESSOR is reset when its Part loads (2026-12-13).
+|  Stock's Part validator (0x40002318, every Part load) clamps each page slot to its
+|  descriptor's [min, min + count). A COMPRESSOR saved on stock firmware holds 127 in the
+|  slot SIDE-CHAIN reads as KEY (count 9), which the clamp pulls down to 8 = KEY T8: the
+|  setting sc_norm cannot tell from a user's own. So the clamp's "too high" store for that
+|  slot is replaced (FX1 0x400028ea, FX2 0x4000295a; 10 bytes each: move.l d1,d0 / subq.l
+|  #1,d0 / move.b d0,(12|18,a4) / addq.l #1,d2): for a COMPRESSOR the whole side-chain
+|  resets (sn_reset), for any other effect stock's clamp runs as before. The slot's
+|  descriptor (the validator's sp@64 FX1 / sp@56 FX2) tells the effect: COMPRESSOR's is
+|  COMP_P2DESC (the builder checks it against 0x400d5f58 / 0x400d5fdc [COMP_ID] + 8).
+|  a0/a1 are free at both sites (the validator reloads them next); d0 as stock leaves it.
+| =====================================================================
+    .equ COMP_P2DESC, 0x400d5a8a
+    .global sc_key127_fx1
+sc_key127_fx1:
+    move.l  (64+4,%sp),%d0              | FX1's descriptor
+    lea     (10,%a4),%a1                | FX1's page-2 block (KEY at a4 + 12)
+    bra.s   sc_key127
+    .global sc_key127_fx2
+sc_key127_fx2:
+    move.l  (56+4,%sp),%d0              | FX2's descriptor
+    lea     (16,%a4),%a1                | FX2's page-2 block (KEY at a4 + 18)
+sc_key127:
+    addq.l  #1,%d2                      | stock's count of corrections
+    cmpi.l  #COMP_P2DESC,%d0
+    beq.s   sn_reset                    | a COMPRESSOR: the side-chain's defaults
+    move.l  %d1,%d0                     | any other effect: stock's clamp to min + count - 1
+    subq.l  #1,%d0
+    move.b  %d0,(2,%a1)
     rts
 sn_reset:
     move.b  #2,(1,%a1)
