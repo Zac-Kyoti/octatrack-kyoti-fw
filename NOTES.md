@@ -42666,3 +42666,8 @@ image carry no BLACKPYRAMIDS_303 code and keep their pins.
   card; it now stays keyed (T8, KGN −64, KBAS OFF, KWID 0.5) until set by hand.
 - WIP builds (not flashed, not promoted): standalone SC 2dba4fb0…, V1.9 90c19e9e…, V1.9C 4768ad7a…, V1.9BC bbd8da0b…
   (.bin sha256). octabam form (links patch_sidechain.s) and Modwerk (base hook + precheck without the KEY-8 test) not yet.
+- **PROMOTED FINAL (the author's word, 2026-12-13 evening):** V1.9BC bbd8da0b… flashed; all three checks passed (hand-dialled
+  KEY T8 / KGN -64 / KBAS OFF / KWID 0.5 no longer snaps, survives save + reload, stock COMPRESSOR loads KEY OFF).
+  Pinned (mainos): SC unit 6491235c…, SC image 48648bc7…, V1.9 d86dce2d…, V1.9C a43bd2f0…, V1.9BC 644854c2… (rebuilt
+  without the WIP gate: .bin hashes identical to the WIP ones above). Trade-off accepted: a stock COMPRESSOR saved by a
+  pre-2026-12-10 KYOTI build keeps T8 / -64 / OFF / 0.5. README limitation paragraph removed; FLASHING §4 entry added.

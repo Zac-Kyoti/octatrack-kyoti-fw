@@ -43,7 +43,7 @@ ALLOW_ENV = "KYOTI_ALLOW_WIP"
 FINAL = {
     "build_mute_modes.py":                 "2ab1d82c7454d07d86b6156c63e91e31bb9a855b159cc817d319a2d51a63ce4f",
     "build_direct_jump_kyoti.py":          "7b48fdd6b6144f78e4f4966c8e6ef8c6912b3d83f0fd5f1f01730c1a9f4cd093",
-    "build_sidechain_compressor.py":       "cb6ab51a8d57de6a66cd3650f0e145dba4756ec874b0c32b42c31c34e842ac77",
+    "build_sidechain_compressor.py":       "6491235c50c3ad369fcf10f5b6b5cc56aa8b4f110bf23aa4d59f2f85358de081",   # sc_key127: stock KEY 127 resets at the Part validator clamp, the author 2026-12-13
     "build_reload_from_project.py":        "0c799ca6dab99a6fedec26ea61ae3edb99bc610f75d2f22b2502555b0954c9c2",
     "build_quantize_live_rec_toggle.py":   "2012abd83f75336ddc73925f0a3ebb8de16ed3ea24b4c28d226e35ef99c2a6f4",
     "build_erase_empty_trigless_locks.py": "3d60c73153771bbab8920bc0be0a31bbd72286eca5e7293c2859d1436fc4b740",
@@ -53,7 +53,7 @@ FINAL = {
     "feature_image.py": {                         # each feature + the three bug fixes (out/<FEATURE>/)
         "mainos_mute_modes.bin":                             "a37072c6b0feef0d50312b3267470ad493cf96d1b374900082f38b6f50dcb7e5",
         "mainos_quantize_live_rec_toggle.bin":               "9b51ad03846acd3f3be2d286ce6f33eea948b2e37dd6c037dbe3bdda6466fa57",
-        "mainos_sidechain_compressor.bin":                   "33117ec68b5dcf402cbb132a4a4953d4ea8272826680b3752c526191d6d91ab5",
+        "mainos_sidechain_compressor.bin":                   "48648bc7db5b9b2c3d6a64267b662cae8ff1a7081c599f49e10019160b211e9c",   # + sc_key127, the author 2026-12-13
         "mainos_erase_empty_trigless_locks.bin":               "0f9f1f6f1b34b87ecf7f5fba74c23af2b734932540d968b1095554dc8eb61d4a",
         "mainos_reload_from_project.bin":                    "086c7ee9e16ba454e231a89cba40560f905cb626d1543a321bf1ba380963c369",
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
@@ -64,10 +64,10 @@ FINAL = {
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
     "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05 + SIDECHAIN idle gate / MON only-3 / MUTED SC KEY DUCKS in V1.8 + V1.8C, the author 2026-12-10 (V1.8BC pin left for the BLACKPYRAMIDS_303 promotion)
-        "mainos_kyoti_v1.9.bin":                             "59ddd752b96d025ea85a7349806417d2c54bc0677983f66aeacd64c07c0e8134",   # + MUTED SC KEY = ACTIVE/INACTIVE, the author 2026-12-13 (V1.9BC flashed OK)
-        "mainos_kyoti_v1.9c.bin":                            "3d027d923d831fc3a40ddce489c7175da94107d17a67d5c40651636ff1f9a12c",   # + MUTED SC KEY = ACTIVE/INACTIVE, the author 2026-12-13 (V1.9BC flashed OK)
+        "mainos_kyoti_v1.9.bin":                             "d86dce2d265ba755bf5507e6f9892fbac259ab8f8a06808a276c80288a57c035",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK)
+        "mainos_kyoti_v1.9c.bin":                            "a43bd2f071cf92f24f271d69673349ab5ee3aecc3b574000bdada98871ea5dfc",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK)
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
-        "mainos_kyoti_v1.9bc.bin":                           "7b36a8fc825c1f953f40f3aa59c99171efed36debe5a2bcf952eb28837a9215d",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group: flashed by the author, 2026-12-13
+        "mainos_kyoti_v1.9bc.bin":                           "644854c22662b1391d5c0a81e3a8b25d86df60e5488033e3be14336e991a9d64",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group + sc_key127: flashed OK by the author, 2026-12-13
     },
     "build_blackpyramids_303.py":          "15bfdb2a9787d475ebd72e7f834f7c02e3a2ce7620ee0fde374eb7e1f14c58c0",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",

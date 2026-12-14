@@ -134,9 +134,7 @@ In the KYOTI images, **PERSONALIZE → MUTED SC KEY** decides what a muted `KEY`
 cut by another track's solo, stops the ducking: the key fades out within about 50 ms and comes
 back when you unmute. This image has no such setting: a muted `KEY` track always ducks.
 
-A COMPRESSOR set up on stock firmware comes up with the side-chain off (`KEY` `OFF`). After a
-project load it reads as `KEY` `T8` with `KGN` 0, `KBAS` `OFF` and `KWID` 0, so that exact
-setting is reset to `KEY` `OFF` even when you dial it in yourself.
+A COMPRESSOR set up on stock firmware comes up with the side-chain off (`KEY` `OFF`).
 
 The DSP space comes from **SPRING REVERB**, which leaves the FX2 list; a project that
 still uses it loads it as NONE.
@@ -155,8 +153,8 @@ still uses it loads it as NONE.
 > [`tools/build_sidechain_compressor_light.py`](tools/build_sidechain_compressor_light.py)
 > builds it behind the WIP gate (`KYOTI_ALLOW_WIP=1`, see above); OS VERSION reads `140C_SCLT`.
 
-**Hardware:** the feature confirmed, this version in the KYOTI V1.9C and V1.9BC images (10 Dec 2026); this
-image not flashed as such.\
+**Hardware:** the feature confirmed, this version in the KYOTI V1.9BC image (13 Dec 2026); this image not
+flashed as such.\
 **Final build:** [`tools/build_sidechain_compressor.py`](tools/build_sidechain_compressor.py) →
 `out/SIDECHAIN_COMPRESSOR/OCTATRACK_OS1.40C_SIDECHAIN_COMPRESSOR`
 

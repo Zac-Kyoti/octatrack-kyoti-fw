@@ -142,6 +142,13 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-13, SIDECHAIN_COMPRESSOR's stock reset at the load clamp (the author's word, after the
+  V1.9BC image `bbd8da0b…` passed on the unit):** SIDECHAIN_COMPRESSOR, KYOTI V1.9, V1.9C and V1.9BC. A stock-saved
+  COMPRESSOR's KEY 127 is reset to the side-chain defaults where stock's Part load clamps it, before it can become
+  KEY T8; the every-frame KEY-8 rule is gone. What was confirmed on the unit (an MKI, V1.9BC): KEY moved to T8 with
+  KGN -64, KBAS OFF and KWID 0.5 no longer snaps; that setting survives a save and reload; a stock-made COMPRESSOR
+  still loads KEY OFF. Known trade-off: a stock COMPRESSOR that a KYOTI build from before 2026-12-10 loaded and then
+  saved holds KEY T8 / KGN -64 / KBAS OFF / KWID 0.5 and now keeps it; set KEY OFF by hand.
 - **PROMOTED FINAL 2026-12-13, MUTED SC KEY = ACTIVE / INACTIVE (the author's word, after the V1.9BC image passed on
   the unit):** KYOTI V1.9, V1.9C and V1.9BC. KYOTI's PERSONALIZE row is `MUTED SC KEY` again, `ACTIVE` (default: a
   muted KEY track still ducks) / `INACTIVE` (it stops on mute or solo-cut), in place of the `MUTED SC KEY DUCKS`

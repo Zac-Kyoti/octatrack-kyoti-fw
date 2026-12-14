@@ -169,11 +169,15 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   the name lives in the container). V1.8C / V1.8BC became V1.9C / V1.9BC the same day (above); the V1.8BC release (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
   `ref/blackpyramids-303-2026-12-05`. The Modwerk form (`base_engine.py`) is pinned to the 4× voice. Next: the octabam
   form (regenerated module, test image on the unit, then the pin PR). NOTES 2026-12-11 (`bp-opt`).
-- **FOLLOW-UP (the author, 2026-12-13): SIDECHAIN_COMPRESSOR's exact stock reset.** `sc_norm` resets KEY 8 + KGN 0 +
-  KBAS OFF + KWID 0 because a stock-saved COMPRESSOR (KEY 127) arrives as that after a project load, so a user who
-  dials exactly that is reset too (documented in the READMEs; raised in Modwerk #2932's review). The exact fix: find
-  the load routine that clamps KEY 127 to 8 and reset there on 127 itself, then drop the KEY-8 rule; a change to SC
-  in every form (standalone, KYOTI, octabam, Modwerk). Not started: the clamp site is not located (NOTES 2026-12-09).
+- **2026-12-13: SIDECHAIN_COMPRESSOR's stock reset at the load clamp (`sc_key127`) PROMOTED FINAL** (the author's word,
+  after V1.9BC `bbd8da0b…` passed on the unit). Stock's Part validator (`0x40002318`, every Part load) clamps
+  COMPRESSOR's KEY 127 to 8; two jsr hooks on its KEY clamp stores (FX1 `0x400028ea`, FX2 `0x4000295a`) reset the
+  side-chain there instead, and `sc_norm`'s KEY-8 + KGN 0 + KBAS 0 + KWID 0 rule is gone (it reset a musician's own
+  KEY T8 / KGN -64 / KBAS OFF / KWID 0.5). Re-pinned (mainos): SC unit `6491235c…` / image `48648bc7…`, V1.9 `d86dce2d…`,
+  V1.9C `a43bd2f0…`, V1.9BC `644854c2…` (BP's 0780c59 included). Next: the octabam form (same source; pin PR), and
+  Modwerk (the clamp hook is base work: a base PR after #2963; 0.2.3's `sc_norm` and #2963's precheck drop KEY 8 then).
+  Docs still giving the raw values (`KGN 0`, `KWID 0`) in octabam/Modwerk READMEs: fix with those forms. NOTES
+  2026-12-13 (`sc-mon3`, sc_key127).
 - **2026-12-13: KYOTI's MUTED SC KEY row back to ACTIVE / INACTIVE, PROMOTED FINAL** (the author's word after V1.9BC
   passed on the unit). Re-pinned (mainos): V1.9 `59ddd752…`, V1.9C `3d027d92…`, V1.9BC `30e497c4…` (V1.9BC is re-pinned
   with it, the BP lite voice included). Standalone SC (`33117ec6…`), VARISPEED_EMUS and MUTE_MODES rebuilt = their
