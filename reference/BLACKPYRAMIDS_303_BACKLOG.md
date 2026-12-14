@@ -110,7 +110,7 @@ not (the lite voice's cycle savings; an oscillator restart).
     claims, and a thinner conflict list (drop SPRING REV / TAPE ECHO / SC once claims agree; SC moves its key bus out
     of Y:$7f0-$9ff first). Pricing (`pressure_blocker`) comes later. The voice stays bit-exact. Claims scan: BUSDELAY
     Y:$0-$7fff and BUSVERB Y:$800-$57ff overlap BP's Y too. After octabam #1422; ask the author before any push/PR/post.
-    Detail: reference/handoffs/OT303_OCTABAM_SECTION_HANDOFF.md (SC session's sc-mon3 2fac40d, not pushed yet).
+    Detail: reference/handoffs/OT303_OCTABAM_SECTION_HANDOFF.md (16c2f89).
 
 ## Modwerk port
 
