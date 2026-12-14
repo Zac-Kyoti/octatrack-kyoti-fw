@@ -102,6 +102,15 @@ not (the lite voice's cycle savings; an oscillator restart).
     never stick, because BP's net (bp_uitail) repairs a landed clash itself (CLYPS port NOTES 2026-12-04, "waiting
     loads asked again"). CLYPS adds cl_mcwait in V1.9BC so such a load is refused with the toast instead of the net
     quietly reverting a track (WIP, BC_WAIT1). A list that refuses the pick itself would be tidier; low priority.
+38. **BP in octabam remixes as freely as OCTA303** (author's goal, 2026-12-14, via the SC session). Today the octabam form
+    is a `dsp_source` machine (bp_image.integrate() writes the voice over SPRING REV last), so build_bus.py refuses it
+    beside any DSP module, and leaving SPRING out would put its words in the donor region BP then overwrites. Proposal:
+    rebuild it like OCTA303 SEAM. That means a relocatable voice in a HYBRID `DspSection` entered by a `DspHook` at the
+    same seam (A P:$39C / B P:$1A2), the X data as ptable/ptable2, Y:$7a5-$feb and the X block declared as `DspRange`
+    claims, and a thinner conflict list (drop SPRING REV / TAPE ECHO / SC once claims agree; SC moves its key bus out
+    of Y:$7f0-$9ff first). Pricing (`pressure_blocker`) comes later. The voice stays bit-exact. Claims scan: BUSDELAY
+    Y:$0-$7fff and BUSVERB Y:$800-$57ff overlap BP's Y too. After octabam #1422; ask the author before any push/PR/post.
+    Detail: reference/handoffs/OT303_OCTABAM_SECTION_HANDOFF.md (SC session's sc-mon3 2fac40d, not pushed yet).
 
 ## Modwerk port
 
