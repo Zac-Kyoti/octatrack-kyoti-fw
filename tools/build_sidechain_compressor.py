@@ -399,10 +399,12 @@ def main():
             print(f"    0x{site:08x} -> {name}:{sym} 0x{s[sym]:08x}")
     if max(b for _, b in spans) > CF_FREE_END:
         sys.exit("CF cave past free zone")
-    # sc_key127 tells COMPRESSOR by the validator's page-2 descriptor pointer (patch_sidechain.s COMP_P2DESC).
-    for tab in (0x400d5f58, 0x400d5fdc):
-        d = int.from_bytes(img[o(tab + 4 * 0x18):o(tab + 4 * 0x18) + 4], "big") + 8
-        assert d == 0x400d5a8a, f"COMPRESSOR's descriptor via 0x{tab:08x} is 0x{d - 8:08x}, not 0x400d5a82"
+    # sc_key127 reads the validator's frame: sp@72 = Part + track (set, then stepped with the track),
+    # sp@48 = the slot index (cleared, then stepped). Stock's own words, asserted here.
+    for site, exp in ((0x40002396, "2f480048"), (0x40002d50, "52af0048"),
+                      (0x40002546, "42af0030"), (0x40002bf6, "52af0030")):
+        got = bytes(img[o(site):o(site) + 4]).hex()
+        assert got == exp, f"validator frame word 0x{site:08x} is {got}, not {exp}"
     fmt_sym = {**syms["patch_sidechain"], **syms["ui_switch"]}
 
     # ---------------- ColdFire: COMPRESSOR descriptor (KEY/KFLT/KGAIN/MON) ----

@@ -48,6 +48,8 @@ def main():
         (2, 1, [10, 3, 8, 0, 0, 0], [10, 3, 8, 0, 0, 0], "the same on FX2 with MON ON: kept"),
         (4, 0, [64, 3, 5, 70, 12, 33], [64, 3, 5, 70, 12, 33], "an ordinary setting: kept"),
         (6, 1, [64, 2, 0, 64, 0, 127], [64, 2, 0, 64, 0, 127], "SC defaults: kept"),
+        (7, 0, [20, 100, 5, 70, 12, 33], [20, 3, 5, 70, 12, 33], "MON 100 (not KEY) too high: stock's clamp to 3, no reset"),
+        (7, 1, [20, 9, 4, 70, 12, 33], [20, 3, 4, 70, 12, 33], "the same on FX2, MON 9"),
     ]
     part = bytearray(0x18b2)
     for t, s, inp, _, _ in cases:
@@ -76,4 +78,5 @@ def main():
     print('ALL GOOD' if not fails else '%d FAIL' % len(fails))
     sys.exit(1 if fails and not expect_old else 0)
 
-main()
+if __name__ == '__main__':
+    main()

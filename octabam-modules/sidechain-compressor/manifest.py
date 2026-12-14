@@ -30,15 +30,18 @@ hardware-confirmed in the standalone image (140C_SCKD3), not yet in this form.
 COLDFIRE. Two ROM units and a DRAM unit. sc_ui (tools/ui_switch.s, 616 B; shared with VARISPEED's QUAN): KEY's
 widget, a 9-position rotary switch (stock CHORUS TAPS's switch, as Spectrum's LADR, in 22.5-degree
 steps: stock's five glyphs and four of its own), and KWID's, the stock knob plus the link clip to
-KBAS, which the FX SETUP window does not draw itself. sc_cf (tools/patch_sidechain.s, 730 B): MON's step handler, label and switch, KEY's step handler and
+KBAS, which the FX SETUP window does not draw itself. sc_cf (tools/patch_sidechain.s, 758 B): MON's step handler, label and switch, KEY's step handler and
 formatter, KBAS's Hz and KWID's octave formatters, and sc_norm, reached by a
 `jsr` detour at the first instruction of both page-2 copiers (0x4000cae8, its twin
 0x40003d1c). A COMPRESSOR saved on stock firmware holds stock's slot 8..11 defaults
 0x7f/0/0/0, i.e. KEY 127; sc_norm resets any COMPRESSOR whose KEY is above 8 to MON OFF,
 KEY OFF, KGN 64, KBAS OFF, KWID OFF, in the current part's working store and in the live lane,
-each judged by its own FX id. It also resets the exact set a stock-saved COMPRESSOR loads as here
-(KEY 8, KGN 0, KBAS OFF, KWID 0: the load clamps stock's 127 to the end of KEY's range). Any other
-KEY of 0..8 is never touched. MON: only 3 is ON (page, switch, step handler and DSP), so a
+each judged by its own FX id. Any KEY of 0..8 is never touched. A Part load would clamp stock's
+KEY 127 to 8 first (stock's Part validator 0x40002318, every Part load), so sc_key127 takes the
+validator's two "too high" stores for that slot (FX1 0x400028ea, FX2 0x4000295a, 10 bytes each,
+`jsr` + nops): page-2 slot 2 of a track whose FX id is COMPRESSOR's gets the side-chain defaults,
+every other slot and effect stock's clamp. It reads the validator's frame (sp@72 = Part + track,
+sp@48 = the slot index), never the descriptor, so it holds with this build's cloned descriptor. MON: only 3 is ON (page, switch, step handler and DSP), so a
 stray 0 or 1 never switches it on; mon_widget hands stock's switch FMT_ONOFF for its label.
 
 MUTED SC KEY (sc_mk, tools/sc_mutekey.s, a DRAM unit; the setting MUTE STOPS): a `jmp` detour
@@ -118,7 +121,7 @@ _SAME = {"@KGNA@": f"${_sc.kgn_smooth_a():x}",
 LINKED = (
     Linked("sc_cf", os.path.join(_TOOLS, "patch_sidechain.s"),
            reference=(0x400d7000,
-                      "345ab0446d929d10c81dcd9899052c065168aaedf0469dd26de6f0ceea379888")),
+                      "e0ae7684071861ddaef00ed796312aa3aaaf19bb54a291b2566f9d3409e6203f")),
     Linked("sc_ui", os.path.join(_TOOLS, "ui_switch.s"),
            reference=(0x400d7300,
                       "b2c45834b780a1e8b361c1104fca7a875ad25fdcc89a578b6d13d2ec9d2d6978")),
@@ -239,6 +242,11 @@ MODULE = Module(
                kind="jsr"),
         Detour(0x40003d1c, bytes.fromhex("47f980000a50"), "sc_cf", "sc_norm",
                "the copier's twin: the same check", kind="jsr"),
+        Detour(0x400028ea, bytes.fromhex("200153801940000c5282"), "sc_cf", "sc_key127_fx1",
+               "Part validator, FX1 page-2 'too high' store: a COMPRESSOR's KEY 127 -> side-chain defaults",
+               kind="jsr", pad_to=10),
+        Detour(0x4000295a, bytes.fromhex("20015380194000125282"), "sc_cf", "sc_key127_fx2",
+               "Part validator, FX2 page-2 'too high' store: the same", kind="jsr", pad_to=10),
         Detour(0x4000d0e4, bytes.fromhex("4eb940004bd4"), "sc_mk", "sc_mutekey",
                "after the voice-record writer: a silenced KEY track's KGN -> 0x80 (MUTE STOPS on)"),
     ),

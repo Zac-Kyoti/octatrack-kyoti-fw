@@ -410,26 +410,33 @@ sn_mon:
 |  setting sc_norm cannot tell from a user's own. So the clamp's "too high" store for that
 |  slot is replaced (FX1 0x400028ea, FX2 0x4000295a; 10 bytes each: move.l d1,d0 / subq.l
 |  #1,d0 / move.b d0,(12|18,a4) / addq.l #1,d2): for a COMPRESSOR the whole side-chain
-|  resets (sn_reset), for any other effect stock's clamp runs as before. The slot's
-|  descriptor (the validator's sp@64 FX1 / sp@56 FX2) tells the effect: COMPRESSOR's is
-|  COMP_P2DESC (the builder checks it against 0x400d5f58 / 0x400d5fdc [COMP_ID] + 8).
+|  resets (sn_reset), for any other effect stock's clamp runs as before. The effect is told
+|  by its FX id, as sc_norm tells it: the validator's sp@72 is Part + track, FX1's id at +0,
+|  FX2's at +8; and the slot by the validator's slot index sp@48 (KEY = 2). Not by the
+|  slot's descriptor: octabam and Modwerk give SIDE-CHAIN a copy of COMPRESSOR's
+|  descriptor at an address of their own; the id is COMPRESSOR's (0x18) in every form.
 |  a0/a1 are free at both sites (the validator reloads them next); d0 as stock leaves it.
 | =====================================================================
-    .equ COMP_P2DESC, 0x400d5a8a
     .global sc_key127_fx1
 sc_key127_fx1:
-    move.l  (64+4,%sp),%d0              | FX1's descriptor
     lea     (10,%a4),%a1                | FX1's page-2 block (KEY at a4 + 12)
+    moveq   #0,%d0                      | FX1's id at Part + track
     bra.s   sc_key127
     .global sc_key127_fx2
 sc_key127_fx2:
-    move.l  (56+4,%sp),%d0              | FX2's descriptor
     lea     (16,%a4),%a1                | FX2's page-2 block (KEY at a4 + 18)
+    moveq   #8,%d0                      | FX2's id at Part + track + 8
 sc_key127:
     addq.l  #1,%d2                      | stock's count of corrections
-    cmpi.l  #COMP_P2DESC,%d0
-    beq.s   sn_reset                    | a COMPRESSOR: the side-chain's defaults
-    move.l  %d1,%d0                     | any other effect: stock's clamp to min + count - 1
+    movea.l (72+4,%sp),%a0              | Part + track
+    move.b  (0,%a0,%d0.l),%d0
+    cmpi.b  #COMP_ID,%d0
+    bne.s   k127_clamp
+    moveq   #2,%d0
+    cmp.l   (48+4,%sp),%d0
+    beq.s   sn_reset                    | a COMPRESSOR's KEY: the side-chain's defaults
+k127_clamp:
+    move.l  %d1,%d0                     | anything else: stock's clamp to min + count - 1
     subq.l  #1,%d0
     move.b  %d0,(2,%a1)
     rts

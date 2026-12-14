@@ -46,9 +46,7 @@ saved with the previous version sounds different** until its knobs are set again
 | — | MON (now slot 7) | comes up OFF |
 
 A COMPRESSOR saved on stock firmware is not affected: it comes up with the side-chain off, as
-before. It is recognised after a load as KEY above T8, or KEY T8 with KGN 0, KBAS OFF and KWID 0
-(stock's KEY 127 arrives as T8), so that last setting is reset to KEY OFF even when you dial it in
-yourself. The previous version still builds, as a WIP standalone image only and not recommended:
+before. The previous version still builds, as a WIP standalone image only and not recommended:
 `tools/build_sidechain_compressor_light.py`.
 
 **Hardware-confirmed in the standalone image** (the author's MKI, 22 Oct 2026, build
@@ -101,10 +99,13 @@ because another effect in the slot may have used those words.
 | 10 | KBAS | `sc_cf:hp_fmt` | 0 |
 | 11 | KWID | `sc_cf:lp_fmt` | `sc_ui:clip_knob`: the stock knob and the link clip to KBAS |
 
-KEY stays in slot 8, so MUTE_MODES' muted-KEY exemption works as before. `sc_norm` resets a
-COMPRESSOR saved on stock firmware to MON OFF, KEY OFF, KGN 64, KBAS OFF, KWID OFF: KEY above 8,
-or the KEY 8 / KGN 0 / KBAS OFF / KWID 0 a stock COMPRESSOR comes up with after the load clamps
-its 127. It sets MON OFF wherever it is not 2 or 3. Only 3 is ON, on the page and in the DSP.
+KEY stays in slot 8, so MUTE_MODES' muted-KEY exemption works as before. A COMPRESSOR saved on
+stock firmware holds KEY 127. Stock's Part validator would clamp it to 8 (T8) on load, so
+`sc_key127` takes the validator's two KEY clamp stores (FX1 `0x400028ea`, FX2 `0x4000295a`) and
+resets the side-chain there: MON OFF, KEY OFF, KGN 64, KBAS OFF, KWID OFF. A KEY above 8 that
+reaches a copy some other way is reset by `sc_norm`. `sc_norm` also sets MON OFF wherever it is
+not 2 or 3. Only 3 is ON, on the page and in the DSP. A KEY of 0..8 is the musician's own and is
+never reset.
 
 ## A muted KEY track (MUTE STOPS)
 
