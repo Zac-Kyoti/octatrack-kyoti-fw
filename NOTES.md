@@ -42685,3 +42685,6 @@ image carry no BLACKPYRAMIDS_303 code and keep their pins.
   octabam: scratch clone out/octabam-sc at octabam main 8d59e910, SC submodule at bdea465; manifest + two jsr detours
   (pad_to 10), sc_cf reference e0ae7684… (758 B, "matches the author's build"). Test image OB_K127A = official
   `octabam` remix, BUILD 81: .bin 547643ab…, syx 826b9ebd… (out/OB_K127A/), NOT flashed.
+- **RE-PROMOTED FINAL (the author's word):** V1.9BC 3bf4c113… and OB_K127A flashed, all three checks pass on both
+  (no snap at T8 / -64 / OFF / 0.5, survives save + reload, OT DEMO P2 T1 FX2 loads KEY OFF). V1.9 / V1.9C not
+  flashed (the author: not necessary). Pins = the WIP mainos hashes above; rebuilt without the gate, .bin identical.

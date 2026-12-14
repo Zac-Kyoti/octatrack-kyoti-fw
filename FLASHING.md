@@ -143,9 +143,11 @@ PERSONALIZE is reset by every flash, so features are off until you re-enable the
 quick check for each:
 
 - **PROMOTED FINAL 2026-12-13, SIDECHAIN_COMPRESSOR's stock reset at the load clamp (the author's word, after the
-  V1.9BC image `bbd8da0b…` passed on the unit):** SIDECHAIN_COMPRESSOR, KYOTI V1.9, V1.9C and V1.9BC. A stock-saved
+  V1.9BC image `bbd8da0b…` passed on the unit; re-promoted the same night with the effect told by its FX id, after
+  V1.9BC `3bf4c113…` and the octabam test image `OB_K127A` passed; V1.9 and V1.9C not flashed):** SIDECHAIN_COMPRESSOR,
+  KYOTI V1.9, V1.9C and V1.9BC. A stock-saved
   COMPRESSOR's KEY 127 is reset to the side-chain defaults where stock's Part load clamps it, before it can become
-  KEY T8; the every-frame KEY-8 rule is gone. What was confirmed on the unit (an MKI, V1.9BC): KEY moved to T8 with
+  KEY T8; the every-frame KEY-8 rule is gone. What was confirmed on the unit (an MKI, V1.9BC and OB_K127A): KEY moved to T8 with
   KGN -64, KBAS OFF and KWID 0.5 no longer snaps; that setting survives a save and reload; a stock-made COMPRESSOR
   still loads KEY OFF. Known trade-off: a stock COMPRESSOR that a KYOTI build from before 2026-12-10 loaded and then
   saved holds KEY T8 / KGN -64 / KBAS OFF / KWID 0.5 and now keeps it; set KEY OFF by hand.

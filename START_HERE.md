@@ -173,8 +173,10 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   after V1.9BC `bbd8da0b…` passed on the unit). Stock's Part validator (`0x40002318`, every Part load) clamps
   COMPRESSOR's KEY 127 to 8; two jsr hooks on its KEY clamp stores (FX1 `0x400028ea`, FX2 `0x4000295a`) reset the
   side-chain there instead, and `sc_norm`'s KEY-8 + KGN 0 + KBAS 0 + KWID 0 rule is gone (it reset a musician's own
-  KEY T8 / KGN -64 / KBAS OFF / KWID 0.5). Re-pinned (mainos): SC unit `6491235c…` / image `48648bc7…`, V1.9 `d86dce2d…`,
-  V1.9C `a43bd2f0…`, V1.9BC `644854c2…` (BP's 0780c59 included). Next: the octabam form (same source; pin PR), and
+  KEY T8 / KGN -64 / KBAS OFF / KWID 0.5). The effect is told by its FX id (validator sp@72 = Part + track) and the
+  slot index (sp@48 == 2), not its descriptor, which octabam and Modwerk clone; re-promoted after V1.9BC `3bf4c113…` and
+  octabam `OB_K127A` passed on the unit. Re-pinned (mainos): SC unit `fc0c4519…` / image `f80b86ee…`, V1.9 `f3f5c3e1…`,
+  V1.9C `005adee3…`, V1.9BC `19b4cadc…` (BP's 0780c59 included). Next: the octabam pin PR (same source), and
   Modwerk (the clamp hook is base work: a base PR after #2963; 0.2.3's `sc_norm` and #2963's precheck drop KEY 8 then).
   Docs still giving the raw values (`KGN 0`, `KWID 0`) in octabam/Modwerk READMEs: fix with those forms. NOTES
   2026-12-13 (`sc-mon3`, sc_key127).
