@@ -42688,3 +42688,10 @@ image carry no BLACKPYRAMIDS_303 code and keep their pins.
 - **RE-PROMOTED FINAL (the author's word):** V1.9BC 3bf4c113… and OB_K127A flashed, all three checks pass on both
   (no snap at T8 / -64 / OFF / 0.5, survives save + reload, OT DEMO P2 T1 FX2 loads KEY OFF). V1.9 / V1.9C not
   flashed (the author: not necessary). Pins = the WIP mainos hashes above; rebuilt without the gate, .bin identical.
+- Published 6f6ee9c. octabam pin PR sambanks/octabam#1426 (fork branch sc-key127, 74d05c5a on 8d59e910: pin bdea465,
+  OB_K127A Evidence, README, THIRD_PARTY row; #1422 edits the same row). Local: make bus test/sidechain-compressor
+  (sc_cf 758 B matches), make docs no change, verify-docs 0 problems, verify_sc_mute_key PASS, selftest OK;
+  emu_sc_key127 ALL GOOD on the CAVE test remix too. Trap: octabam's selftest rebuilds out/mainos_bus.bin with a
+  fixture remix -- rebuild the remix before testing its image. Modwerk: #2932 docs fix 04a60b4ed (on-screen values),
+  comment issuecomment-7687421644 proposes the validator base hook (stacked base PR + SC 0.2.4 / fold into #2963 /
+  cumulative draft); 0.2.3 keeps the KEY-8 rule.
