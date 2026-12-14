@@ -42671,3 +42671,17 @@ image carry no BLACKPYRAMIDS_303 code and keep their pins.
   Pinned (mainos): SC unit 6491235c…, SC image 48648bc7…, V1.9 d86dce2d…, V1.9C a43bd2f0…, V1.9BC 644854c2… (rebuilt
   without the WIP gate: .bin hashes identical to the WIP ones above). Trade-off accepted: a stock COMPRESSOR saved by a
   pre-2026-12-10 KYOTI build keeps T8 / -64 / OFF / 0.5. README limitation paragraph removed; FLASHING §4 entry added.
+- **Same evening, octabam form -> sc_key127 by FX id (bdea465, WIP; the promoted finals' pins now stale until
+  re-promoted).** octabam clones COMPRESSOR's descriptor for SIDE-CHAIN (OB build: clone P=0x40110000), so the promoted
+  check (validator's descriptor == 0x400d5a8a) would never match there (nor in Modwerk). Now: the validator's sp@72
+  (Part + track, stepped with d5; FX2 id at +8) holds COMP_ID and sp@48 (slot index) == 2. Builder asserts the four
+  stock frame words (0x40002396, 0x40002d50, 0x40002546, 0x40002bf6). emu_sc_key127: + two non-KEY clamp cases (MON
+  100 / 9 -> 3, no reset), --runtime FILE@ADDR for a DRAM sc_cf, "other effects" vs the same image with both sites
+  stock. ALL GOOD: standalone, V1.9, V1.9C, V1.9BC, and the octabam remix (runtime.raw @ 0x40a955e0); octabam
+  control (sites stock) fails the 3 KEY-127 cases, passes with --expect-old. 20,000 random Parts per KYOTI image:
+  validator output identical to the promoted finals (stock control: every Part differs). emu_sc_mutekey ALL GOOD.
+  WIP .bin: SC dcf0e226…, V1.9 448b21bb…, V1.9C e26a5382…, V1.9BC 3bf4c113…; mainos SC unit fc0c4519…, SC image
+  f80b86ee…, V1.9 f3f5c3e1…, V1.9C 005adee3…, V1.9BC 19b4cadc….
+  octabam: scratch clone out/octabam-sc at octabam main 8d59e910, SC submodule at bdea465; manifest + two jsr detours
+  (pad_to 10), sc_cf reference e0ae7684… (758 B, "matches the author's build"). Test image OB_K127A = official
+  `octabam` remix, BUILD 81: .bin 547643ab…, syx 826b9ebd… (out/OB_K127A/), NOT flashed.

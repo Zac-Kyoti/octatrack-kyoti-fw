@@ -7,7 +7,9 @@ KBAS OFF / KWID 0.5 included, is kept. Any other effect's byte in that slot come
 The validator runs from 0x40002320 with its two displaced instructions done here, so an image whose entry is
 spliced (BLACKPYRAMIDS_303's ot_validate, in DRAM) runs the same stock body.
 
-Run: <octabam venv python> tools/emu_sc_key127.py <mainos image> [--expect-old]
+Run: <octabam venv python> tools/emu_sc_key127.py <mainos image> [--expect-old] [--runtime FILE@ADDR]
+--runtime maps an unpacked DRAM runtime (octabam: out/platform/runtime.raw @ its link address) for a form whose
+sc_cf lives there. "Other effects" compare against the same image with both sites put back to stock's bytes.
 """
 import random, struct, sys, pathlib
 from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN
@@ -16,12 +18,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 BASE, PART, SP, STOP = 0x40000400, 0x41000000, 0x47008000, 0x40000100
 COMP, SPRING = 0x18, 0x15
 fails = []
+RUNTIME = None                                         # (bytes, address) of a DRAM runtime, --runtime
+SITES = ((0x400028ea, bytes.fromhex('200153801940000c5282')), (0x4000295a, bytes.fromhex('20015380194000125282')))
 
 def validate(img, part):
     u = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN); u.ctl_set_cpu_model(UC_CPU_M68K_CFV4E)
     u.mem_map(0x40000000, ((len(img) + 0x400 + 0xfff) & ~0xfff) + 0x1000); u.mem_write(BASE, img)
     u.mem_map(PART, 0x10000); u.mem_map(0x47000000, 0x10000); u.mem_map(0x80000000, 0x10000)
     u.mem_write(STOP, b'\x4e\x71'); u.mem_write(PART, bytes(part))
+    if RUNTIME:
+        rb, ra = RUNTIME; lo = ra & ~0xfff
+        u.mem_map(lo, ((ra + len(rb) - lo) + 0xfff) & ~0xfff); u.mem_write(ra, rb)
     sp = SP - 8 - 96                                   # the entry's lea -96(%sp) and movem, done here
     u.mem_write(SP - 8, struct.pack('>II', STOP, PART))
     u.mem_write(sp, bytes(40))                         # d2-d7/a2-a5 saved: zeros, restored the same
@@ -36,8 +43,14 @@ def check(name, ok, info=''):
     if not ok: fails.append(name)
 
 def main():
+    global RUNTIME
     img = pathlib.Path(sys.argv[1]).read_bytes(); expect_old = '--expect-old' in sys.argv
-    stock = (ROOT / 'out/raw/section_3_MAIN_OS.bin').read_bytes()
+    if '--runtime' in sys.argv:
+        f, a = sys.argv[sys.argv.index('--runtime') + 1].rsplit('@', 1)
+        RUNTIME = (pathlib.Path(f).read_bytes(), int(a, 0))
+    ref = bytearray(img)                               # this image, both sites as stock
+    for site, b in SITES: ref[site - BASE:site - BASE + len(b)] = b
+    stock = bytes(ref)
     print('sc_key127 on', sys.argv[1], '(control: the image without it)' if expect_old else '')
     reset = lambda rms: [rms, 2, 0, 64, 0, 127]
     cases = [  # (track, slot, page 2 in, page 2 expected out, what)
