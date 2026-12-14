@@ -42635,3 +42635,9 @@ The author flashed the standalone (bin `614f6615…`) and KYOTI V1.9BC (bin `a8c
 MUTED SC KEY promotion), "no issues", and said promote. Pinned: BP unit `15bfdb2a…`, image (feature_image)
 `e8afa22d…` (= the flashed bin). KYOTI V1.9BC NOT re-pinned: main builds `7b36a8fc…` (bin `d3d2ea11…`) = this runtime
 + MUTED SC KEY, an image not yet on the unit; it stays WIP until flashed (pin still `30e497c4…`).
+
+## 2026-12-13 (`bp-mw-lite`, KYOTI) — KYOTI V1.9BC PROMOTED FINAL (BP's per-knob-group ColdFire runtime + MUTED SC KEY)
+
+The author flashed main's V1.9BC (bin `d3d2ea11…`, mainos `7b36a8fc…`: the MUTED SC KEY promotion + BLACKPYRAMIDS_303's
+per-knob-group ColdFire runtime) and said promote. Pinned `7b36a8fc…` (was `30e497c4…`). V1.9, V1.9C and the CLYPS
+image carry no BLACKPYRAMIDS_303 code and keep their pins.

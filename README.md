@@ -433,8 +433,8 @@ no longer fits when it is due is cancelled, with `T2 LOAD CANCELLED`. ERASE_EMPT
 BLKPYRAMD track's trigless locks alone (there they are ties). Clyps and the voice keep about 10 MB of
 sample memory.
 
-**Hardware:** this image flashed December 11, 2026 as a test image with its own name (the same code): all
-checks passed. An earlier KYOTI V1.9BC build, with the earlier voice, flashed December 5, 2026: all tests passed
+**Hardware:** this image flashed December 13, 2026: no issues. Its previous build flashed December 11, 2026 as a
+test image with its own name: all checks passed. An earlier KYOTI V1.9BC build, with the earlier voice, flashed December 5, 2026: all tests passed
 (the one-per-core card refusal, a cancelled waiting load, Multi re-entry among them). With its earlier release
 candidates and test images
 (November 19 – December 1): the voice on both cores, the

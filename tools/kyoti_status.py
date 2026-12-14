@@ -67,7 +67,7 @@ FINAL = {
         "mainos_kyoti_v1.9.bin":                             "59ddd752b96d025ea85a7349806417d2c54bc0677983f66aeacd64c07c0e8134",   # + MUTED SC KEY = ACTIVE/INACTIVE, the author 2026-12-13 (V1.9BC flashed OK)
         "mainos_kyoti_v1.9c.bin":                            "3d027d923d831fc3a40ddce489c7175da94107d17a67d5c40651636ff1f9a12c",   # + MUTED SC KEY = ACTIVE/INACTIVE, the author 2026-12-13 (V1.9BC flashed OK)
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
-        "mainos_kyoti_v1.9bc.bin":                           "30e497c4407b2bbfcc56cc8af11d23acc4fa47c66c5c129b4bce2cf05dcf853d",   # + MUTED SC KEY = ACTIVE/INACTIVE: flashed OK by the author, 2026-12-13
+        "mainos_kyoti_v1.9bc.bin":                           "7b36a8fc825c1f953f40f3aa59c99171efed36debe5a2bcf952eb28837a9215d",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group: flashed by the author, 2026-12-13
     },
     "build_blackpyramids_303.py":          "15bfdb2a9787d475ebd72e7f834f7c02e3a2ce7620ee0fde374eb7e1f14c58c0",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
