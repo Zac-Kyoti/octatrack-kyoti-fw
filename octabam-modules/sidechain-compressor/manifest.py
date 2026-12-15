@@ -70,8 +70,9 @@ the filters' bit-exact model) runs from four DspHooks:
 State at COMPRESSOR's r7+$1c..$2d (free while COMPRESSOR runs: an r7 canary, emulator and
 hardware, 2026-10-19). The 17 KEY GAIN words (16 gains, then one zero for MUTED SC KEY's KGN byte 0x80) are the ptable and the 49 key-filter words the ptable2.
 
-CLAIMS. Core-private Y $7f0-$9ff (MON words, keybus) on both cores, and the last $202 words of
-each core's half of the shared window (A $33dfe.., B $3bdfe..).
+CLAIMS. Core-private Y on both cores: the keybus at $7e00-$7fff and MON at $be00-$be0f, the
+tails of the two private FX2 slots above +$3DFD; and the last $202 words of each core's half of
+the shared window (A $33dfe.., B $3bdfe..).
 
 MEASURED. The ColdFire unit, linked at the standalone image's own address, is that image's
 bytes. The DSP source is the standalone's, with the same per-core values; tools/emu_sc_dsp3.py
@@ -113,9 +114,14 @@ SWITCH_FN = 0x40046f10          # stock 2-position switch (FILTER's HOLD)
 
 _SAME = {"@KGNA@": f"${_sc.kgn_smooth_a():x}",
          **_kf.asm_tokens(),
-         # The keybus and MON words at Session 115's Y:$7f0..$9ff, which no FX2 slot reaches
-         # (the standalone builder's KEYBUS puts them in the first internal slot's tail).
-         "@KEYB@": "$800", "@KEYB1@": "$820", "@MONB@": "$7f0"}
+         # The keybus and MON words in the tails of the two core-private FX2 slots, above the
+         # +$3DFD every FX2 buffer stops at (stock.SLOT_EXTENT's rule, which SC's own T3/T7
+         # window claim makes the ledger enforce): the keybus at T1/T5's slot +$3E00 (the
+         # standalone and KYOTI images' own address), MON at T2/T6's slot +$3E00. Until
+         # 2026-12-14 they were Session 115's Y:$7f0..$9ff, inside BLACKPYRAMIDS_303's voice Y
+         # ($7a5..$feb) and CHARACTER's y:$990/$991 (BusDelay's level, which the ledger's
+         # y:>$09xx scan cannot tie to the keybus).
+         "@KEYB@": "$7e00", "@KEYB1@": "$7e20", "@MONB@": "$be00"}
 
 # At the standalone image's own address (tools/build_sidechain_compressor.py).
 LINKED = (
@@ -278,7 +284,8 @@ MODULE = Module(
         },
     ),
     claims=Claims(dsp_ranges=(
-        DspRange("y", 0x7f0, 0x210, "MON words ($7f0..$7ff) and the keybus ($800..$9ff)"),
+        DspRange("y", 0x7e00, 0x200, "the keybus: T1/T5's private FX2 slot, +$3E00..+$3FFF"),
+        DspRange("y", 0xbe00, 0x10, "MON words: T2/T6's private FX2 slot, +$3E00..+$3E0F"),
         DspRange("y", 0x3dfe, 0x202, "the cross-core key window: GSEED, GCNT, "
                                      "4 tracks x 4 generations x 32 words",
                  half_relative=True),

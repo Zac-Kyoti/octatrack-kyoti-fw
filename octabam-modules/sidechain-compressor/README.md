@@ -163,9 +163,10 @@ Not run on a unit.
 
 ## Claims
 
-Core-private Y `$7f0`–`$9ff` (MON words and the keybus) on both
-cores, and the last `$202` words of each core's half of the shared window (A `$33dfe`.., B
-`$3bdfe`..).
+Core-private Y on both cores: the keybus at `$7e00`–`$7fff` and MON at `$be00`–`$be0f`, the
+tails of the two private FX2 slots (T1/T5's and T2/T6's, `+$3E00`), above the `+$3DFD` every FX2
+buffer stops at; and the last `$202` words of each core's half of the shared window (A
+`$33dfe`.., B `$3bdfe`..).
 
 ## Measured
 
