@@ -2,7 +2,7 @@
 # tools/ot303/{ot303_engine.asm,host.asm} through tools/ot303/hwprobe_image.py (host=True) -- the
 # standalone build's words; bp_dsp_<payload>.asm is the source as assembled. Do not edit.
 RUNTIME_ADDR = 0x40a955e0
-RUNTIME_SHA256 = 'bf02854bd40df6e1787ef355fc7d7da1c77a9ff9c9b8021fcfd49afbf7a44e50'
+RUNTIME_SHA256 = '3a63aeb88225983cd17075580540434c9fcfa9e12afe7a663d5a9e8d6ff60804'
 PAYLOAD = {
     'A': dict(
         org=0x01252, seam=0x0039c, seam_entry=0x014a9, cont=0x00426,
