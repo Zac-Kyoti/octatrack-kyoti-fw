@@ -12,12 +12,14 @@ build uses (tools/build_blackpyramids_303.py), and proves each piece is the stan
                    order), each file's local labels made unique. Linked alone at the standalone's
                    address it must be the standalone runtime byte for byte -- the module's
                    Linked.reference -- and this script refuses to write it otherwise.
-  bp_dsp_A.asm /   each payload's DSP source as the standalone assembles it (macros expanded,
-  bp_dsp_B.asm     layout substituted), for reading; tools/dsp_xasm.py assembles it
-  bp_dsp_data.py   each payload's assembled words, the X words over SPRING's records, the seam
-                   and continuation, with sha256s: what bp_image.py writes
+  bp_sect.asm      the DSP voice as one octabam DspSection source for both payloads (the standalone's
+                   source resolved to octabam's dialect, RELOC copying from the table); checked against
+                   the standalone's instructions here, against octabam's assembler by
+                   octabam_section_check.py, bit for bit by host_check.py (OT303_SECT)
+  bp_sect_data.py  its table (DspSection.ptable) and per-payload text (DspSection.subst)
 
 Usage:  python3 tools/ot303/octabam_module.py        (after tools/build_blackpyramids_303.py)
+        python3 tools/ot303/octabam_module.py --section   (the DSP section alone)
 """
 import hashlib, pathlib, re, subprocess, sys, tempfile
 
@@ -265,7 +267,224 @@ def link_alone(src_text, at, cpu):
         return (tmp / "u.bin").read_bytes()
 
 
+# ---- the DSP as an octabam DspSection (backlog item 38) ----------------------------------------------------------
+# One source for both payloads, assembled by octabam's dsp_asm wherever the builder places it, entered by a DspHook at
+# the source seam (as octabam's OCTA303 SEAM). It is the card build's source (hwprobe_image.source, host=True) with
+# three edits to host.asm, made here: RELOC copies run 1 from the module's table (DspSection.ptable, the source's one
+# `$fab1e0`, which the build points at the words and turns into `x:(` when it puts them in X) instead of from SPRING's
+# records; the exit is `jmp @SEAMRET@` and payload A's raw-path test is `@RAWCHK@` (DspSection.subst). octabam's dsp_asm
+# has no equ, no expressions and no dc, so the text is resolved to numbers; it encodes a branch to a label only
+# forward, so each backward one is written as its 24-bit displacement (relative: right at any org).
+SECT_ORG = {"A": 0x1252, "B": 0x1012}       # the card build's orgs: where the checks assemble it (the builder picks)
+CURVE_BANK = 0x4840                         # octabam's stock curve bank, one place the build may put the table
+PTAB_N = 216                                # run 1: the engine's X block and the host's words (PB .. PB+215)
+_NUM = r"(?:\$[0-9a-fA-F]+|\d+)"
+_EXPR = re.compile(rf"(?<![\w$]){_NUM}(?:\s*[-+*/&|]\s*{_NUM})+(?![\w])")
+_LBL = re.compile(r"^([A-Za-z_]\w*):\s*(.*)$")
+
+
+def section_wrap():
+    """host.asm with the section form's three edits"""
+    w = (ROOT / "tools/ot303/host.asm").read_text()
+    w, n1 = re.subn(r"^        move    #>NXD,n1\n        move    #>OLD1,r1\n        do      #216,hq_rla\n"
+                    r"        move    x:\(r1\),a\n.*\n        move    a,x:\(r1\+n1\)\n        nop\n        move    \(r1\)\+\n",
+                    "        move    #>$fab1e0,r1\n        move    #>PB,r0\n        do      #216,hq_rla\n"
+                    "        move    p:(r1)+,a\n        nop\n        move    a,x:(r0)+\n        nop\n", w, flags=re.M)
+    w, n2 = re.subn(r"^        RAWCHK\n", "@RAWCHK@\n", w, flags=re.M)
+    w, n3 = re.subn(r"^        dc      \$0c0000\+CONT\b.*$", "        jmp     @SEAMRET@", w, flags=re.M)
+    if (n1, n2, n3) != (1, 1, 1):
+        sys.exit(f"section_wrap: host.asm changed shape (RELOC {n1}, RAWCHK {n2}, exit {n3})")
+    m = re.search(r"^RAWCHK\s+macro\n(.*?)^\s+endm\n", w, flags=re.M | re.S)
+    rawchk = "\n".join(l.split(";", 1)[0].rstrip() for l in m.group(1).splitlines() if l.split(";", 1)[0].strip())
+    return w, rawchk
+
+
+def resolve(src):
+    """expanded source -> octabam's dialect: comments and equ gone, every name and expression a number"""
+    consts, out = {}, []
+    for raw in src.splitlines():
+        line = raw.split(";", 1)[0].rstrip()
+        m = re.match(r"^\s*([A-Za-z_]\w*)\s+equ\s+(.+)$", line)
+        if m:
+            consts[m.group(1)] = int(eval(m.group(2).replace("$", "0x"), {}, dict(consts)))
+            continue
+        if not line.strip():
+            continue
+        for n in sorted(consts, key=len, reverse=True):
+            line = re.sub(rf"\b{n}\b", f"${consts[n] & 0xffffff:x}", line)
+        line = _EXPR.sub(lambda m: f"${int(eval(m.group(0).replace('$', '0x'))) & 0xffffff:x}", line)
+        body, lab = line.strip(), ""
+        m = _LBL.match(body)
+        if m:
+            lab, body = m.group(1) + ":", m.group(2)
+        if re.search(rf"(?<![\w$]){_NUM}\s*[-+*/]\s*{_NUM}", body) or body.startswith("dc "):
+            sys.exit(f"resolve: left unresolved: {body!r}")
+        if lab:
+            out.append(lab)
+        if body:
+            out.append(body if body.startswith("@") else "        " + body)
+    return "\n".join(out) + "\n"
+
+
+def _subst(text, kv):
+    for k, v in kv.items():
+        assert k in text, k
+        text = text.replace(k, v)
+    return text
+
+
+def section_source():
+    """-> (the section's source, {payload: {key: text}} subst, the table): the source identical for both payloads"""
+    import dsp_xasm
+    wrap, rawchk = section_wrap()
+    texts, ptab = {}, {}
+    for tag in ("A", "B"):
+        src, _ = hwprobe_image.source(tag, host=True, wrap=wrap)
+        texts[tag] = resolve(asm_macros.expand(src))
+        b = hwprobe_image.build(tag, host=True)                 # the card build: run 1's words (its X, xd above PB)
+        pb = b["syms"]["PB"]
+        ptab[tag] = tuple(b["x"][pb + b["xd"] + i] for i in range(PTAB_N))
+    if texts["A"] != texts["B"]:
+        sys.exit("section_source: the payloads' sources differ beyond CONT and RAWCHK")
+    if ptab["A"] != ptab["B"]:
+        sys.exit("section_source: run 1's words differ between the payloads")
+    text = texts["A"]
+    subst = {"A": {"@SEAMRET@": f"${hwprobe_image.PAYLOAD['A']['cont']:x}", "@RAWCHK@": rawchk},
+             "B": {"@SEAMRET@": f"${hwprobe_image.PAYLOAD['B']['cont']:x}", "@RAWCHK@": ""}}
+    assert hwprobe_image.PAYLOAD["A"]["rawp"] and not hwprobe_image.PAYLOAD["B"]["rawp"]
+    # the backward branches: their displacements, from each payload's long-branch assembly (octabam's sizes)
+    labels = {l[:-1] for l in text.splitlines() if l.endswith(":")}
+    def is_br(l):
+        p = l.split()
+        return len(p) == 2 and p[0] in dsp_xasm.BRANCHES and p[1] in labels
+    disp = {}
+    for tag in ("A", "B"):
+        found = []
+        dsp_xasm._assemble(_subst(text, subst[tag]), SECT_ORG[tag], branches=found)
+        disp[tag] = [t - a for a, t, _ in found]
+    nbr = sum(map(is_br, text.splitlines()))
+    if not (len(disp["A"]) == len(disp["B"]) == nbr):
+        sys.exit(f"section_source: {nbr} label branches, assembled {len(disp['A'])} / {len(disp['B'])}")
+    lines, k, back = text.splitlines(), 0, 0
+    for i, l in enumerate(lines):
+        if is_br(l):
+            da, db = disp["A"][k], disp["B"][k]
+            if da <= 0 or db <= 0:
+                op, tgt = l.split()
+                if da == db:
+                    lines[i] = f"        {op:<7} >${da & 0xffffff:06x}  ; {tgt}"
+                else:                           # it spans payload A's raw-path test: a displacement per payload
+                    key = f"@BACK{back}@"
+                    subst["A"][key], subst["B"][key] = f">${da & 0xffffff:06x}", f">${db & 0xffffff:06x}"
+                    lines[i] = f"        {op:<7} {key}  ; {tgt}"
+                back += 1
+            k += 1
+    return "\n".join(lines) + "\n", subst, ptab["A"], back
+
+
+def section_build(tag, text, subst, ptab, org=None, table="X"):
+    """The section as the builder would place it, assembled by our dsp_xasm (every branch long, as octabam's dsp_asm):
+    table "X": the words in X at the curve bank, the code at org (default: the card's); "P": the words in P at org, the
+    code after them. -> dict(org, words (P from org), x {addr: word}, syms (the card's names, this code's labels))"""
+    import dsp_xasm
+    org = SECT_ORG[tag] if org is None else org
+    t = _subst(text, subst[tag])
+    assert t.count("$fab1e0") == 1 and t.count("p:(") == 1
+    if table == "X":
+        t, code, pre, x = t.replace("$fab1e0", f"${CURVE_BANK:x}").replace("p:(", "x:("), org, [], \
+            {CURVE_BANK + i: v for i, v in enumerate(ptab)}
+    else:
+        t, code, pre, x = t.replace("$fab1e0", f"${org:x}"), org + len(ptab), list(ptab), {}
+    # our assembler checks each branch against its label: the label back from the comment (octabam's dsp_asm takes the
+    # displacement; octabam_section_check.py holds its words to these)
+    t = re.sub(rf"^(\s+(?:{'|'.join(sorted(dsp_xasm.BRANCHES))})\s+)\S+\s*; (\w+)$", r"\1\2", t, flags=re.M)
+    words, syms = dsp_xasm.assemble(t, code)
+    card = hwprobe_image.build(tag, host=True)
+    S = {k: v for k, v in card["syms"].items() if k not in card_labels(tag)}
+    S.update(syms)
+    return dict(org=org, code=code, words=pre + list(words), x=x, syms=S, ysyms=card["ysyms"], cont=card["cont"],
+                rawp=card["rawp"], card=card)
+
+
+def card_labels(tag):
+    src, _ = hwprobe_image.source(tag, host=True)
+    return set(re.findall(r"^([A-Za-z_]\w*):", asm_macros.expand(src), flags=re.M))
+
+
+def decoded_same(card_words, card_org, words, org):
+    """Decode both and align them by instruction text (every P-address operand masked); -> the differing stretches as
+    (card lines, section lines), counting an aligned instruction whose address operand names a different instruction
+    (by the alignment) as differing too"""
+    import difflib, dsp_xasm
+    ADDR = re.compile(r"\b(?:func_|label_|loc_)?\$?([0-9a-f]{4,6})\b|\$([0-9a-f]{3,6})\b")
+    def seq(w, o):
+        d = sorted(dsp_xasm.disassemble(w, o).items())
+        idx = {a: i for i, (a, _) in enumerate(d)}
+        txt, tgt = [], []
+        for _a, (t, _n) in d:
+            ts = []
+            def sub(m):
+                v = int(m.group(1) or m.group(2), 16)
+                if v in idx:
+                    ts.append(idx[v]); return "@"
+                return m.group(0)
+            txt.append(ADDR.sub(sub, t)); tgt.append(ts)
+        return txt, tgt
+    (a, at), (b, bt) = seq(card_words, card_org), seq(words, org)
+    sm = difflib.SequenceMatcher(a=a, b=b, autojunk=False)
+    amap = {}
+    for blk in sm.get_matching_blocks():
+        for k in range(blk.size):
+            amap[blk.a + k] = blk.b + k
+    out = [(a[i1:i2], b[j1:j2]) for op, i1, i2, j1, j2 in sm.get_opcodes() if op != "equal"]
+    for ia, ib in amap.items():
+        if [amap.get(x) for x in at[ia]] != bt[ib]:
+            out.append(([a[ia] + f" {at[ia]}"], [b[ib] + f" {bt[ib]}"]))
+    return out
+
+
+def write_section():
+    text, subst, ptab, back = section_source()
+    for tag in ("A", "B"):
+        s = section_build(tag, text, subst, ptab)
+        card = s["card"]
+        diff = decoded_same(card["words"], card["org"], s["words"], s["org"])
+        # the one intended difference: RELOC's copy (the card's from SPRING's records through n1, ours from the table)
+        pb = card["syms"]["PB"]
+        want_card = sorted([f"move    #>${(-card['xd']) & 0xffffff:x},n1", f"move    #>${pb + card['xd']:x},r1",
+                            "move    x:(r1),a", "move    a,x:(r1+n1)", "move    (r1)+"])
+        want_sect = sorted([f"move    #>${CURVE_BANK:x},r1", f"move    #>${pb:x},r0", "move    x:(r1)+,a",
+                            "move    a,x:(r0)+"])
+        got_card, got_sect = sorted(l for c, _ in diff for l in c), sorted(l for _, d in diff for l in d)
+        if (got_card, got_sect) != (want_card, want_sect):
+            sys.exit(f"payload {tag}: the section's instructions differ from the card build's beyond RELOC:\n"
+                     + "\n".join(f"  card {c}\n  sect {d}" for c, d in diff))
+        print(f"  section {tag}: {len(s['words'])} words (the card's {len(card['words'])}, every branch long); "
+              f"decoded, the card's instructions and targets but RELOC's copy ({len(got_card)} -> {len(got_sect)} lines)")
+    hdr = ["; BLACKPYRAMIDS_303's DSP voice as an octabam DspSection, both payloads. GENERATED by",
+           "; tools/ot303/octabam_module.py from tools/ot303/{lite/ot303_engine_lite.asm,host.asm} (hwprobe_image.source,",
+           "; the card build's source): numbers for names (octabam's dsp_asm has no equ), backward branches as",
+           "; displacements, RELOC copying from the module's table. Do not edit; edit those and regenerate.",
+           "; SPDX-License-Identifier: MIT",
+           "; SPDX-FileCopyrightText: 2026 Zac Kyoti",
+           "; SPDX-FileCopyrightText: 2009 Robin Schmidt (Open303, MIT: the algorithm and constants ported here)"]
+    (OUT / "bp_sect.asm").write_text("\n".join(hdr) + "\n" + text)
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    data = ["# BLACKPYRAMIDS_303's DSP section data. GENERATED by tools/ot303/octabam_module.py -- do not edit.",
+            "# PTABLE: run 1 (the engine's X block and the host's words, PB .. PB+215), RELOC's source (DspSection.ptable).",
+            "# SUBST: what differs per payload (DspSection.subst): the stock code after the source, payload A's raw-path test.",
+            f"SOURCE_SHA256 = {sha!r}   # bp_sect.asm below its header",
+            "PTABLE = (" + ",".join(f"0x{v:06x}" for v in ptab) + ")",
+            "SUBST = {" + ", ".join(f"{t!r}: {{" + ", ".join(f"{k!r}: {v!r}" for k, v in kv.items()) + "}"
+                                    for t, kv in subst.items()) + "}"]
+    (OUT / "bp_sect_data.py").write_text("\n".join(data) + "\n")
+    print(f"  bp_sect.asm: {sum(1 for l in text.splitlines() if not l.endswith(':'))} lines, {back} backward branches "
+          f"as displacements, sha256 {sha[:16]}...; table {len(ptab)} words")
+
+
 def main():
+    if sys.argv[1:] == ["--section"]:            # the DSP section alone (no standalone build needed)
+        return write_section()
     ref = (WORK / "ot303_runtime.bin").read_bytes()
     src = runtime_source()
     for cpu in ("5407", "54455"):             # the standalone's ISA, and octabam's DRAM units'
@@ -290,30 +509,7 @@ def main():
     print(f"  bp_runtime.s: {len(ref)} B linked alone at 0x{dram.RESERVE:08x} (5407 and 54455) = the standalone "
           f"runtime, sha256 {sha}")
 
-    data = ["# BLACKPYRAMIDS_303's DSP, both payloads. GENERATED by tools/ot303/octabam_module.py from",
-            "# tools/ot303/{ot303_engine.asm,host.asm} through tools/ot303/hwprobe_image.py (host=True) -- the",
-            "# standalone build's words; bp_dsp_<payload>.asm is the source as assembled. Do not edit.",
-            f"RUNTIME_ADDR = 0x{dram.RESERVE:08x}", f"RUNTIME_SHA256 = {sha!r}", "PAYLOAD = {"]
-    for tag in ("A", "B"):
-        b = hwprobe_image.build(tag, host=True)
-        s, _ = hwprobe_image.source(tag, host=True)
-        (OUT / f"bp_dsp_{tag}.asm").write_text(
-            f"; BLACKPYRAMIDS_303, DSP payload {tag}, org P:${b['org']:x}. GENERATED by tools/ot303/octabam_module.py\n"
-            f"; (tools/ot303/ot303_engine.asm + host.asm, macros expanded, layout substituted); tools/dsp_xasm.py\n"
-            f"; assembles it into bp_dsp_data.py's words. Do not edit.\n" + asm_macros.expand(s))
-        w = b["words"]
-        x = sorted(b["x"].items())
-        wsha = hashlib.sha256(b"".join(v.to_bytes(3, "big") for v in w)).hexdigest()
-        data += [f"    {tag!r}: dict(",
-                 f"        org=0x{b['org']:05x}, seam=0x{b['seam']:05x}, seam_entry=0x{b['seam_entry']:05x}, cont=0x{b['cont']:05x},",
-                 f"        words_sha256={wsha!r},",
-                 "        words=(" + ",".join(f"0x{v:06x}" for v in w) + "),",
-                 "        x=(" + ",".join(f"(0x{a:05x},0x{v:06x})" for a, v in x) + "),",
-                 "    ),"]
-        print(f"  payload {tag}: {len(w)} words at P:0x{b['org']:05x}, {len(x)} X words, seam P:0x{b['seam']:05x} -> "
-              f"P:0x{b['seam_entry']:05x}")
-    data.append("}")
-    (OUT / "bp_dsp_data.py").write_text("\n".join(data) + "\n")
+    write_section()
 
 
 if __name__ == "__main__":

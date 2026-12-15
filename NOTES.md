@@ -42754,3 +42754,26 @@ fell silent after step 2's own gate and step 7 restarted), always that note.
   (T5); MON on/off clean fades; MON on two COMPRESSORs (T2, T6) without bleed; DARK REV long/high-mix on FX2 of
   T1, T2, T5, T6 with SC running: no artifacts, ducking/MON unchanged; CHARACTER KEY=T1 with SC loaded follows T1
   (through KEYBUS, as before the move: not evidence about $990/$991). BP_OBVRB1 not flashed.
+## 2026-12-14 (`bp-sect`, BLACKPYRAMIDS_303) — the octabam form as an ordinary DspSection (backlog item 38, WIP)
+
+The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/handoffs/OT303_OCTABAM_SECTION_HANDOFF.md §8.
+- **Generator** (`tools/ot303/octabam_module.py`, `--section` for the DSP alone): `bp_sect.asm` = the standalone's source
+  (hwprobe_image.source, host=True) resolved to octabam's dialect (205 equ and expressions folded), with three host.asm
+  edits made in the generator: RELOC copies run 1 from the table (`#>$fab1e0`, `p:(r1)+` -> the build's `x:(`), the exit
+  `jmp @SEAMRET@`, payload A's raw-path test `@RAWCHK@`. Backward branches (octabam's dsp_asm encodes a label branch only
+  forward) are written as 24-bit displacements with the label as a comment; `bsr ot303` spans RAWCHK, so it is `@BACK0@`
+  per payload. `bp_sect_data.py`: PTABLE (run 1, 216 words, identical on A and B) and SUBST. Old bp_image.py,
+  bp_dsp_A/B.asm, bp_dsp_data.py removed (Modwerk only names bp_image.py in a comment).
+- **Gates:** the generator decodes the section against the card build: the same instructions and branch targets except
+  RELOC's copy (5 -> 4 lines). `tools/ot303/octabam_section_check.py <octabam clone>`: octabam's own assemble_syms
+  (refuse_rep, label prefix, roundtrip, mpysu audit) at 4 orgs x table X/P x both payloads = our words, ALL GOOD
+  (octabam 1720744b, its dsp_asm built at pin 8b731966 in bp-mw-lite/out/octabam-sect). `OT303_SECT=X|P[:org]
+  host_check.py`: BIT-EXACT both payloads at X, P, X:800, P:c3a, X:1700, no SPRING data present.
+- **Cost of octabam's long branches:** saw 283.3 / square 300.2 cycles a sample (card 280.7 / 296.6), worst note frame
+  339.4 (334.9); a non-BP track's seam call 51.5 cycles (47.8). 977 (A) / 974 (B) words + 216 table.
+- **Manifest:** DspSection(bp_sect.asm, priority 34 = after every module today, ptable, subst, DspHook sg_entry at
+  A 0x39C / B 0x1A2 over 0x567000 0x00020E); claims X:$7b04+$f8, Y:$7a5+$847; conflicts ANALOG BD, SYNTH MACHINE,
+  SCALE QUANTIZER, SIDECHAIN_COMPRESSOR (key bus); SPRING REV / TAPE ECHO dropped; pressure_blocker kept. Loads in
+  octabam's schema (subst both payloads, one $fab1e0).
+- **Not done:** an octabam build (test remix with PLATE + SPRING given up and DSP effects), the octabam wrapper /
+  README / test remixes, the unit. Not published; octabam #1422 still open.

@@ -21,6 +21,20 @@ OUT = ROOT / 'out' / 'ot303' / 'host'
 VEND = H.NEW
 
 
+def section(tag, how):
+    """the octabam section form (octabam-modules/blackpyramids-303/bp_sect.asm, octabam_module.section_build) as the
+    builder may place it: OT303_SECT = X | P (the table in X at the curve bank / in P before the code), optionally
+    X:ORG / P:ORG (hex) for the first P word; no SPRING records anywhere: RELOC's copy reads the table"""
+    import importlib.util, octabam_module as M
+    table, _, org = how.partition(':')
+    mod = ROOT / 'octabam-modules/blackpyramids-303'
+    spec = importlib.util.spec_from_file_location('bp_sect_data', mod / 'bp_sect_data.py')
+    D = importlib.util.module_from_spec(spec); spec.loader.exec_module(D)
+    s = M.section_build(tag, (mod / 'bp_sect.asm').read_text(), D.SUBST, D.PTABLE, int(org, 16) if org else None, table)
+    print(f'payload {tag}: section, table in {table}, P:{s["org"]:x} (code P:{s["code"]:x}), {len(s["words"])} P words')
+    return dict(s, words=s['words'], org=s['org'])
+
+
 def w24(words):
     return b''.join((w & 0xffffff).to_bytes(3, 'little') for w in words)
 
@@ -60,6 +74,8 @@ def main():
         if os.environ.get('OT303_BASE'):
             import base_engine
             b = base_engine.build(tag)
+        elif os.environ.get('OT303_SECT'):
+            b = section(tag, os.environ['OT303_SECT'])
         else:
             b = H.build(tag, host=True)
         d = OUT / tag
