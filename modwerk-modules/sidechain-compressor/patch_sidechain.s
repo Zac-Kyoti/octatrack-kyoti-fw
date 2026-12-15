@@ -58,22 +58,21 @@ mon_step:                               | as key_step, then kept on 2..3
     move.l  8(%sp),-(%sp)
     jsr     STEP_TALLY
     addq.l  #8,%sp
-    moveq   #3,%d1
-    cmp.l   12(%sp),%d1
-    beq.s   ms_add                      | ON (3) steps from 3
-    moveq   #2,%d1                      | anything else is shown OFF: it steps from 2
-ms_add:
-    add.l   %d1,%d0
-    moveq   #2,%d1
-    cmp.l   %d1,%d0
-    bge.s   ms_lo
-    move.l  %d1,%d0
-ms_lo:
-    moveq   #3,%d1
-    cmp.l   %d1,%d0
-    ble.s   ms_hi
-    move.l  %d1,%d0
-ms_hi:
+| On two positions a turn up is ON (3) and a turn down is OFF (2), whatever it showed; no turn
+| keeps ON only for 3 (an older save's 0/1 shows OFF, so it stays OFF). The same results as
+| stepping from 3/2 and keeping 2..3, 8 bytes shorter (2026-12-14, the base's flash slot).
+    tst.l   %d0
+    blt.s   ms_off
+    bgt.s   ms_on
+    moveq   #3,%d0
+    cmp.l   12(%sp),%d0
+    beq.s   ms_ret                      | no turn, ON: stays 3
+ms_off:
+    moveq   #2,%d0
+ms_ret:
+    rts
+ms_on:
+    moveq   #3,%d0
     rts
 
     .balign 2
@@ -187,7 +186,7 @@ hz_go:
     bcc.s   hz_k
     addq.l  #5,%d1
     divu.w  #10,%d1
-    andi.l  #0xffff,%d1                 | f in Hz
+    mvz.w   %d1,%d1                 | f in Hz
     move.l  %d1,-(%sp)
     pea     hz_d
     bra.s   hz_print2
@@ -196,15 +195,15 @@ hz_k:
     bcc.s   hz_kk
     addi.l  #500,%d1
     divu.w  #1000,%d1
-    andi.l  #0xffff,%d1                 | tenths of a kHz
+    mvz.w   %d1,%d1                 | tenths of a kHz
     lea     hz_dk,%a0
 hz_tenths:                              | d1 = tenths, a0 = "%d.%d..." format, a1 = buf
     divu.w  #10,%d1                     | low word units, high word tenths
     move.l  %d1,%d0
     swap    %d0
-    andi.l  #0xffff,%d0
+    mvz.w   %d0,%d0
     move.l  %d0,-(%sp)
-    andi.l  #0xffff,%d1
+    mvz.w   %d1,%d1
     move.l  %d1,-(%sp)
     move.l  %a0,-(%sp)
     move.l  %a1,-(%sp)
@@ -276,9 +275,7 @@ hz_k1:
     .balign 2
     .global key_list_fix
 key_list_fix:
-    move.l  20(%sp),%d0
-    or.l    #2,%d0
-    move.l  %d0,20(%sp)
+    bset    #1,23(%sp)                  | the flags long's bit 1 (its low byte; 8 bytes shorter)
     jmp     LIST_FN
 
 | =====================================================================
@@ -391,23 +388,19 @@ sn_lane:
 | Loading the project pulls it to KEY's last value, 8, before the first frame (factory OT DEMO:
 | Part 2 T1 FX2 stored 1/127/0/0/0, shows KEY T8), so it arrives as KEY 8 + KGN 0 + KBAS OFF +
 | KWID 0: keyed from T8 through a ~28 Hz key at -24 dB. That exact set is reset as KEY > 8 is.
+| KEY, KGN, KBAS and KWID are read as one long, as the base's precheck reads them (2026-12-14,
+| the base's flash slot): 0x08000000 is stock's leftover, 0x09000000 and up a KEY above 8.
 sn_fix:
-    moveq   #0,%d1
-    move.b  (2,%a1),%d1
-    cmpi.l  #8,%d1
-    bhi.s   sn_reset
-    bne.s   sn_mon                      | KEY 0..7: the user's
-    tst.b   (3,%a1)                     | KEY 8: stock's own, pulled from 127, if KGN, KBAS and
-    bne.s   sn_mon                      | KWID are all still stock's 0
-    tst.b   (4,%a1)
-    bne.s   sn_mon
-    tst.b   (5,%a1)
-    beq.s   sn_reset
-sn_mon:
+    move.l  (2,%a1),%d1
+    cmpi.l  #0x08000000,%d1
+    beq.s   sn_reset                    | KEY 8 with KGN, KBAS and KWID still stock's 0
+    cmpi.l  #0x09000000,%d1
+    bcc.s   sn_reset                    | KEY > 8
+    moveq   #0,%d1                      | KEY 0..8: the user's
     move.b  (1,%a1),%d1
     subq.l  #2,%d1
-    cmpi.l  #1,%d1
-    bls.s   sn_done                     | 2 or 3: this version's MON
+    lsr.l   #1,%d1
+    beq.s   sn_done                     | 2 or 3: this version's MON
     move.b  #2,(1,%a1)
     rts
 sn_reset:
