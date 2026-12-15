@@ -51,10 +51,16 @@ All line numbers are in octabam main `8d59e910`. A scratch clone is at `sc-mon3/
 | --- | --- | --- |
 | Voice P code | 1,027 words over SPRING (fixed org) | none once it is packed by the builder |
 | X block + constants | first-frame copy to X:$7b24 (bp_image docstring); `bp_dsp_A.asm` XB=$7b40, $70 words; source = SPRING's X records (716 words) | OCTA303 SEAM X:$7C00-$7CFF (adjacent, not overlapping; the two conflict on the ColdFire anyway) |
-| Y: tanh $7a5 (1,026 words), lite table $ba7 (756), state $f40 ($ab) -> **Y:$7a5-$feb**, streamed from the ColdFire, never uploaded | both cores | **SIDECHAIN_COMPRESSOR Y:$7f0-$9ff** (key bus + MON); **BUSDELAY Y:$0-$7fff** and **BUSVERB Y:$800-$57ff** (the bus servers' private Y); VARISPEED_EMUS Y:$a00-$fff (not an octabam module today) |
+| Y: tanh $7a5 (1,026 words), lite table $ba7 (756), state $f40 ($ab) -> **Y:$7a5-$feb**, streamed from the ColdFire, never uploaded | both cores | **SIDECHAIN_COMPRESSOR Y:$7f0-$9ff** (key bus + MON); single private words the ledger finds in source: DELAY SERVER (B) $903, $907-$90A, $90D, REVERB SERVER (A) $905, $906, $9F0-$9F6; words the ledger does NOT see (§3a): SEND $900, $9C1, $9C2, CHARACTER / CHARACTER TXTR $990, $991; VARISPEED_EMUS Y:$a00-$fff (not an octabam module today) |
 
-The SC session moves SC's key bus out of $7f0-$9ff (§5). Whether BP can share a remix with a bus server
-(octabam-bus and the like) is a separate question; the claims will show it.
+BUSDELAY's Y:$0-$7fff and BUSVERB's Y:$800-$57ff claims are `half_relative`: they resolve into the shared
+window, not low Y, so they do not reach BP's Y (correction from the BP session's recon, octabam `1720744b`).
+
+**3a. The ledger's blind spot.** Its source scan matches only four-digit literals such as `y:>$09xx`, so
+it misses SEND's writes (`send_client.asm` 179-246) and CHARACTER's reads (`character.asm` 296-342). When
+BP declares its Y as a claim, grep the module sources as well; a clean ledger is not proof on its own.
+
+The SC session moves SC's key bus out of $7f0-$9ff (§5).
 
 ## 4. Proposed work (BP session)
 
@@ -83,7 +89,7 @@ The SC session moves SC's key bus out of $7f0-$9ff (§5). Whether BP can share a
 
 - Move SC's octabam key bus and MON words ($210 words, both cores) out of Y:$7f0-$9ff:
   - The octabam form already substitutes the addresses (`@KEYB@`, `@KEYB1@`, `@MONB@`, sidechain-compressor manifest ~116).
-  - We first survey free Y in octabam with the ledger.
+  - We first survey free Y in octabam with the ledger and a grep of every module's source (§3a), avoiding BP's Y:$7a5-$feb (fixed: the ColdFire streams to it).
   - KYOTI's $7df0-$7fff spot breaks octabam's +$3DFD slot rule by 14 words, so it can't be reused as-is.
 - This also clears SC's present overlap with DELAY SERVER / REVERB SERVER.
 - We tell you the new range when it is chosen.
