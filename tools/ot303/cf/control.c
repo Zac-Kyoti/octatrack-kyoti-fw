@@ -641,9 +641,9 @@ int ot_validate_part(uint8_t *part) {
  * long at +0, bit s - 32),
  * the length and scale of the pattern (+0x8e53/+0x8e54) or, in PER TRACK mode (+0x8e55), the
  * track's (+0x50/+0x51); ticks per step 0x400aba50[scale], tempo 0x80001814 = BPM x 24. */
-struct ot_qn { uint32_t gl, sl; uint8_t step, slide, call, acc, len, toend, gate, cnt; };
+struct ot_qn { uint32_t gl, sl; uint8_t step, slide, call, acc, len, toend, gate, cnt; uint32_t qf; };   /* qf: queued at frame */
 #define QN 4u
-static struct ot_qn q[8][QN] = {{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}};
+static struct ot_qn q[8][QN] = {{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}};
 static uint8_t qn[8] = {0}, qcall[8] = {0}, qlast[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, qlen[8] = {0};
 static uint32_t qctx[8] = {0};          /* the step being scheduled: 1 << 24 | bank << 16 | pattern << 8 | step */
 static struct ot_voice voice[8] = {{{0}, 0, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {0}}};
@@ -831,7 +831,8 @@ void ot_note(unsigned track) {
     unsigned acc = U8(trk + 0x59 + 32u * s + OT_ACC);      /* MT27: the step's ACC p-lock (0xff: none) */
     struct ot_qn e = {gl, sl, (uint8_t)s, (uint8_t)step_bit(trk, 0x48, s), qcall[track], (uint8_t)(acc > 127 ? 0 : acc),
                       (uint8_t)len, (uint8_t)(s + count >= len), (uint8_t)gate,   /* toend: its ties reach the last step */
-                      (uint8_t)((U8(trk + 0x89a + 2u * s) >> 5) + 1u)};   /* Trig Count: the trig word's bits 15-13, + 1 */
+                      (uint8_t)((U8(trk + 0x89a + 2u * s) >> 5) + 1u),    /* Trig Count: the trig word's bits 15-13, + 1 */
+                      ot_frames};
     unsigned k = qn[track];
     if (k && q[track][k - 1].step == s && q[track][k - 1].call == qcall[track]) q[track][k - 1] = e;   /* the same call again */
     else {
@@ -999,14 +1000,34 @@ static unsigned mm_drops(unsigned t) {
 }
 #endif
 
-/* the trig's note: the oldest queued, or none */
+/* The trig's note (2026-12-14, the author on the unit, every form: a note's ties and slide hold dropped now and then, always
+ * the same note -- the one after the pattern's first, the only one whose gate differs from the note before it): at the
+ * pattern wrap a trig could miss its note, or the queue hold one too many, and the oldest-first pairing then gave every
+ * later trig the note queued for the step before, until the stale one aged out (BP_TIEDIAG2: those trigs marked). The
+ * trig takes the note queued for the step stock is playing (0x800064e0 + t: the trig's own step at every trig in ot_emu,
+ * the first after PLAY included), any older ones dropped unplayed; none queued for that step (negative micro-timing fires
+ * a step's trig before stock moves to it): the oldest, as before. -> 0 none, else 1 + the notes dropped. */
+uint32_t ot_qskips = 0, ot_rescues = 0;
 static unsigned take(unsigned track, struct ot_qn *out) {
-    unsigned k = qn[track];
+    const unsigned k = qn[track], ps = U8(0x800064e0u + track);
+    unsigned j = 0;
     if (!k) return 0;
-    *out = q[track][0];
-    for (unsigned i = 1; i < k; ++i) q[track][i - 1] = q[track][i];
-    qn[track] = (uint8_t)(k - 1);
-    return 1;
+    for (unsigned i = 0; i < k; ++i)
+        if (q[track][i].step == ps) { j = i; break; }
+    *out = q[track][j];
+    for (unsigned i = j + 1; i < k; ++i) q[track][i - j - 1] = q[track][i];
+    qn[track] = (uint8_t)(k - j - 1);
+    ot_qskips += j;
+    return 1u + j;
+}
+/* A flag while stock's stepping word (0x800065b8) is not 1 is no trig (MT4: a Part or pattern change while stopped sets the
+ * flag) -- unless a note was queued for the step stock is playing within the last two steps: the sequencer is running
+ * (stopped, nothing is queued and a queued note ages out), so that is the step's trig, at the wrap. */
+static unsigned fresh_note(unsigned track) {
+    const unsigned ps = U8(0x800064e0u + track);
+    for (unsigned i = 0; i < qn[track]; ++i)
+        if (q[track][i].step == ps && (ot_frames - q[track][i].qf) * 16u <= 2u * q[track][i].sl) return 1;
+    return 0;
 }
 
 /* The FLEX renderer (kind table slot 1), ABI measured by octabam at 4000d430/4000d518: every track
@@ -1152,6 +1173,7 @@ int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) 
         p[OT_ACC] = acc_now[track];
         ++core_frames[track >= 4];
         if (live[track].pending && (int32_t)(ot_frames - live[track].pending) > 0) live[track].pending = 0;   /* lapsed */
+        unsigned resc = 0, tk = 0;                           /* the wrap rescue (fresh_note), take()'s result */
         if ((flag & 16) && live[track].pending && !dsp_ready(track)) {
             live[track].armed = 1;                           /* its START came; the DSP's tables have not */
             struct ot_qn e;
@@ -1179,7 +1201,7 @@ int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) 
             /* the key is up: the gate closes (host.asm EV bit 2 -- it never starts a note) */
             live[track].release = 0;
             if (live[track].sounding) { live[track].sounding = 0; ev = OT_EV_OFF; }
-        } else if ((flag & 16) && U32(0x800065b8u) != 1) {   /* the sequencer stepping (kb memory-map) */
+        } else if ((flag & 16) && U32(0x800065b8u) != 1 && !(resc = fresh_note(track))) {   /* the sequencer stepping (kb memory-map) */
             ++ot_strayflags;                                 /* transport stopped: no sequencer note */
             trace(2, track, 0xfe, flag << 8 | qn[track]);
         } else if (flag & 16) {
@@ -1207,8 +1229,17 @@ int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) 
                 if (take(track, &e)) { ++ot_mm_drops; (void)rt_arm(track, &e); }   /* consumed unplayed: trigs and notes stay paired */
             } else
 #endif
-            if (take(track, &e)) {
+            if ((tk = take(track, &e)) != 0) {
                 ++ot_trigs;
+                ot_rescues += resc;
+#ifdef OT303_TIEDIAG
+                {   /* DIAGNOSTIC: a trig the new pairing changed sounds a fifth up (stale notes dropped), an octave up (taken at
+                     * the wrap while the stepping word was not 1), both: an octave and a fifth */
+                    const unsigned dg = (tk > 1u ? 7u : 0u) + (resc ? 12u : 0u), pt = p[OT_PTCH];
+                    const unsigned dn = dg % 12u ? 12u - dg % 12u : 12u;
+                    if (dg) p[OT_PTCH] = (uint8_t)(pt + dg <= OT_PTCH_MAX ? pt + dg : pt >= dn ? pt - dn : pt);
+                }
+#endif
                 ev = OT_EV_NOTE | (e.slide ? OT_EV_SLIDE : 0);
                 gl = rt_arm(track, &e);
                 nt_frame[track] = ot_frames; nt_step[track] = e.step; nt_len[track] = e.len; nt_sl[track] = e.sl;

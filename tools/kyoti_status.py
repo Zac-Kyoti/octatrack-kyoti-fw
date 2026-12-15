@@ -58,7 +58,7 @@ FINAL = {
         "mainos_reload_from_project.bin":                    "086c7ee9e16ba454e231a89cba40560f905cb626d1543a321bf1ba380963c369",
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
         "mainos_rec_trig_mute.bin":                          "f8ee2d55ac6d253699b5c4bc2a35a02c587badc3fb43353d17bfc605f47d1c10",
-        "mainos_blackpyramids_303.bin":                      "e8afa22d3cbff4a4786dc69b466c7776f8b5ad060a06f372ebff8312d4ccc788",   # the lite voice, the author 2026-12-11; ColdFire words per knob group, flashed OK by the author 2026-12-13
+        "mainos_blackpyramids_303.bin":                      "a25b05cca93b5683ef1f11d26ac4c52440c7109f37dbaa8903a1ec796a4b113c",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; a trig takes the note queued for the playing step, flashed OK by the author 2026-12-15
         "mainos_varispeed.bin":                              "194c93e0f599d0e9898b859a2371d32220eb2e3f6db8100afeede70b61b49ca5",
         "mainos_varispeed_emus.bin":                         "d6fa45429aaadfb97de96b3846f0e4cbd376fd03b4ff70a602034e5480f36594",
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
@@ -69,7 +69,7 @@ FINAL = {
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
         "mainos_kyoti_v1.9bc.bin":                           "19b4cadcf6bf7c0a51c74d95c98b7b74d2d2b52a478ea1319500e0a77e4ae4af",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group + sc_key127: flashed OK by the author, 2026-12-13
     },
-    "build_blackpyramids_303.py":          "15bfdb2a9787d475ebd72e7f834f7c02e3a2ce7620ee0fde374eb7e1f14c58c0",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13
+    "build_blackpyramids_303.py":          "33bb34c4f34f1a7aaa973bf90d400b57181e7938550633d67c442a0b252c83bf",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; trig pairing by the playing step 2026-12-15
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
     "build_varispeed.py":                  "979725b552950531ee09972f50986c4fa37f79fab8074d3fd35eece876197e01",
     "build_varispeed_emus.py":             "afc1c602dbf3a7d4e8a993a4d1ad85ffec3a0e350a554f0d216f109202d999c4",

@@ -128,7 +128,8 @@ LITE_N8 = os.environ.get('OT303_LITE_N', '4' if HEAVY else '8') == '8'
 CF_DEFS = ((['-DOT303_LITE'] if LITE and not MIXED else []) + (['-DOT303_MIXED'] if MIXED else []) + (['-DOT303_ATK05'] if ATK05 else [])
            + (['-DOT303_NO_RESGUARD'] if NO_RESGUARD else [])
            + (['-DOT303_LITE_LOG2N=3'] if LITE_N8 else [])
-           + (['-DOT303_R4F'] if R4F else []))
+           + (['-DOT303_R4F'] if R4F else [])
+           + (['-DOT303_TIEDIAG'] if os.environ.get('OT303_TIEDIAG') == '1' else []))   # the 2026-12-14 tie diagnostic (control.c)
 
 
 def _sx(v):

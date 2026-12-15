@@ -42695,3 +42695,27 @@ image carry no BLACKPYRAMIDS_303 code and keep their pins.
   fixture remix -- rebuild the remix before testing its image. Modwerk: #2932 docs fix 04a60b4ed (on-screen values),
   comment issuecomment-7687421644 proposes the validator base hook (stacked base PR + SC 0.2.4 / fold into #2963 /
   cumulative draft); 0.2.3 keeps the KEY-8 rule.
+
+## 2026-12-15 (`bp-pairfix`, BLACKPYRAMIDS_303 + KYOTI) — the tie / slide drop: trigs paired by the playing step; PROMOTED FINAL
+
+The author on the unit (OB_BPSFX1, then every form incl. KYOTI V1.9BC FINAL): now and then, hands-off, the note after a
+pattern's first note lost its ties and slide hold (a line N N T T T T S . N N N T N N S N, GATE 8, 120 BPM: steps 2 -> 7
+fell silent after step 2's own gate and step 7 restarted), always that note.
+- ot_emu never did it (tools/ot303/diag_tie_trigless.py: 218 bars on OB_BPSEAM1 and on the standalone, six DSP timing
+  variants: every gate right). Bisect by ear was unreliable (intermittent); item 38's section form is NOT the cause.
+- BP_TIEDIAG1/2 (audible markers): the look-ahead was right; the drop's trigs took a note queued for another step (a
+  fifth up): the oldest-first pairing shifted at the wrap (a trig missing its note, or one queued note too many), so
+  step 2 played step 1's note with its short gate and its own (held) note aged out unplayed. Forcing a stray trig at
+  the wrap in ot_emu (0x800065b8 = 0) reproduces it exactly.
+- Fix (control.c take()): a trig takes the note queued for stock's playing step (0x800064e0 + t: the trig's own step
+  at every trig in ot_emu, the first after PLAY included), older ones dropped unplayed (ot_qskips); none for that step
+  (negative micro-timing): the oldest, as before. fresh_note(): a flag while 0x800065b8 != 1 still takes a note queued
+  within two steps for the playing step (ot_rescues). ot_emu: clean lines unchanged; a forced stray rescued; a forced
+  shift repaired (the held gate kept). BP_TIEDIAG3 on the unit (OT303_TIEDIAG markers): held, the drop moment marked a
+  fifth = a stale note dropped (an extra queued note at the wrap; its source unknown -> backlog 39). BP_PAIRFIX1
+  (unmarked) on the unit: all good.
+- Gates: verify_tie_xfer / trig_count / first_gate / one_per_core / part_carry / part_roundtrip ALL GOOD; verify_ot303
+  only the known DARK REV core-1 stopwatch line (the promoted final fails it identically; backlog 36, the author: find
+  out some day whether it affects the sound).
+- PROMOTED FINAL (the author's word): standalone mainos a25b05cc… (unit 33bb34c4…, bin eba9e0c6…, the flashed one);
+  KYOTI V1.9BC mainos d221eba3… (bin 3a221096…, not flashed as such). V1.9 / V1.9C carry no BP: byte-identical.

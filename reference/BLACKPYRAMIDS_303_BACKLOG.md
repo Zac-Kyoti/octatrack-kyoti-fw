@@ -54,6 +54,9 @@ not (the lite voice's cycle savings; an oscillator restart).
     keeps the old PTCH; an all-zero parked-knob block reads as a VARISPEED park; a BP slice arriving by TRACK PASTE,
     Clyps FULL load or project load bypasses ot_assign. NOTES 2026-11-19.
 17. **Emulator gap**: ot_emu renders no BLKPYRAMD audio.
+39. **Why the queue held one note too many at the pattern wrap** (2026-12-15): on the unit only, now and then; the trig
+    pairing by the playing step (control.c take()) drops it harmlessly (BP_TIEDIAG3 marked it), but its source is
+    unknown and ot_emu never makes it (tools/ot303/diag_tie_trigless.py, 218 bars). NOTES 2026-12-15.
 
 ## CPU / memory
 
@@ -64,6 +67,8 @@ not (the lite voice's cycle savings; an oscillator restart).
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other
    check passes. Pre-existing, not the round-4 renderer front (same failure with the old renderer). NOTES "round 4".
+   A known emulator effect (it shows on every build). The author (2026-12-15): at some point, not now, find out
+   whether it affects the sound, in DARK REV or anywhere else.
 37. **The soft attack's RES fade (MT10) never acts** (found 2026-12-10): params.c fades RC1 out for RES 100-114 and
    drops it from 115, but it reads the tapered RES (knob 127 -> 86) since 205d540, so every final runs the 1 ms soft
    attack at every RES. Do not "fix" it blindly: that 1 ms attack is what gives high notes at high RES their onset
