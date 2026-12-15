@@ -47,7 +47,8 @@ the others go back to FLEX with their pre-303 settings.
 A REMIX WITH THIS MODULE gives up enough stock effects for one run of about 977 words (P), plus the table's
 216 when DJ EQ stays: SPRING REV alone is not enough while DARK REV stays (its kept helper cuts SPRING's words
 into 820 + 208); SPRING + PLATE REV is (1,414). Not beside ANALOG BD or OCTA303 SEAM (the same source seam), nor
-a module claiming the voice's X or Y (the bus servers, SIDECHAIN_COMPRESSOR's key bus today).
+a module claiming the voice's X or Y (the bus servers; SIDECHAIN_COMPRESSOR
+fits since its octabam key bus moved to Y:$7e00 / MON Y:$be00, the claims checking it).
 
 MEASURED. The voice (the light voice of 11 Dec 2026): in KYOTI V1.9BC images on the author's MKI, one voice per
 core beside eight DJ EQs, all checks pass, and in A/B images against the earlier 4x voice. One per core and the
@@ -155,8 +156,6 @@ MODULE = Module(
         ("ANALOG BD", "the same source seam (P:0x39c / 0x1a2) and the machine chooser's sixth row"),
         ("SYNTH MACHINE", "the same FLEX renderer slot (0x400d6438) and MIDI note site (0x4000e746)"),
         ("SCALE QUANTIZER", "the same MIDI note site (0x4000e746)"),
-        ("SIDECHAIN_COMPRESSOR", "its octabam key bus and MON words are in the voice's Y (Y:$7f0-$9ff) "
-                                 "until they move"),
     ),
     claims=Claims(dsp_ranges=(
         DspRange("x", 0x7B04, 0xF8, "the voice's X on both cores: the copy's mark (X:$7b04), m0-m7 saved "

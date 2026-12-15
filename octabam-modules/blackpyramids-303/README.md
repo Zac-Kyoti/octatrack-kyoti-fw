@@ -111,8 +111,8 @@ seam), nor the bus servers.
 
 - One voice per DSP core.
 - PTCH ends at C6; a higher value (a CC, an LFO, an older project's) plays octaves down.
-- It refuses SIDECHAIN_COMPRESSOR while SIDE-CHAIN's octabam key bus sits at Y:$7f0–$9ff, inside the voice's Y
-  (a move is planned).
+- Beside SIDECHAIN_COMPRESSOR only with its octabam key bus at Y:$7e00 (MON Y:$be00); at its earlier
+  Y:$7f0–$9ff the claims refuse the pair. Together they need all three stock reverbs given up (or as much room).
 - Not priced by octabam's pressure check: a section reached only by its hook is not rendered there.
 
 ## Credits
