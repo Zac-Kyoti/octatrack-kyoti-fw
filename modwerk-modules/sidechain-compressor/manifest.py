@@ -39,7 +39,7 @@ neither, and links the units where its own builder puts them); author and catego
 COLDFIRE. Two ROM units. sc_ui (ui_switch.s, 616 B; shared with VARISPEED's QUAN): KEY's
 widget, a 9-position rotary switch (stock CHORUS TAPS's switch, as Spectrum's LADR, in 22.5-degree
 steps: stock's five glyphs and four of its own), and KWID's, the stock knob plus the link clip to
-KBAS, which the FX SETUP window does not draw itself. sc_cf (patch_sidechain.s, 730 B): MON's step handler, label and switch, KEY's step handler and
+KBAS, which the FX SETUP window does not draw itself. sc_cf (patch_sidechain.s, 682 B): MON's step handler, label and switch, KEY's step handler and
 formatter, KBAS's Hz and KWID's octave formatters, and sc_norm, reached by a
 `jsr` detour at the first instruction of both page-2 copiers (0x4000cae8, its twin
 0x40003d1c). A COMPRESSOR saved on stock firmware holds stock's slot 8..11 defaults
