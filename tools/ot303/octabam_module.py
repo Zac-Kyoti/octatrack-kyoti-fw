@@ -382,7 +382,7 @@ def section_source():
     return "\n".join(lines) + "\n", subst, ptab["A"], back
 
 
-def section_build(tag, text, subst, ptab, org=None, table="X"):
+def section_build(tag, text, subst, ptab, org=None, table="X", at=None):
     """The section as the builder would place it, assembled by our dsp_xasm (every branch long, as octabam's dsp_asm):
     table "X": the words in X at the curve bank, the code at org (default: the card's); "P": the words in P at org, the
     code after them. -> dict(org, words (P from org), x {addr: word}, syms (the card's names, this code's labels))"""
@@ -390,9 +390,10 @@ def section_build(tag, text, subst, ptab, org=None, table="X"):
     org = SECT_ORG[tag] if org is None else org
     t = _subst(text, subst[tag])
     assert t.count("$fab1e0") == 1 and t.count("p:(") == 1
-    if table == "X":
-        t, code, pre, x = t.replace("$fab1e0", f"${CURVE_BANK:x}").replace("p:(", "x:("), org, [], \
-            {CURVE_BANK + i: v for i, v in enumerate(ptab)}
+    if table == "X":                            # `at`: the table's X address (default the curve bank)
+        at = CURVE_BANK if at is None else at
+        t, code, pre, x = t.replace("$fab1e0", f"${at:x}").replace("p:(", "x:("), org, [], \
+            {at + i: v for i, v in enumerate(ptab)}
     else:
         t, code, pre, x = t.replace("$fab1e0", f"${org:x}"), org + len(ptab), list(ptab), {}
     # our assembler checks each branch against its label: the label back from the comment (octabam's dsp_asm takes the

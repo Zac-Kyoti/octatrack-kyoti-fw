@@ -42777,3 +42777,18 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
   octabam's schema (subst both payloads, one $fab1e0).
 - **Not done:** an octabam build (test remix with PLATE + SPRING given up and DSP effects), the octabam wrapper /
   README / test remixes, the unit. Not published; octabam #1422 still open.
+- **First octabam builds (same day, clone `bp-sect/out/octabam-bp`, octabam 1720744b + submodule at 7946b63, branch
+  test/bp-section, local):** `test/blackpyramids-303` as it is (SPRING alone given up) refused as predicted ("1028 words
+  free across 2 runs, largest 820"); with PLATE REV given up too it builds (A: table P:1000, code P:10d8, 429 free).
+  New `test/bp-section-fx`: BP + MODULATION + DISTORX + DELAY + VERBERATION (VERB PLATE/ROOM/HALL/PARTS), FILTER and
+  EQUALIZER kept: builds, the ledger passes (claims against all of them), BP's table in the curve bank X:4ad7, code
+  A P:197a / B P:173a. DEVILISH requires OCTA303, so it cannot be in a BP remix. `tools/ot303/octabam_image_check.py`:
+  both images hold our code, table and seam jsr; host_check bit-exact at those placements.
+- **Trap (octabam, for Sam):** with descriptor clones (MODULATION, DISTORX, VERBERATION...) the build refuses any DRAM
+  runtime word that spells the staging range; it retries with staging 64 KiB higher at most twice. BP's runtime (its
+  packed Y table: tanh values near 0x40xxxx) spells 0x4011xxxx, 0x4012xxxx and 0x4013xxxx (all three tries) but not
+  0x4014xxxx: built with OCTABAM_STAGE_SHIFT=3. Fix belongs in octabam (more tries, or refuse only words that move
+  with the shift, as the code's own comment reasons).
+- **Test images (NOT flashed):** OB_BPSFX1 (bp-section-fx, BUILD 82, STAGE_SHIFT 3): .bin 9efe3fa1…, syx f450649a…;
+  OB_BPSEC1 (blackpyramids-303 with PLATE given up, BUILD 83): .bin 06c106c1…, syx 7a7cee95…; in
+  bp-sect/out/octabam-bp/out/.
