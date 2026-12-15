@@ -42719,3 +42719,36 @@ fell silent after step 2's own gate and step 7 restarted), always that note.
   out some day whether it affects the sound).
 - PROMOTED FINAL (the author's word): standalone mainos a25b05cc… (unit 33bb34c4…, bin eba9e0c6…, the flashed one);
   KYOTI V1.9BC mainos d221eba3… (bin 3a221096…, not flashed as such). V1.9 / V1.9C carry no BP: byte-identical.
+## 2026-12-14 (`sc-mon3`, SIDECHAIN_COMPRESSOR) — octabam key bus Y:$7e00, MON Y:$be00: out of BLACKPYRAMIDS_303's Y
+
+- **Why:** BP's octabam section form (backlog item 38, BP session, worktree bp-sect) declares Y:$7a5+$847 on both cores;
+  SC's octabam key bus + MON were Session 115's Y:$7f0..$9ff, inside it (the one clash its ledger run found). Handoff
+  reference/handoffs/OT303_OCTABAM_SECTION_HANDOFF.md §5.
+- **Survey (octabam 1720744b):** CHIP.md §3: per-core free low Y is only $795..$fff, BP leaves $795..$7a4 and
+  $fec..$fff. Every octabam .asm scanned for y: literals AND #> immediates (scratch ysurvey.py): low-Y users are only
+  DELAY/REVERB SERVER, SEND ($900, $9c1, $9c2) and CHARACTER / CHARACTER TXTR (y:$990/$991, BusDelay's level, read
+  for KEY = T1); the #$7f00 / #$fff hits are masks. No user of the private FX2 slots' tails ($7dxx..$7fff,
+  $bdxx..$bfff). Every declared FX2 buffer stops by +$3DFD (max 15,870 w), stock by +$3DA2; SC's T3/T7 window claim
+  makes the ledger enforce that ceiling (the ledger itself models only the shared slots' extents).
+- **Change (7e8a15a, octabam manifest + README only):** @KEYB@ $7e00 / @KEYB1@ $7e20 (T1/T5's private slot +$3E00,
+  the standalone/KYOTI address) and @MONB@ $be00 (T2/T6's slot +$3E00); claims DspRange y 0x7e00+0x200 and
+  0xbe00+0x10. patch_sc_dsp3.asm untouched (copies pin its text). Standalone/KYOTI/Modwerk unchanged.
+  Side effect: CHARACTER's y:$990/$991 sat in the old key bus (T7's gen-0 words), so with SC loaded its KEY = T1
+  read T7's audio as a moving BusDelay level; the move clears it (from reading, not tested).
+- **Checks:** emu_sc_dsp3 --layout octabam, emu_sc_shared, emu_sc_sctap --layout octabam: ALL GOOD.
+  In octabam (scratch clone out/octabam-sc, local WIP a2dd2473 on the BP session's eb77b509):
+  - test/bp-sc-verb (BP section form + SC PER_CORE + VERBERATION + DELAY + stock FX1, reverbs given up): builds,
+    reverb words 2,693/2,690 of 2,724 used (31/34 free; DJ EQ keeps the 282 table words in P).
+  - test/bp-octabam-verbs (octabam-verbs + BP; SC SHARED demand-loaded): builds, 2,044/2,012 used (680/712 free),
+    after removing OCTA303 and CX OSC (machine-row conflicts with BP), CHORDS FACTORY (BP and CHORDS both detour
+    0x40044006: for the BP session) and the resident VIBRATO/TRANSIENT/RESONATOR. Needs OCTABAM_STAGE_SHIFT=3
+    (the BP session's staging-scan trap). Core A's boot zero loop stops at Y:$7dcb in window remixes, so the new
+    words start as garbage on core A, as the old low-Y ones did (SC already clamps MON garbage).
+  - verify_sc_mute_key PASS and emu_sc_key127 ALL GOOD on both test images (BP's validator-entry detour beside ours).
+- **Test images, NOT flashed:** BP_OBVRB1 = test/bp-octabam-verbs (out/BP_OBVRB1/: .bin b46733fe…, syx 126c0522…,
+  `BP-OB-VRB 1.RMX` 45c770bc…; carries the BP session's WIP section form); OB_KB7E1 = official `octabam` at
+  1720744b + SC 7e8a15a, BUILD 82 (out/OB_KB7E1/: .bin e1edc91b…, syx 23a851c0…, `OCTABAM 82.RMX` 88543602…).
+- **HW 2026-12-18 (MKI): OB_KB7E1 FLASHED, all checks pass:** KEY same core (T2 keyed T1) and other core
+  (T5); MON on/off clean fades; MON on two COMPRESSORs (T2, T6) without bleed; DARK REV long/high-mix on FX2 of
+  T1, T2, T5, T6 with SC running: no artifacts, ducking/MON unchanged; CHARACTER KEY=T1 with SC loaded follows T1
+  (the old $990/$991 overlap fix, by ear). BP_OBVRB1 not flashed.
