@@ -116,6 +116,11 @@ not (the lite voice's cycle savings; an oscillator restart).
     of Y:$7f0-$9ff first). Pricing (`pressure_blocker`) comes later. The voice stays bit-exact. Claims scan: BUSDELAY
     Y:$0-$7fff and BUSVERB Y:$800-$57ff overlap BP's Y too. After octabam #1422; ask the author before any push/PR/post.
     Detail: reference/handoffs/OT303_OCTABAM_SECTION_HANDOFF.md (16c2f89).
+    Status 2026-12-14: section form built and checked (worktree bp-sect, WIP); BP + SIDECHAIN_COMPRESSOR builds since
+    SC's key bus moved (sc-mon3 7e8a15a). Found on the way: CHORDS FACTORY and BP both detour 0x40044006 (BP's
+    ot_led_hook, SLOTS / SLICES LEDs dark), so the two cannot share a remix (a HOOKS bridge or a moved site would fix it);
+    octabam's staging-range scan trips on BP's packed Y table (needs OCTABAM_STAGE_SHIFT=3 beside descriptor clones,
+    an octabam fix for Sam).
 
 ## Modwerk port
 
