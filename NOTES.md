@@ -42733,8 +42733,10 @@ fell silent after step 2's own gate and step 7 restarted), always that note.
 - **Change (7e8a15a, octabam manifest + README only):** @KEYB@ $7e00 / @KEYB1@ $7e20 (T1/T5's private slot +$3E00,
   the standalone/KYOTI address) and @MONB@ $be00 (T2/T6's slot +$3E00); claims DspRange y 0x7e00+0x200 and
   0xbe00+0x10. patch_sc_dsp3.asm untouched (copies pin its text). Standalone/KYOTI/Modwerk unchanged.
-  Side effect: CHARACTER's y:$990/$991 sat in the old key bus (T7's gen-0 words), so with SC loaded its KEY = T1
-  read T7's audio as a moving BusDelay level; the move clears it (from reading, not tested).
+  CHARACTER's y:$990/$991 (its no-KEYBUS T1 read, BusDelay's level) also sat in the old key bus (T7's gen-0
+  words). No official remix hit it: octabam and octabam-verbs carry KEYBUS, so CHARACTER's KEY reads X:$37F60+n
+  there (character.asm KEYTAP_BEGIN..END, chosen at build); octabam-bus reads $990 but has no SC. Only a remix
+  with SC + CHARACTER + BusDelay and no KEYBUS would have read T7's audio; the move clears that case too.
 - **Checks:** emu_sc_dsp3 --layout octabam, emu_sc_shared, emu_sc_sctap --layout octabam: ALL GOOD.
   In octabam (scratch clone out/octabam-sc, local WIP a2dd2473 on the BP session's eb77b509):
   - test/bp-sc-verb (BP section form + SC PER_CORE + VERBERATION + DELAY + stock FX1, reverbs given up): builds,
@@ -42751,4 +42753,4 @@ fell silent after step 2's own gate and step 7 restarted), always that note.
 - **HW 2026-12-18 (MKI): OB_KB7E1 FLASHED, all checks pass:** KEY same core (T2 keyed T1) and other core
   (T5); MON on/off clean fades; MON on two COMPRESSORs (T2, T6) without bleed; DARK REV long/high-mix on FX2 of
   T1, T2, T5, T6 with SC running: no artifacts, ducking/MON unchanged; CHARACTER KEY=T1 with SC loaded follows T1
-  (the old $990/$991 overlap fix, by ear). BP_OBVRB1 not flashed.
+  (through KEYBUS, as before the move: not evidence about $990/$991). BP_OBVRB1 not flashed.
