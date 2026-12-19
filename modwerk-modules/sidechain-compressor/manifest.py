@@ -116,7 +116,7 @@ _SAME = {"@KGNA@": f"${_sc.kgn_smooth_a():x}",
 LINKED = (
     Linked("sc_cf", os.path.join(_TOOLS, "patch_sidechain.s"),
            reference=(0x400d7000,
-                      "345ab0446d929d10c81dcd9899052c065168aaedf0469dd26de6f0ceea379888")),
+                      "dd51b777295a0cc92390ea8de4d1a77d545a8a1bf7eacfb8d0cff4045acaa77d")),
     Linked("sc_ui", os.path.join(_TOOLS, "ui_switch.s"),
            reference=(0x400d7300,
                       "b2c45834b780a1e8b361c1104fca7a875ad25fdcc89a578b6d13d2ec9d2d6978")),
