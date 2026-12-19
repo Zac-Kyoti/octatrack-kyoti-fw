@@ -119,8 +119,10 @@ not (the lite voice's cycle savings; an oscillator restart).
     Status 2026-12-14: section form built and checked (worktree bp-sect, WIP); BP + SIDECHAIN_COMPRESSOR builds since
     SC's key bus moved (sc-mon3 7e8a15a). Found on the way: CHORDS FACTORY and BP both detour 0x40044006 (BP's
     ot_led_hook, SLOTS / SLICES LEDs dark), so the two cannot share a remix (a HOOKS bridge or a moved site would fix it);
-    octabam's staging-range scan trips on BP's packed Y table (needs OCTABAM_STAGE_SHIFT=3 beside descriptor clones,
-    an octabam fix for Sam).
+    octabam's staging-range scan tripped on BP's packed Y table (needed OCTABAM_STAGE_SHIFT=3 beside descriptor clones):
+    fixed in octabam's build (2026-12-18, branch build-stage-coincidence eb18cb15, local): on a hit it rebuilds once
+    with staging moved and keeps a word whose bytes did not move; image byte-identical to the shift-3 build.
+    BP_OBVRB2 (octabam main + SC 4496c0a + BP 067a5a6) passed on the MKI 2026-12-18 (the step-1 crack gone).
 
 ## Modwerk port
 
