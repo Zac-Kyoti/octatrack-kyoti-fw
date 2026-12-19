@@ -28,9 +28,9 @@ Spec: reference/handoffs/VARISPEED_SPEC.md §7; this build: VARISPEED_IMPL.md §
     out/varispeed_syms.json                    unit symbols, hooks, pokes (the tests read it)
 
 The octabam module (octabam-modules/varispeed/) assembles the same source through a
-two-line wrapper (`.equ VEM_EMUS, 0` + `.include "remix.inc"`, the remix.inc being the
-shared source's text): this builder assembles that wrapper too and refuses unless it gives
-the same bytes, then checks the module's `reference`.
+wrapper that enables VEM_OCTABAM_POLL. This builder compares both octabam
+variants with direct links of the shared source using the same switches, then checks
+the module's references. The standalone image keeps the original poll.
 
 Usage:  python3 tools/build_varispeed.py [VERSTR]   (default 140C_VARI1)
 """
@@ -151,7 +151,7 @@ def main():
         pokes={f"0x{k:08x}": [v[0], syms[v[1]] if isinstance(v[1], str) else v[1], v[2]]
                for k, v in L.CORE_POKES.items()},
         mainos_sha256=sha), indent=1))
-    print(f"  octabam reference: unit linked at 0x{L.CAVE:08x}, {len(blob)} B, sha256 "
+    print(f"  standalone unit linked at 0x{L.CAVE:08x}, {len(blob)} B, sha256 "
           f"{hashlib.sha256(blob).hexdigest()}")
     if VARIANT:
         print(f"  test variant {VARIANT}: no wrap")
@@ -161,24 +161,30 @@ def main():
         L.wrap(OUT, ELEK, OUT_SYX, OUT_BIN, VERSTR)
         return
     # the octabam module's form: the wrapper + remix.inc (the shared source's text)
+    # Keep the standalone image intact. Link the octabam poll directly
+    # from the shared source before comparing the two module wrappers.
+    oct_switch = SWITCH + (("VEM_OCTABAM_POLL", 1),)
+    ow = WORK / "octabam_poll"
+    ow.mkdir(parents=True, exist_ok=True)
+    oblob, osyms, _ = L.build_unit(SRC, ow, oct_switch)
     inc = WORK / "octabam_inc"
     inc.mkdir(parents=True, exist_ok=True)
     (inc / "remix.inc").write_text(L.octabam_shared_source(SRC))
     for cpu in ("5407", "54455"):        # the ROM-cave form and the DRAM form's chip
         wb, wsyms = L.link_unit(WRAPPER, WORK, cpu, L.CAVE, f"octabam_{cpu}", incdir=inc,
                                 tools_inc=False)
-        if wb != blob or wsyms != syms:
+        if wb != oblob or wsyms != osyms:
             sys.exit(f"{WRAPPER.relative_to(ROOT)} (+ remix.inc, -mcpu={cpu}) does not assemble "
                      "to this unit -- refusing")
     print(f"  = {WRAPPER.relative_to(ROOT)} + remix.inc (the octabam form): the same bytes")
-    L.check_manifest_reference(MANIFEST, blob, "plain")
+    L.check_manifest_reference(MANIFEST, oblob, "plain")
     # The octabam form beside BLACKPYRAMIDS_303 (2026-11-25): the same source with VEM_BP, whose vh_bptake /
     # vh_bpback the voice's ot_assign calls (weak symbols, resolved in octabam's DRAM link); its own reference,
     # "vem_bp" in the manifest's table (WIP: no standalone image carries it; KYOTI V1.8BC links its own at another
     # address). Built and checked here; the image above is untouched.
     bpw = ROOT / "out/vari_build_vem_bp"
     bpw.mkdir(parents=True, exist_ok=True)
-    bblob, bsyms, _ = L.build_unit(SRC, bpw, SWITCH + (("VEM_BP", 1),))
+    bblob, bsyms, _ = L.build_unit(SRC, bpw, oct_switch + (("VEM_BP", 1),))
     if "vh_bptake" not in bsyms or "vh_bpback" not in bsyms:
         sys.exit("the VEM_BP unit has no vh_bptake / vh_bpback")
     binc = bpw / "octabam_inc"                          # its own remix.inc (the plain one above stays as it was)
