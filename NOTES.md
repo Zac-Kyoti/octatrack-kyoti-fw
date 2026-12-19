@@ -42792,3 +42792,17 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
 - **Test images (NOT flashed):** OB_BPSFX1 (bp-section-fx, BUILD 82, STAGE_SHIFT 3): .bin 9efe3fa1…, syx f450649a…;
   OB_BPSEC1 (blackpyramids-303 with PLATE given up, BUILD 83): .bin 06c106c1…, syx 7a7cee95…; in
   bp-sect/out/octabam-bp/out/.
+
+## 2026-12-19 (`vari-pr9`, VARISPEED) — Sam's PR #9 merged (57689d0): the faster frame check after a Part apply, octabam form only
+
+- **What it does:** `vf_adopt` replaces the `rp_swap` call in `vem_frame` when `VEM_OCTABAM_POLL` is set, and only octabam's wrapper sets it.
+  After a Part apply (stock does one at transport START and at every pattern switch), it records each track's state directly
+  when nothing needs to swap or migrate, instead of running the full slow check.
+- **Our images are unchanged:** the standalone VARISPEED, VARISPEED_EMUS and KYOTI V1.9 / V1.9C / V1.9BC still match their FINAL pins.
+- **Same results as the old code:** `tools/varispeed_poll_test.py` passes (Sam's test). The new `tools/varispeed_poll_fuzz.py`
+  found 0 differences in 20,000 randomized cases per linked variant.
+- **Saving per track:** on the first frame after a Part apply, 519-555 instructions drop to 220-270 (Unicorn instruction counts).
+- **Merge:** a merge commit, so octabam's pin `c1d74de` (octabam #1488, on Sam's fork) stays reachable here. The review comment
+  is on the PR.
+- **Follow-ups:** the new `reference/VARISPEED_BACKLOG.md`. These are the KYOTI/standalone port (it needs about 316 B, and KYOTI's
+  cave has 24-32 B free), the EMUS page-2 park checks, the `.error` guard, the stale README and an MKI check of the octabam form.
