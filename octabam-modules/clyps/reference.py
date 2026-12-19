@@ -4,7 +4,7 @@
 """The author's reference for CLYPS' octabam unit: tools/clyps/patch_clyps.s linked as octabam's oracle
 links a DRAM unit (tools/build/build_bus.py `_link`): m68k-elf-as -mcpu=54455 with the unit's declared
 defsyms and its remix.inc (clyps_reload.s's text) on the include path, m68k-elf-ld -Ttext=REF_AT with the
-same defsyms, objcopy -O binary. Prints the size, the sha256 and CL_BSS_SIZE (the DramRegion's size) of both
+same defsyms, objcopy -O binary. Prints the size, the sha256 and CL_BSS_OCTABAM (the DramRegion's size) of both
 forms (alone, and with BLACKPYRAMIDS_303: DEFSYMS_BP), and checks them against REFERENCE / REFERENCE_BP / BSS_SIZE.
 
     python3 octabam-modules/clyps/reference.py
@@ -44,9 +44,9 @@ def main():
                                     ("REFERENCE_BP", m["DEFSYMS_BP"], m["REFERENCE_BP"])):
         raw, syms = link(at, defs)
         got = hashlib.sha256(raw).hexdigest()
-        bss = syms["CL_BSS_SIZE"]
+        bss = syms["CL_BSS_OCTABAM"]
         print(f"CLYPS octabam unit ({label}): {len(raw)} B linked at 0x{at:08x}, sha256 {got}; "
-              f"CL_BSS_SIZE {bss} (0x{bss:x})")
+              f"CL_BSS_OCTABAM {bss} (0x{bss:x})")
         if got != want:
             bad.append(f"{label} sha256 is {want}")
         if bss != m["BSS_SIZE"]:

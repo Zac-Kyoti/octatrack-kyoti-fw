@@ -40,9 +40,11 @@ edited.
             cl_mc_after(P, T2) = 0 (not a machine); o3_nsigned(P, T6) = 2 (the Part now: T1 + T2) although
             the Part once it lands holds one; [FUNC] + [NO] cancels it
 --mode o3 (CLYPS + OCTA303 alone): single only, the toast MACHINE LIMIT.
+--mode sw (remixes/test/clyps-sawww: CLYPS + SAWWW, which CLYPS has no rule of its own for: it asks HOOKS'
+  mc_admit_track): single, the toast SAWWW's own (sw_maxmsg); under, one SAWWW in P: T3's load lands, no toast.
 --mode none (remixes/test/clyps: no machine): single only, it LANDS with no toast (the weak references are 0).
 
-    python3 tools/check_clyps_machines.py IMAGE RUNTIME_ELF --mode all|o3|none [--loader-elf LOADER_ELF]
+    python3 tools/check_clyps_machines.py IMAGE RUNTIME_ELF --mode all|o3|sw|none [--loader-elf LOADER_ELF]
 
 --loader-elf: route A's boot stops a loop that stays within 64 bytes for 4 bursts of 500,000 instructions with
 almost no writes (emu_bringup.boot). octabam's loader hashing a large appended payload (hashloop) is such a loop;
@@ -57,7 +59,7 @@ UI_TAIL = 0x40062D1C                              # the UI task's message loop t
 RUNNING = 0x800065B8                              # long: 1 while the transport runs (patch_clyps.s RUNNING)
 BLOB, BANKSTRIDE, PATSTRIDE, TRAC_A, PART_OFF, PARTSZ, SRAM_PART = 0x400E21E0, 0x9B340, 0x8ED8, 0x91A, 0x8ED80, 0x18B2, 0x100A4ECE
 PTN, BANK, YES, NO, FUNC, CUE = 0x2E, 0x2F, 0x31, 0x32, 0x2D, 0x2A
-SIG = {"TB": b"TB\x01", "WV": b"WV\x01", "CX": b"CX\x01"}
+SIG = {"TB": b"TB\x01", "WV": b"WV\x01", "CX": b"CX\x01", "SW": b"SW\x01"}
 SLA = [(0x000, 1, 1, 1, 0), (0x008, 1, 1, 1, 0), (0x012, 2, 2, 1, 0), (0x022, 1, 1, 1, 0),
        (0x02A, 30, 30, 1, 0), (0x1DA, 30, 30, 1, 0), (0x11A, 24, 24, 1, 0), (0x2F2, 30, 30, 1, 0),
        (0x2CA, 5, 5, 1, 0), (0x602, 12, 12, 1, 0), (0x662, 32, 32, 16, 0x100), (0x1662, 1, 1, 16, 10),
@@ -77,7 +79,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("image")
     ap.add_argument("elf")
-    ap.add_argument("--mode", choices=("all", "o3", "none"), default="all")
+    ap.add_argument("--mode", choices=("all", "o3", "sw", "none"), default="all")
     ap.add_argument("--project", default="~/Desktop/OT Backup/KYOTI/OT DEMO")
     ap.add_argument("--name", default="OT DEMO")
     ap.add_argument("--loader-elf")
@@ -85,7 +87,7 @@ def main(argv):
     image = str(pathlib.Path(a.image).resolve())
     sy = syms(str(pathlib.Path(a.elf).resolve()))
     cl = {k: sy[k] for k in ("cl_bpno", "cl_cue", "cl_flk", "cl_grp", "cl_open", "cl_svalid", "cl_xc",
-                             "cl_s_mclim", "cl_mc_after", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait",
+                             "cl_mc_after", "cl_cuef", "cl_wguard", "cl_wref", "cl_mcwait",
                              "cl_toast2", "cl_rqdef", "cl_hov", "cl_hovb", "cl_ctoast")}
     project = str(pathlib.Path(a.project).expanduser().resolve())
     loader = str(pathlib.Path(a.loader_elf).resolve()) if a.loader_elf else None
@@ -216,8 +218,8 @@ def main(argv):
             fails.append(what)
 
     def one_toast(before, want, what):
-        new = notes[len(before):]
-        check(new == [want], f"{what}: exactly one toast, {'ours' if want else ''} (NOTIFY texts {[hex(x) for x in new]})")
+        new = [cstr(x) for x in notes[len(before):]]
+        check(new == [want], f"{what}: exactly one toast, {want!r} (NOTIFY texts {new})")
 
     rt.run(ms=300)
     tap(NO)                                       # the SET DATE/TIME dialog (diag_clyps_ui)
@@ -228,12 +230,13 @@ def main(argv):
     wr(bankb + q * PATSTRIDE + 0x8E57, (partidx(act) + 1) & 3)
     P, Q = partof(act), partof(q)
     print(f"slot q = pattern {q + 1} (Part {partidx(q) + 1}); the playing Part {partidx(act) + 1}")
-    make(act, 0, "TB")
-    make(act, 1, "WV" if a.mode == "all" else "TB")
-    make(q, 2, "TB")
+    K = "SW" if a.mode == "sw" else "TB"          # --mode sw: SAWWW, a machine CLYPS has no rule of its own for
+    make(act, 0, K)
+    make(act, 1, "WV" if a.mode == "all" else K)
+    make(q, 2, K)
     make(q, 3, "CX")
-    make(q, 4, "TB")
-    check(sigof(P, 0) == "TB" and sigof(P, 1) in ("WV", "TB") and sigof(Q, 2) == "TB", "setup: P holds two, Q's T3 one")
+    make(q, 4, K)
+    check(sigof(P, 0) == K and sigof(P, 1) in ("WV", K) and sigof(Q, 2) == K, "setup: P holds two, Q's T3 one")
 
     def opened():
         key(PTN, 1); key(BANK, 1); key(BANK, 0); key(PTN, 0)
@@ -246,19 +249,27 @@ def main(argv):
     r3, s3, n0 = rec(act, 2), pslice(2, P), toasts()
     key(FUNC, 1); tap(q); key(FUNC, 0)
     if a.mode == "none":
-        check(rec(act, 2) == rec(q, 2) and sigof(P, 2) == "TB", "no machine in the remix: T3 landed with q's slice")
+        check(rec(act, 2) == rec(q, 2) and sigof(P, 2) == K, "no machine in the remix: T3 landed with q's slice")
         check(len(notes) == len(n0), "no toast")
         shutil.rmtree(OCTABAM / tree, ignore_errors=True)
         print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
         return 1 if fails else 0
-    want = cl["cl_s_mclim"]
+    # the refusing machine's own message (mc_admit_track): OCTA303 / WAVE CF / CX OSC say MACHINE LIMIT (#1380);
+    # SAWWW its own sw_maxmsg, read from the image
+    want = cstr(sy["sw_maxmsg"]) if a.mode == "sw" else "MACHINE LIMIT"
     check(rec(act, 2) == r3 and pslice(2, P) == s3 and sigof(P, 2) is None, "T3's sequence and Part slice unchanged")
     check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF and rd(cl["cl_bpno"], 1) == 1, "nothing cued for T3; cl_bpno set")
     check(all(rd(cl["cl_xc"] + 4 * k, 4) == 0xFFFFFFFF for k in range(16)), "cl_exec's codes all cleared")
     check(rd(cl["cl_flk"], 1) == 0, "no load confirmation flash")
     one_toast(n0, want, "MACHINE LIMIT")
-    print(f"   toast text: {bytes(u.mem_read(want, 15)).split(b'\\0')[0].decode()}")
-    if a.mode == "o3":
+    if a.mode == "sw":
+        print("under: T2 FLEX (P holds one SAWWW); T3, [FUNC] + trig q")
+        make(act, 1, None)
+        n0 = toasts()
+        key(FUNC, 1); tap(q); key(FUNC, 0)
+        check(rec(act, 2) == rec(q, 2) and sigof(P, 2) == "SW", "two SAWWW: T3 landed with q's slice")
+        check(len(notes) == len(n0), "no toast")
+    if a.mode in ("o3", "sw"):
         shutil.rmtree(OCTABAM / tree, ignore_errors=True)
         print(f"{'ALL GOOD' if not fails else 'FAILED: ' + '; '.join(fails)}")
         return 1 if fails else 0
@@ -299,8 +310,6 @@ def main(argv):
     key(FUNC, 1); tap(q); key(FUNC, 0)
     check(rec(act, 7) == r8 and pslice(7, P) == s8, "T8 unchanged")
     one_toast(n0, want, "CX OSC")
-    txt = cstr(want)
-    check(txt == "MACHINE LIMIT", f"its text: {txt!r}")
     wr(sy["ml_limits"], lim)
     # ---- under
     print("under: T2 FLEX; T5, [FUNC] + trig q (T1 + T5 = two)")
@@ -354,7 +363,7 @@ def main(argv):
     ui_message()
     check(rd(cl["cl_cue"] + 4, 2) == 0xFFFF, "the waiting load went")
     check(rec(act, 2) == r3 and pslice(2, P) == s3 and sigof(P, 2) is None, "T3 unchanged")
-    WANT = ["T3 LOAD CANCELLED", cstr(want)]
+    WANT = ["T3 LOAD CANCELLED", want]
     check(len(notes) == len(n0) and toasts2[n2:] == [WANT],
           f"at once, exactly one toast, CLYPS' two lines ({toasts2[n2:]}, NOTIFY {len(notes) - len(n0)})")
     # ---- tick: the sequencer tick's net, a change no UI message has followed yet

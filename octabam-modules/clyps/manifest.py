@@ -37,11 +37,14 @@ would put a second one on a core is refused whole, with that module's toast), an
 first. Both entries are weak references the runtime link binds; REFERENCE_BP is that unit's oracle.
 
 THE MACHINES' LIMITS (cl_mcgate). A load with its sound skips the machine list, whose limits keep a Part
-playable: OCTA303 and WAVE CF allow two machines in a Part (every kind together beside each other or CX OSC,
-HOOKS' MC_LIMIT), CX OSC its own count (ml_limits). Before every load with sound CLYPS counts the signatures
-the Part will hold (Part + 0x3c + 30 * track, HOOKS' MACHINE_SIGS) and refuses the load whole, with the
-message the machine lists show (MACHINE LIMIT), when its own tracks bring a machine past a limit. Which machines the remix has is read from weak references to
-their globals (o3_validate, wc_validate, fm_validate, ml_limits), so one unit serves every selection.
+playable. CLYPS keeps no copy of them: before every load with sound that brings a machine the remix has (HOOKS'
+mc_all_sigs), it builds the Part as it will be once the loads land -- a scratch copy of the playing Part' with each
+loaded track's machine byte and signature place from its source -- and asks HOOKS' mc_admit_track for each loaded
+track that brings a machine (every present machine's admit routine, that track beside the other seven: the question
+the machine list and a track paste ask). A refusal refuses the load whole, with the refusing machine's own message
+(MACHINE LIMIT). Both are weak references the runtime link binds, so one unit serves every selection; a remix without a
+machine that has a limit asks nothing. The two scratch Parts (the presses' and the sequencer tick's) are at the end
+of `cl_bss`.
 A load with its sound that waits for the pattern change is asked again with every other waiting one: at the UI
 loop's tail after each message (cl_mcwait: the moment the Part changed, the message at once) and in the
 sequencer tick before any of them can land (cl_wguard, the message at the next tail; BLACKPYRAMIDS_303's rule
@@ -96,44 +99,12 @@ DEFSYMS_BP = DEFSYMS + (("CL_BP", 1),)          # with BLACKPYRAMIDS_303 (select
 
 # ---- the author's oracle (reference.py): linked alone at the stock arena base with DEFSYMS and
 # clyps_reload.s as remix.inc; DIRECT JUMP's weak entries and cl_bss are 0 there.
-REFERENCE = (0x40A955E0, "80d1783d4c8c7e1b9a5c959b335cd82bcc4d6fe52500e67a59425d7cbbf8ee1a")
-REFERENCE_BP = (0x40A955E0, "27616618f739166cdac00ce37dcb9edabf6324e858101918406d82dbae49d621")
-BSS_SIZE = 0xA1A188                            # CL_BSS_SIZE (reference.py checks it)
-
-
-# ---- THE MACHINES CLYPS HAS BEEN CHECKED AGAINST (a build guard; TEMPORARY, the author 2026-12-04)
-# A load with its sound skips the machine list, so CLYPS must keep every machine's prohibitions itself (cl_mcgate,
-# cl_bpq). A machine module is one that takes the kind table's FLEX renderer or voice start (every machine does);
-# beside CLYPS, one not listed here is refused at build time until CLYPS has been checked against it.
-# REMOVE THIS GUARD once MACHINES has an admit hook that CLYPS asks on every load with its sound (each machine then
-# answers for itself): the author's rule; see the octabam issue on machine limits and the handoff's section 5a.
-KIND_ENTRIES = (0x400D6438, 0x400D6458)        # the kind table's FLEX renderer and FLEX voice start
-CHECKED_MACHINES = {
-    "OCTA303": "MACHINE LIMIT (HOOKS' MC_LIMIT): cl_mcgate; its count asks cl_mc_after",
-    "WAVE CF": "MACHINE LIMIT (HOOKS' MC_LIMIT): cl_mcgate; its count asks cl_mc_after",
-    "CX OSC": "MACHINE LIMIT (ml_limits; SY DRUM is off in octabam): cl_mcgate; its guard asks cl_mc_after",
-    "BLACKPYRAMIDS_303": "one per DSP core: bp_refuse_load at the press, cl_bpq in the tick",
-    "ANALOG BD": "no limit (a MACHINES client; MACHINES refuses nothing)",
-    "DRUMMER": "no limit (a MACHINES client; MACHINES refuses nothing)",
-    "DRUMMER PROBE": "no limit (a measurement probe)",
-    "SYNTH MACHINE": "no limit (chosen by its sample's name)",
-    "USB MIDI TRACKS": "no limit (not a machine: trigs out over USB MIDI)",
-}
-
-
-def _machine_guard(modules):
-    seq = modules.values() if isinstance(modules, dict) else modules
-    for m in seq:
-        key = getattr(m, "key", m)
-        refs = getattr(m, "symbol_refs", ()) or ()
-        if key not in CHECKED_MACHINES and any(r.addr in KIND_ENTRIES for r in refs):
-            raise ValueError(f"CLYPS beside {key}: a machine CLYPS has not been checked against. A load with its "
-                             f"sound skips the machine list, so CLYPS keeps each machine's limits itself; add {key} "
-                             f"to CHECKED_MACHINES (octabam-modules/clyps/manifest.py) once its limits are kept")
+REFERENCE = (0x40A955E0, "688fd20a1cc1754edbb5fe44ffeea456d56394de52caaca4e9adbfb479d64a5e")
+REFERENCE_BP = (0x40A955E0, "c260cabe345044abc237bf16fd9b315107278f185c8a93d742c7e5aff3993c33")
+BSS_SIZE = 0xA1D2F0                            # CL_BSS_OCTABAM (reference.py checks it)
 
 
 def _remix_inc(modules, remix):
-    _machine_guard(modules)
     with open(_INC) as f:
         return f.read()
 
