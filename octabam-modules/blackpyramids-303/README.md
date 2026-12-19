@@ -60,8 +60,8 @@ the mnemonic, the chip runs it), and ld's tail merge of `""` is kept as a `.set`
 The builder places the voice like any effect's code, so the remix gives up stock effects with room for it:
 one run of about 977 P words (974 on payload B), and 216 more for the table unless DJ EQ is given up too
 (then the table goes in DJ EQ's curve bank). SPRING REV alone is not enough while DARK REV stays: octabam keeps
-DARK REV's 35-word helper inside SPRING's words, which leaves runs of 820 and 208. SPRING + PLATE REV is
-(1,414). Other DSP modules fit beside it when their memory does not meet the voice's (the ledger checks
+DARK REV's 35-word helper inside SPRING's words, which leaves runs of 820 and 208. SPRING + PLATE REV gives
+one run of 1,414. Other DSP modules fit beside it when their memory does not meet the voice's (the ledger checks
 the voice's X:$7b04-$7bfb and Y:$7a5-$feb on both cores); not ANALOG BD or OCTA303 SEAM (the same source
 seam), nor the bus servers.
 
@@ -90,10 +90,19 @@ seam), nor the bus servers.
   is new: `reference/BLACKPYRAMIDS_303.md` in Zac-Kyoti/octatrack-kyoti-fw.
 - **Cost:** 281 / 297 cycles a sample (saw / square) in `host_check.py` (the 4× voice: 435 / 572). P: 924 words
   on payload A and 921 on B. The octabam section, every branch long: 283 / 300, 977 / 974 words.
-- **This section form** (WIP, 14 Dec 2026): not yet built into a remix or flashed. On the bench octabam's own
-  assembly path writes the words ours does (four orgs, the table in X or P), and the voice is BIT-EXACT against
-  the integer twin on both payloads at those placements with no SPRING data present.
-- **The earlier octabam form** (the voice written over SPRING REV by an integrate step), built in
+- **This section form** (14-18 Dec 2026). On the bench octabam's own assembly path writes the words ours does
+  (four orgs, the table in X or P), the voice is BIT-EXACT against the integer twin on both payloads at those
+  placements with no SPRING data present, and `octabam_image_check.py` finds our code, table and seam jump in
+  each built image. Flashed on the author's MKI:
+  - OB_BPSFX1 (beside MODULATION, DISTORX, DELAY and VERBERATION) and OB_BPSEC1 (`test/blackpyramids-303` with
+    SPRING and PLATE REV given up), 14-15 Dec: plays and sounds as the standalone. Ties and slides dropped now
+    and then, as in every form of that week: the ColdFire pairing fault, fixed in the runtime on 15 Dec.
+  - BP_OBVRB2 (beside SIDECHAIN_COMPRESSOR and VERBERATION, octabam main of 18 Dec, with the pairing fix),
+    18 Dec: both voices play; SC keyed from BP on the same and the other core, with MON; SC ducking BP;
+    VERBERATION on BP's FX2; pattern and Part changes: all pass. BP_OBVRB1, the same set on an older octabam
+    main, cracked on step 1 on every track; on the 18 Dec main (octabam's frame recovery and ColdFire savings in
+    between) the crack is gone. Which of the two cured it is not known.
+- **The earlier octabam form** (the voice written over SPRING REV by an integrate step, until this section form), built in
   `remixes/test/blackpyramids-303`:
   - the runtime unit matches the author's bytes (`reference`), and the platform places it at the
     same address as the standalone;
