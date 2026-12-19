@@ -99,6 +99,19 @@ not (the lite voice's cycle savings; an oscillator restart).
       BP beside them needs their move too (MACHINES.md "Open"). MACHINES has room for 3 clients (PB_TABLE).
     - Card builds keep their bytes: an octabam-only client form of the runtime (as OT303_BASE_RUNTIME for Modwerk),
       with its own reference pin. ColdFire plumbing only; the record path must stay bit-exact (host_check).
+    **Re-survey 2026-12-18 (octabam main 0efcc30b + #1487):** MACHINES' clients are DRUMMER and ANALOG BD; it holds
+    23 of BP's 56 sites (19 detours + 4 pokes: validator, page resolver, LFO names, list/SRC SETUP names, rows,
+    opens, commits, SETUP editor/drawer, UI tick, row counts); the other 33 stay BP's own (live play, chromatic,
+    page copy/paste/undo, TRACK PASTE, SLOTS/SLICES, step handler, one-shot, bp_uitail, double-tap). MACHINES'
+    client hooks: page (required), tick, keep. Gaps: (a) no admit at mc_main_commit / mc_src_commit(2) -> BP's
+    one-per-core refusal; (b) mc_commit gives every change to/from a client the new machine's init (Tim's rule:
+    defaults, FLEX defaults on leaving, trk_init resets AMP / AMP SETUP / LFO / LFO SETUP), BP instead stashes
+    FLEX's values and parks its own knobs and leaves AMP / LFO alone. **The author (2026-12-18): keep BP's memory**
+    -> ask Sam for an optional client `change` hook (client does its own switch, MACHINES skips defaults +
+    trk_init) and an `admit` hook in HOOKS' admit ABI (a0 = Part', d0 = track, a1 = signature place -> 0 / message:
+    the same bp_admit serves MACHINES' commits, HOOKS' paste guard and mc_admit_part, which Sam OK'd on #1364
+    2026-12-18 for the CLYPS session). BP side then: octabam-only client form of the runtime (drop the 23 handlers,
+    export bp_mc_defaults / page / tick / keep / admit / change, read bp_mc_row), finals byte-identical.
 28. **One message for every machine's limit** (author, 2026-12-04): asked of Sam in octabam#1364 (open)
     (tab letter per machine, double-tap [TRACK] -> machine list as BP's ot_chooser_level, one wording such as "MAX
     MACHINES IN PART" / "AT MACHINE MAX" / "NO MORE MACHINES"). BP's real limit stays one per DSP core; only the
