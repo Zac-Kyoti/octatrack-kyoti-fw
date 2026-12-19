@@ -368,8 +368,12 @@ vem_frame:
         bsr     vf_win                  | this track's live bytes another Part's than the DB's
         bne     .vf_frz                 |   current one (a Part switch): no poll (VEM11, fix 3;
                                         |   VARISPEED too since VARIG1)
+        .ifndef VEM_OCTABAM_POLL
         move.l  %d2,%d1
         bsr     rp_swap                 | d0 = md<<8 | domain<<1 | swapped
+        .else
+        bsr     vf_adopt
+        .endif
         move.l  %d0,%d5
         lea     vf_eng(%pc),%a0
         clr.b   0(%a0,%d2.l)
@@ -568,6 +572,127 @@ vem_frame:
         beq     .vf_plain
         moveq   #-126,%d5               | ..82: QUAN, not a swap frame
         bra     .vf_go
+        .ifdef VEM_OCTABAM_POLL
+vf_adopt:
+| Called after vf_win. d2 is the track, d3 the rendering machine.
+| d5 is replaced by the caller, d6 and d7 must survive.
+        lea     (rp_prev).l,%a0
+        mvz.w   (%a0,%d2.l*2),%d5
+        cmpi.w  #-1,%d5
+        beq     .va_first
+| A known active pair needs only the current gate checked again.
+| A machine change, HOLD or a forgotten sibling goes through rp_swap.
+        tst.l   %d4
+        beq     .va_slow
+        moveq   #1,%d0
+        tst.l   %d3
+        bne.s   1f
+        lsl.l   #8,%d0
+1:      cmp.l   %d0,%d5
+        bne     .va_slow
+        move.l  %d2,%d1
+        bsr     db_mach
+        cmp.l   %d2,%d3
+        bne.s   .va_restore
+        bsr     rp_gate_m
+        move.l  %d1,%d2
+        tst.l   %d0
+        bne     .va_result
+        bra     .va_slow
+.va_restore:
+        move.l  %d1,%d2
+        bra     .va_slow
+.va_first:
+| Only adopt on a matching Part and off the panel track (captions).
+        cmp.b   (UI_TRACK).l,%d2
+        beq     .va_slow
+        move.l  (DB_PTR).l,%d0
+        cmp.l   (rp_pb).l,%d0
+        bne     .va_slow
+        mvz.b   (PART_B).l,%d5
+        cmp.b   (rp_pp).l,%d5
+        bne     .va_slow
+        mulu.w  #PART_STRIDE,%d5
+        movea.l %d0,%a0
+        adda.l  %d5,%a0
+        adda.l  #OFF_MACH,%a0
+        cmp.b   (%a0,%d2.l),%d3
+        bne     .va_slow
+| The inactive machine must have no pitch to restore. rp_unent
+| checks the active pitch below. Leave legacy migration and signatures alone.
+        moveq   #30,%d0
+        mulu.l  %d2,%d0
+        adda.l  %d0,%a0
+        tst.l   %d4
+        beq.s   .va_st
+        tst.l   %d3
+        beq.s   .va_fl
+.va_st:
+        tst.b   OFF_P1-OFF_MACH+VP_ST(%a0)
+        bne     .va_slow
+        tst.l   %d4
+        bne.s   .va_old
+.va_fl:
+        tst.b   OFF_P1-OFF_MACH+VP_FL(%a0)
+        bne     .va_slow
+.va_old:
+        tst.b   OFF_P1-OFF_MACH+OLD_P1+OLD_PK1_ST(%a0)
+        bne     .va_slow
+        tst.b   OFF_P1-OFF_MACH+OLD_P1+OLD_PK1_FL(%a0)
+        bne     .va_slow
+        lea     (SHADOW_ADJ+OFF_P1).l,%a0
+        adda.l  %d5,%a0
+        adda.l  %d0,%a0
+        tst.b   OLD_P1+OLD_PK1_ST(%a0)
+        bne     .va_slow
+        tst.b   OLD_P1+OLD_PK1_FL(%a0)
+        bne     .va_slow
+| The other machine must be off. Resolve AUTO from the Part too.
+        move.l  %d2,%d1
+        moveq   #1,%d2
+        eor.l   %d3,%d2
+        bsr     rp_gate_m
+        tst.l   %d0
+        bne     .va_restore
+        move.l  %d3,%d2
+        bsr     rp_gate_m
+        cmp.l   %d4,%d0
+        bne     .va_restore
+        tst.l   %d4
+        beq.s   .va_off
+| Even with no parked pitch, a remembered ratio or pasted pitch
+| may require entry. Ask the same resolver as rp_swap_m.
+        lea     -8(%sp),%sp
+        movem.l %d6-%d7,(%sp)
+        bsr     part_base
+        bsr     rp_offs
+        bsr     rp_unent
+        movem.l (%sp),%d6-%d7
+        lea     8(%sp),%sp
+        tst.l   %d0
+        bne     .va_restore
+        moveq   #1,%d0
+        tst.l   %d3
+        bne.s   .va_adopt
+        lsl.l   #8,%d0
+        bra.s   .va_adopt
+.va_off:
+        moveq   #0,%d0
+.va_adopt:
+        move.l  %d1,%d2
+        lea     (rp_prev).l,%a0
+        move.w  %d0,(%a0,%d2.l*2)
+.va_result:
+        move.l  %d3,%d0
+        lsl.l   #8,%d0
+        add.l   %d4,%d0
+        add.l   %d4,%d0
+        rts
+.va_slow:
+        move.l  %d2,%d1
+        bra     rp_swap
+        .endif
+
 | vf_win: d2 = track -> Z set when its live bytes are the current Part's: its live-bytes pair
 | (LIVE_PB, stock's) is the DB's bank and PART_B. Uses d0 / d1 / a0.
 vf_win:

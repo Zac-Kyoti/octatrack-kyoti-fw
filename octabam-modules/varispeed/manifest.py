@@ -14,7 +14,7 @@ assembled with its switch VEM_EMUS = 0, so a fix to the shared code lands in bot
 (TSNS stays TSNS), no sampler engines, no load guard, no DSP section: SPRING REVERB stays.
 A VARI track's increment is VARISPEED_EMUS's on EMUS = OT, bit for bit.
 
-COLDFIRE. Unit vari_cf: varispeed.s, two lines -- `.equ VEM_EMUS, 0` and
+COLDFIRE. Unit vari_cf: varispeed.s sets VEM_EMUS to 0 and enables VEM_OCTABAM_POLL before
 `.include "remix.inc"` -- whose remix.inc (Linked.include) is the text of
 ../varispeed-emus/varispeed_emus.s with ../../tools/ui_switch.s (QUAN's rotary switch, shared
 with SIDECHAIN_COMPRESSOR) in place of its `.include`, so this folder needs both beside it. 16 detours: the
@@ -97,11 +97,11 @@ def _shared_source_cave(modules):
     return _shared_source(modules)
 
 
-# the unit linked at the standalone image's address, as the author's build links it (tools/build_varispeed.py
+# the unit linked at the standalone image's address with the octabam poll (tools/build_varispeed.py
 # checks both): plain, and beside BLACKPYRAMIDS_303 (VEM_BP)
 _REFERENCES = {
-    "plain": (0x400d6500, "f552886c0b053f359e40015dd8a4616c45d4e5f3f4c09333f98b61f333e27f80"),
-    "vem_bp": (0x400d6500, "92b9eea74e01210f79974981feab04dc71c3db61b7071d1b95c90b08e586f986"),
+    "plain": (0x400d6500, "e867036dd6ef1bacaa78d2bd3d386207d27f3907a29c4e0c657c80f0861c90ba"),
+    "vem_bp": (0x400d6500, "45cf83edcdb8ba4aed62154670416e099dce8e478750b4b3c2de498241351fca"),
 }
 
 
