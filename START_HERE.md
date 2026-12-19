@@ -158,6 +158,10 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-19: CLYPS (octabam form) asks the machines** (#1364 item 3, OBCLYPS14 passed on the unit). `cl_mcgate`
+  asks HOOKS' `mc_admit_track` on a scratch Part' per loaded machine track; CLYPS' copied rules and `CHECKED_MACHINES`
+  are gone, so CLYPS builds beside any machine with an admit routine (SAWWW included). Octabam form only: CLYPS,
+  V1.9C, V1.9BC unchanged. octabam PR (HOOKS export + re-pin + clyps-sawww test remix). NOTES 2026-12-19.
 - **2026-12-11: KYOTI V1.9C and V1.9BC PROMOTED FINAL** (the author's word). V1.9C = the image released as V1.8C, renamed (mainos
   `429093f2…`, unchanged); V1.9BC = the one released as V1.8BC, with the lite voice, MAIN OS `0f91feb2…` = BC_LITE9's (passed on the unit),
   OS VERSION `KYOTI1.9BC`. `build_kyoti.py --clyps` / `--clyps-bp` now write KYOTI_V1.9C / KYOTI_V1.9BC.

@@ -193,7 +193,7 @@ Do these in the next CLYPS round. Read sambanks/octabam#1364 first for Sam's lat
 2. **Messages:** CLYPS's octabam limit messages `MAX 2 MACHINES` / `MAX 2 OCTA-303` / `CX OSC: 6 MAX` become
    `MACHINE LIMIT`, the machines' own since #1380. BLACKPYRAMIDS_303's `ONE 303 PER CORE!` is BP's: leave it.
    Update the octabam usage page's "Machine limits" to match.
-3. **Ask the machines instead of copying their rules:** #1380 (octabam `e24404a3`) added `o3_admit` /
+3. **DONE 2026-12-19 (OBCLYPS14 passed; asks HOOKS' `mc_admit_track` per track, NOTES 2026-12-19).** **Ask the machines instead of copying their rules:** #1380 (octabam `e24404a3`) added `o3_admit` /
    `wc_admit` / `fm_admit`. Each takes `a0` = Part', `d0` = a track and `a1` = a signature's place, and returns
    0 or the message, counting the OTHER tracks of Part' (FLEX and signed). For a load with its sound, CLYPS builds
    a scratch copy of the Part with the load's slices applied and asks every present machine's admit routine for

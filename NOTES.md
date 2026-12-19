@@ -42806,3 +42806,23 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
   is on the PR.
 - **Follow-ups:** the new `reference/VARISPEED_BACKLOG.md`. These are the KYOTI/standalone port (it needs about 316 B, and KYOTI's
   cave has 24-32 B free), the EMUS page-2 park checks, the `.error` guard, the stale README and an MKI check of the octabam form.
+## 2026-12-19 (`clyps-port`, CLYPS) — octabam #1364 item 3: CLYPS asks the machines (OBCLYPS14 passed on the unit)
+
+- Sam asked us to open the HOOKS PR (#1364); #1483 (`mc_admit_part`, the whole-Part admit check) MERGED.
+- f26d60b (octabam form only, CL_OCTABAM): `cl_mcgate` builds a scratch Part' (the playing Part' with each sourced
+  track's machine byte and 30-byte signature place from its source: this load's and every FULL load still cued) and
+  asks HOOKS' `mc_admit_track` for each of this load's tracks that brings a machine the remix has (`cl_ismc`: HOOKS'
+  `mc_all_sigs`). The message is the refusing machine's own. Two scratch Parts at the end of octabam's `cl_bss`
+  (presses / UI tail, and the sequencer tick): `CL_BSS_OCTABAM` 0xa1d2f0. Gone: CL_MCMAX, SIG_TB/WV/CX, the weak
+  o3/wc/fm_validate and ml_limits, cl_s_mclim, cl_mc_after's no-HOOKS fallback, and `CHECKED_MACHINES` (the build
+  guard). REFERENCE 688fd20a (41,944 B), REFERENCE_BP c260cabe. CLYPS 590c59cc, V1.9C 005adee3, V1.9BC d221eba3
+  rebuild byte-identical.
+- Why per track, not `mc_admit_part`: route A's `cx` case (CX OSC loaded beside an OCTA303 and a WAVE CF) was refused
+  by the whole-Part check, which re-asks OCTA303 about its own track; the machine list lets that CX OSC pick through
+  (CX OSC's own question). `mc_admit_track` = HOOKS' `.hk_pg_admit` (the list's and a track paste's question),
+  exported in the same octabam branch (one label; paste-guard remixes byte-identical).
+- SAWWW (new on octabam main) still says `MAX 2 MACHINES` (not #1380's MACHINE LIMIT): CLYPS shows each machine's own.
+- Route A `check_clyps_machines`: all (56 ok, incl. cx and the tick), none, and new `--mode sw` (remix
+  test/clyps-sawww): ALL GOOD. octabam verify_hooks (mc_admit_track cases), make docs, verify-docs, selftest pass.
+- OBCLYPS14 (test/clyps-machines) bin 9c4ec4a1…, syx 5721d1a1…: the author flashed it on the MKI, all tests passed
+  (the OBCLYPS13 list, the cancel message, CX OSC beside two machines loads, a third OCTA303 refused, landing clean).
