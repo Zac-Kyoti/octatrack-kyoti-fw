@@ -3744,9 +3744,19 @@ rp_apply1:
         lea     -104(%sp),%sp           | displaced
         movem.l %d2-%d7/%a2-%fp,(%sp)   | displaced
         jmp     (0x4000909c).l
+| The light apply runs at every pattern loop with the Part already playing (the frame
+| interrupt, 0x4000b1d8). It writes the scene choices and, under LFO AUTO CHANGE, the LFOs:
+| nothing rp_prev describes. Forget only when its (bank, Part) differs from the last light
+| apply's, which 0x40009e00 itself left at 0x80001828/29. d1 only, as rp_forget.
 rp_apply2:
-        bsr.s   rp_forget
-        lea     -76(%sp),%sp            | displaced
+        move.b  7(%sp),%d1              | bank (a long argument)
+        cmp.b   (0x80001828).l,%d1
+        bne.s   1f
+        move.b  11(%sp),%d1             | Part
+        cmp.b   (0x80001829).l,%d1
+        beq.s   2f
+1:      bsr.s   rp_forget
+2:      lea     -76(%sp),%sp            | displaced
         movem.l %d2-%d7/%a2-%fp,(%sp)   | displaced
         jmp     (0x40009e08).l
 
