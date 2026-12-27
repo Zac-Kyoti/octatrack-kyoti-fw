@@ -23,18 +23,21 @@ On a real export (audio side):
      edit -> T1 FX2 = defaults (needs an image with RELOAD_FROM_PROJECT: KYOTI V1.9);
   6. the battery-SRAM bank copy this load wrote (0x1001614e: stock block-copies the bank there
      during a load; 0x40025770 checks it at power-up) holds no COMPRESSOR KEY above 8.
-Throughout, at the copier's first instruction (0x4000cae8, where sc_norm ran, every frame) the
-current Part's working store and the live lane are checked: a COMPRESSOR with KEY above 8 there is
-what the DSP would get. Defaults = MON 2 (OFF), KEY 0 (OFF), KGN 64, KBAS 0 (OFF), KWID 127 (OFF);
-RMS as it was.
+Throughout, every write to a live FX id (0x80000ec4) or a lane KEY byte is judged as it lands: a
+slot holding COMPRESSOR's id with a KEY above 8 is a state a frame could ship to the DSP (sc_norm
+used to catch it at the copier, 0x4000cae8, every frame; route A runs no frames, so the watch sits on
+the writes instead), and each such window is timed in instructions. Defaults = MON 2 (OFF), KEY 0
+(OFF), KGN 64, KBAS 0 (OFF), KWID 127 (OFF); RMS as it was.
 
 POWER-UP after flashing over stock firmware, in two runs:
   --make-sram FILE (on the STOCK image, nothing patched): load, stock COMPRESSOR rows into every
      Part, SAVE PROJECT, load again (stock block-copies that bank, KEY 127 included, into SRAM),
      dump the SRAM window 0x10000000..0x10100000 to FILE;
   --power-up FILE (on the image under test, sc_norm sites stock): boot with that SRAM and no
-     project load, run 10 s, transport PLAY / STOP: the copier never sees a KEY above 8, and the
-     boot path (0x40025770 = SRAM check, 0x40025848 = fresh) and the validator calls are reported.
+     project load, run 8 s, transport PLAY / STOP. 0x40025770 applies the SRAM copy only when every
+     Part validates with no correction; a stock KEY 127 is one (sc_key127), so the copy must be
+     rejected whole (the bank then comes from the card, through the validator). PASS = rejected (or
+     applied with no correction), and no KEY above 8 in the live bank or the lane.
 
 --control also puts sc_key127's two sites back to stock: step 2 must then FAIL (stock's clamp
 leaves KEY 8 / KGN 0 / KBAS 0 / KWID 0), which shows the run can tell.
@@ -167,25 +170,38 @@ def power_up(a, image):
     rt = boot(er, image, card)
     u = rt.uc
     rd = lambda ad, n: int.from_bytes(bytes(u.mem_read(ad, n)), "big")
-    path, vcalls, frames, bad = [], [0], [0], []
+    path, vcalls = [], [0]
     for ad, nm in ((0x4001FB24, "boot restore"), (0x40025770, "SRAM check 0x40025770"),
                    (0x40025848, "fresh 0x40025848"), (0x40009094, "Part apply")):
         u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, x, sz, ud, nm=nm: path.append(nm), begin=ad, end=ad)
     u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, x, sz, ud: vcalls.__setitem__(0, vcalls[0] + 1),
                begin=0x40002318, end=0x40002318)
+    trail = []                                  # 0x40025770's own path: prechecks, each Part, the exit
+    D0 = er.eb.UC_M68K_REG_D0
 
-    def at_copier(uc, x, sz, ud):
-        frames[0] += 1
-        bb = rd(DBPTR, 4)
-        cur = bb + PART_OFF + (rd(CUR_PART, 1) & 3) * PARTSZ if bb else 0
-        for t in range(8):
-            for fx in (1, 2):
-                o = 0 if fx == 1 else 8
-                if cur and rd(cur + o + t, 1) == COMP and rd(cur + PG2 + 30 * t + 12 + 6 * (fx - 1) + 2, 1) > 8:
-                    bad.append((frames[0], f"store T{t + 1} FX{fx}"))
-                if rd(LIVE_IDS + o + t, 1) == COMP and rd(LANE + 72 * t + (0x32 if fx == 1 else 0x38) + 2, 1) > 8:
-                    bad.append((frames[0], f"lane T{t + 1} FX{fx}"))
-    u.hook_add(er.eb.UC_HOOK_CODE, at_copier, begin=NORM_SITES[0], end=NORM_SITES[0])
+    def note(what):
+        return lambda uc, x, sz, ud: trail.append((what, uc.reg_read(D0) & 0xFFFFFFFF))
+
+    inside = [False]
+
+    def vcall(uc, x, sz, ud):
+        if inside[0]:
+            trail.append(("validate Part @", rd(uc.reg_read(er.eb.UC_M68K_REG_A7) + 4, 4)))
+
+    def edge(on, what):
+        def f(uc, x, sz, ud):
+            inside[0] = on
+            trail.append((what, uc.reg_read(D0) & 0xFFFFFFFF))
+        return f
+    u.hook_add(er.eb.UC_HOOK_CODE, vcall, begin=0x40002318, end=0x40002318)
+    u.hook_add(er.eb.UC_HOOK_CODE, edge(True, "ENTER"), begin=0x40025770, end=0x40025770)
+    for ad, what in ((0x4002583E, "EXIT -1 (rejected)"), (0x40025836, "EXIT 0 (applied)")):
+        u.hook_add(er.eb.UC_HOOK_CODE, edge(False, what), begin=ad, end=ad)
+    for ad, what in ((0x4002577A, "precheck 0x4000fda8 ->"), (0x40025786, "precheck 0x4000fec8 ->"),
+                     (0x40025792, "precheck 0x4001065c ->"), (0x400257AA, "validate ->"),
+                     (0x400257B8, "validate ->")):
+        u.hook_add(er.eb.UC_HOOK_CODE, note(what), begin=ad, end=ad)
+
     u.mem_write(SRAM_LO, sram)                  # attach stops at the RTOS handoff; the restore runs after
     print(f"B. SRAM written ({len(sram)} B, {len(sram_over(u, rd))} stock KEY-127 slots); booting on ...", flush=True)
     if not rt.gate_m6a()[0]:
@@ -206,14 +222,26 @@ def power_up(a, image):
                     if rd(part + (0 if fx == 1 else 8) + t, 1) == COMP:
                         live.append((p + 1, t + 1, fx, bytes(u.mem_read(part + PG2 + 30 * t + 12 + 6 * (fx - 1), 6)).hex()))
     seen = list(dict.fromkeys(path))
-    print(f"B. boot path {seen}; validator calls {vcalls[0]}; frames checked {frames[0]}")
+    print(f"B. boot path {seen}; validator calls {vcalls[0]}")
+    print("B. 0x40025770:", "; ".join(f"{w} {v:#x}" for w, v in trail[:40]))
     print(f"B. COMPRESSORs in the live bank (Part, track, fx, page 2): {live[:8]}")
     print(f"B. the SRAM bank copy now: {sram_over(u, rd)[:6] or 'no KEY above 8'}")
-    print(f"B. copier saw a KEY above 8 (frame, slot): {bad[:8] if bad else 'never'}")
     if "boot restore" not in seen:
         print("VERDICT: INCONCLUSIVE (the boot restore 0x4001fb24 ran before the SRAM was written)")
         return 1
-    ok = frames[0] > 100 and not bad
+    exits = [w for w, _ in trail if w.startswith("EXIT")]
+    fixes = [v for w, v in trail if w == "validate ->"]
+    lane_over = [(t + 1, fx) for t in range(8) for fx in (1, 2)
+                 if rd(LIVE_IDS + (0 if fx == 1 else 8) + t, 1) == COMP
+                 and rd(LANE + 72 * t + (0x32 if fx == 1 else 0x38) + 2, 1) > 8]
+    live_over = [x for x in live if int(x[3][4:6], 16) > 8]
+    # the SRAM copy is applied only when every Part validates with no correction; a stock KEY 127 is a
+    # correction (sc_key127), so such a copy is rejected whole and the bank comes from the card
+    took = (exits == ["EXIT -1 (rejected)"] and fixes and fixes[-1] != 0) or \
+           (exits == ["EXIT 0 (applied)"] and len(fixes) == 8 and not any(fixes))
+    print(f"B. SRAM copy {'rejected (a correction on Part @' + hex([v for w, v in trail if w.startswith('validate Part')][-1]) + ')' if exits == ['EXIT -1 (rejected)'] else exits}; "
+          f"live bank KEY above 8: {live_over or 'none'}; lane KEY above 8: {lane_over or 'none'}")
+    ok = bool(took) and not live_over and not lane_over
     print("VERDICT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
@@ -266,35 +294,49 @@ def main(argv):
         if not ok:
             fails.append(what)
 
-    # ---- the copier check: what sc_norm judged, at the moment it judged it ----
-    # sc_norm ran at the copier's first instruction (0x4000cae8), every frame, on the current Part's
-    # working store and the live lane, each COMPRESSOR by its own FX id; the copy loop then ships the
-    # lane to the DSP. With sc_norm gone, the same hook site (stock again) is where a KEY above 8
-    # would reach the DSP. Every frame of the run is checked there.
-    bad = []
-    frames = {"n": 0}
+    # ---- the lane watch: what the DSP could be shipped ----
+    # sc_norm ran at the copier's first instruction (0x4000cae8), every frame; the copy loop then ships
+    # the live lane to the DSP. Route A never runs the frame builder (no real DSP path), so instead
+    # every write to a live FX id (0x80000ec4, FX2 at +8) or a lane KEY byte is judged as it lands:
+    # a slot holding COMPRESSOR's id with a KEY above 8 is a state a frame could ship. Each such
+    # window is timed in instructions (emu counter) from the write that opens it to the one that
+    # closes it.
+    bad, windows, open_ = [], [], {}
     STEP = {"n": "0"}
     seen_pcs = {}
+    have_ctr = er.emu_counter_available(u)
+    ctr = (lambda: er.read_emu_counter(u)) if have_ctr else (lambda: 0)
+    lane_key = {lane_blk(t, fx) + 2: (t, fx) for t in range(8) for fx in (1, 2)}
+    live_id = {LIVE_IDS + (0 if fx == 1 else 8) + t: (t, fx) for t in range(8) for fx in (1, 2)}
 
-    def at_copier(uc, ad, sz, ud):
-        frames["n"] += 1
-        cur = working(rd(CUR_PART, 1) & 3)
-        for t in range(8):
-            for fx in (1, 2):
-                o = 0 if fx == 1 else 8
-                if rd(cur + o + t, 1) == COMP and rd(blk(cur, t, fx) + 2, 1) > 8:
-                    bad.append((STEP["n"], frames["n"], f"store T{t + 1} FX{fx}", rd(blk(cur, t, fx) + 2, 1)))
-                if rd(LIVE_IDS + o + t, 1) == COMP and rd(lane_blk(t, fx) + 2, 1) > 8:
-                    bad.append((STEP["n"], frames["n"], f"lane T{t + 1} FX{fx}", rd(lane_blk(t, fx) + 2, 1)))
+    def judge(t, fx, idv, keyv, pc):
+        k = (t, fx)
+        is_bad = idv == COMP and keyv > 8
+        if is_bad and k not in open_:
+            open_[k] = (ctr(), STEP["n"], pc, keyv)
+        elif not is_bad and k in open_:
+            c0, st, pc0, kv = open_.pop(k)
+            windows.append((st, f"lane T{t + 1} FX{fx}", hex(pc0), kv, ctr() - c0, hex(pc)))
 
-    u.hook_add(er.eb.UC_HOOK_CODE, at_copier, begin=NORM_SITES[0], end=NORM_SITES[0])
+    def on_lane(uc, acc, ad, size, val, ud):
+        pc = uc.reg_read(er.eb.UC_M68K_REG_PC)
+        seen_pcs[pc] = seen_pcs.get(pc, 0) + 1
+        for i in range(size):
+            byte, a_ = (val >> (8 * (size - 1 - i))) & 0xFF, ad + i
+            if a_ in lane_key:
+                t, fx = lane_key[a_]
+                judge(t, fx, rd(LIVE_IDS + (0 if fx == 1 else 8) + t, 1), byte, pc)
+            elif a_ in live_id:
+                t, fx = live_id[a_]
+                judge(t, fx, byte, rd(lane_blk(t, fx) + 2, 1), pc)
+    u.hook_add(er.eb.UC_HOOK_MEM_WRITE, on_lane, begin=LANE, end=LANE + 8 * 72 - 1)
+    u.hook_add(er.eb.UC_HOOK_MEM_WRITE, on_lane, begin=LIVE_IDS, end=LIVE_IDS + 15)
 
     def on_write(uc, acc, ad, size, val, ud):            # who writes page 2 / the lane (for the record)
         pc = uc.reg_read(er.eb.UC_M68K_REG_PC)
         seen_pcs[pc] = seen_pcs.get(pc, 0) + 1
     for _, _, part in parts:
         u.hook_add(er.eb.UC_HOOK_MEM_WRITE, on_write, begin=part + PG2, end=part + PG2 + 240 - 1)
-    u.hook_add(er.eb.UC_HOOK_MEM_WRITE, on_write, begin=LANE, end=LANE + 8 * 72 - 1)
 
     def key_slots():
         out = []
@@ -403,11 +445,13 @@ def main(argv):
     over = sram_over(u, rd)
     check(not over, f"the SRAM bank copy this load wrote holds no COMPRESSOR KEY above 8 {over[:4] if over else ''}")
 
-    real = [x for x in bad if not x[0].startswith("1")]
-    print(f"\ncopier check: {frames['n']} frames; a COMPRESSOR with KEY above 8 in the store or the lane "
-          f"(step, frame, slot, KEY): {real[:12] if real else 'never'}"
-          f"{f'  (step 1, our own stock pokes before SAVE: {len(bad) - len(real)} hits, expected)' if len(bad) > len(real) else ''}")
-    check(frames["n"] > 100 and not real, "the copier never saw a KEY above 8 (steps 2-5)")
+    for (t, fx), (c0, st, pc0, kv) in open_.items():
+        windows.append((st, f"lane T{t + 1} FX{fx}", hex(pc0), kv, None, "still open"))
+    real = [w for w in windows if not w[0].startswith("1")]
+    print(f"\nlane watch (counter {'on' if have_ctr else 'OFF: lengths 0'}): windows with COMPRESSOR's id and "
+          f"KEY above 8 (step, slot, opened at pc, KEY, instructions, closed at pc): {real[:12] if real else 'none'}"
+          f"{f'  (step 1, our own stock pokes before SAVE: {len(windows) - len(real)}, expected)' if len(windows) > len(real) else ''}")
+    check(not real, "the lane never held COMPRESSOR's id with KEY above 8 (steps 2-5)")
     top = sorted(seen_pcs.items(), key=lambda kv: -kv[1])[:16]
     print("writers of page 2 / the lane seen (pc: count):", ", ".join(f"{pc:#x}:{n}" for pc, n in top))
     print("VERDICT:", "PASS" if not fails else f"FAIL ({len(fails)})")
