@@ -26,7 +26,9 @@ On a real export (audio side):
 Throughout, every write to a live FX id (0x80000ec4) or a lane KEY byte is judged as it lands: a
 slot holding COMPRESSOR's id with a KEY above 8 is a state a frame could ship to the DSP (sc_norm
 used to catch it at the copier, 0x4000cae8, every frame; route A runs no frames, so the watch sits on
-the writes instead), and each such window is timed in instructions. Defaults = MON 2 (OFF), KEY 0
+the writes instead), and each such window is timed in instructions. One window is known and
+accepted: stock's Part apply 0x40009094 writes a track's lane page 2 (0x40009272) before its live FX
+id (0x4000938e), so COMPRESSOR -> another effect shows that effect's bytes for ~170 instructions. Defaults = MON 2 (OFF), KEY 0
 (OFF), KGN 64, KBAS 0 (OFF), KWID 127 (OFF); RMS as it was.
 
 POWER-UP after flashing over stock firmware, in two runs:
@@ -448,10 +450,18 @@ def main(argv):
     for (t, fx), (c0, st, pc0, kv) in open_.items():
         windows.append((st, f"lane T{t + 1} FX{fx}", hex(pc0), kv, None, "still open"))
     real = [w for w in windows if not w[0].startswith("1")]
+    # Known, accepted by the author 2026-12-27: stock's whole-Part apply 0x40009094 writes every track's
+    # lane page 2 (0x40009272) before the live FX ids (0x4000938e), so a track going COMPRESSOR -> another
+    # effect shows that effect's bytes under COMPRESSOR's id for ~170 instructions. A frame landing there
+    # runs COMPRESSOR one block with a junk key on the effect being replaced (sc_norm, on the same hit,
+    # wrote the side-chain defaults over the incoming effect's lane bytes instead).
+    known = [w for w in real if w[2] == "0x40009272" and w[5] == "0x4000938e" and (w[4] or 0) < 400]
+    other = [w for w in real if w not in known]
     print(f"\nlane watch (counter {'on' if have_ctr else 'OFF: lengths 0'}): windows with COMPRESSOR's id and "
-          f"KEY above 8 (step, slot, opened at pc, KEY, instructions, closed at pc): {real[:12] if real else 'none'}"
+          f"KEY above 8 (step, slot, opened at pc, KEY, instructions, closed at pc): {other[:12] if other else 'none'}"
+          f"{f'  (known: Part apply writes page 2 before the FX id: {known[:4]})' if known else ''}"
           f"{f'  (step 1, our own stock pokes before SAVE: {len(windows) - len(real)}, expected)' if len(windows) > len(real) else ''}")
-    check(not real, "the lane never held COMPRESSOR's id with KEY above 8 (steps 2-5)")
+    check(not other, "the lane never held COMPRESSOR's id with KEY above 8 outside Part apply's known window")
     top = sorted(seen_pcs.items(), key=lambda kv: -kv[1])[:16]
     print("writers of page 2 / the lane seen (pc: count):", ", ".join(f"{pc:#x}:{n}" for pc, n in top))
     print("VERDICT:", "PASS" if not fails else f"FAIL ({len(fails)})")

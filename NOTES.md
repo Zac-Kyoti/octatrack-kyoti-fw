@@ -42916,3 +42916,42 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
   - tell the SIDECHAIN session about `ui_switch_dram`.
 
   Both are in the backlog.
+## 2026-12-27 (`sc-norm-drop`, SIDECHAIN_COMPRESSOR) — the per-frame sc_norm scan dropped (Modwerk #3216, WIP)
+
+- **Ask (Jannik, repeat98/modwerk#3216):** drop the per-frame `_SC_NORM_PRECHECK` / `sc_norm` once `sc_key127` is in the
+  base. The same scan ran unconditionally in every frame in standalone, KYOTI and octabam (no precheck there).
+- **Where the validator runs (C, our image):** stock's Part validator 0x40002318 is called at the end of the PART-chunk
+  parser 0x4008be2c (`jsr` at 0x4008cea0; every card load, RELOAD's and CLYPS' card reads call the same parser) and by
+  0x40025770 (indirect `jsr (a3)`), the power-up check called at 0x4001fb78 right after the boot restore 0x4001fb24, over
+  the battery-SRAM bank copy's 8 Parts (0x100a4ece.., stride 0x18b2). Part reload / copy / paste / undo move whole Parts.
+  A COMPRESSOR chosen fresh takes the descriptor's defaults. A stale MON 0/1: only 3 is ON in mon_fmt / mon_widget /
+  mon_step / the DSP.
+- **Change:** sc_norm, sn_store, sn_lane, sn_fix gone from tools/patch_sidechain.s (sn_reset stays for sc_key127); both
+  copier detours (0x4000cae8, 0x40003d1c) dropped in build_sidechain_compressor.py and the octabam manifest (copiers
+  stock again). sc_cf 758 -> 566 B (octabam reference 8509ef54…); KYOTI CAVE 224 B left (was ~32). emu_sc_mutekey's
+  sc_norm table replaced by "sc_norm gone, copiers stock"; verify_sc_cf_trim compares sc_norm only while both copies
+  have it. Modwerk's copy (modwerk-modules/) untouched: its precheck/hook is base work (#3216).
+- **Frame ISR (cf-hotpath load audit, OTDEMO, 6000 frames, p99 instructions):** V1.9 24,114 -> 23,966 (-148) as
+  saved; all FX NONE 24,012 -> 23,900 (-112). DSP stopwatches identical.
+- **tools/diag_sc_norm_drop.py (route A):** a real export; stock COMPRESSOR rows poked into every Part (working + SAVE
+  PART) and saved through stock's SAVE PROJECT; then project reload, Part reload, PLAY/STOP, [BANK]+[TRACK 1] (V1.9):
+  every poked slot lands the side-chain defaults, no KEY > 8 anywhere, on V1.9, V1.9C (no step 5) and V1.9BC.
+  Control (sc_key127 sites stock too): step 2 fails with 01/08/00/00/00, as it must. The SRAM bank copy KYOTI writes
+  during a load holds no KEY > 8.
+- **Power-up after flashing over stock (two runs):** `--make-sram` on the stock image (stock block-copies the bank,
+  KEY 127 included, into SRAM via 0x40020898 during a load) -> `--power-up` on V1.9 / V1.9BC: prechecks pass, the
+  validator's first Part (0x100ab196) gets sc_key127's correction and returns 2, so 0x40025770 rejects the SRAM copy
+  whole (exit -1, nothing applied); live bank and lane clean. Same with the old finals (any SC build's validator
+  corrects a stock 127), so not new. Side effect (emulator only): an unsaved stock bank holding a COMPRESSOR is
+  discarded on the first SC power-up; the bank comes from the card.
+- **Found, accepted by the author:** stock's whole-Part apply 0x40009094 writes every track's lane page 2 (0x40009272)
+  before the live FX ids (0x4000938e). A track going COMPRESSOR -> another effect shows that effect's bytes (here KEY
+  127) under COMPRESSOR's id for 169 instructions (seen on project load; a Part change most likely the same, not
+  checked). A frame landing there runs COMPRESSOR one block with a junk key on the effect being replaced. sc_norm, on
+  the same hit, wrote the side-chain defaults over the incoming effect's lane bytes (its knobs 2-6 stayed wrong until
+  touched). The diag reports this window as known (classification changed after the runs; not re-run).
+- **Route A blind spot:** no frames run, so the copier hook never fires; the lane watch judges each write to a live FX id
+  or lane KEY byte instead. octabam form: scratch clone out/octabam-scnd (SC submodule at the local commit), `make bus
+  REMIX=test/sidechain-compressor` (sc_cf 566 B matches) and emu_sc_key127 --runtime ALL GOOD.
+- **WIP builds, NOT flashed:** V1.9 `.bin` ac2594c2…, V1.9C 5078b620…, V1.9BC a91e1a4f…, standalone SC c23659a4…,
+  octabam official remix BUILD 84 (out/OB_SCND1) 7ba3cc11…. V1.9BC needs out/ot303/dsp56300_new copied in (from bp-prof).
