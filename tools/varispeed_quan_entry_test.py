@@ -55,7 +55,8 @@ slot 2 / 5, VM_m = THRU's / NEIGHBOR's slot byte; "park" below is VP, the rememb
   final_off   the same saved off VARI (FINAL leaves a value in its park): VARI enters at 1/1
 octabam#1337 (2026-12-01: rp_migrate wrote 0x50 over every octabam machine's signature but BLACKPYRAMIDS_303's):
   sig_keep    T1 signed 'W','V',1 (WAVE's) in NEIGHBOR page 1, first sight: all six bytes kept
-  bc_mark     a V1.8BC FINAL park over BLACKPYRAMIDS_303's mark (byte 0 20, parked knobs behind): 0x50 back
+  bc_mark     bytes like a V1.8BC FINAL park over BLACKPYRAMIDS_303's mark (byte 0 20, parked knobs behind):
+              all six bytes kept (the V1.8BC repair was dropped, the author 2026-12-02)
   sig_static  a STATIC track (MMTESTDT T1) carrying 'W','V',1 (a stock chooser or a SRC page paste changed the
               type and left the signature): all six bytes kept (rp_bpt keeps off FLEX tracks only)
   mc_trip     octabam's MACHINES byte writes, poked (machines.c sign_one: the signature + WAVE's 12 defaults over
@@ -474,8 +475,8 @@ def case_run(name, img, rpp, vem, outd):
         # octabam#1337: every octabam machine signs a FLEX track in NEIGHBOR page 1 bytes 0..2 (WAVE 'W','V',1),
         # which rp_migrate's STATIC pass read as BLACKPYRAMIDS_303's bytes with a V1.8BC park in byte 0 and
         # overwrote with the voice's mark 0x50 (the track then FLEX). sig_keep: a signature stays, all six
-        # bytes as poked. bc_mark: a real V1.8BC park over the mark (byte 0 not printable, the parked knobs
-        # behind it) still gets the mark back.
+        # bytes as poked. bc_mark: bytes like a V1.8BC park over the mark (byte 0 not printable, the parked
+        # knobs behind it): kept as they are too (the V1.8BC repair was dropped, the author 2026-12-02).
         nb = O_P1 + 18
         six = [0x57, 0x56, 1, 0, 0, 0] if name == "sig_keep" else [20, 70, 40, 10, 5, 3]
         pb, sh = DB + 0x8ed80 + PSTRIDE, SHADOW + PSTRIDE
@@ -486,7 +487,7 @@ def case_run(name, img, rpp, vem, outd):
         f.tap("T2"); f.tap("T1"); f.tap("SRC"); f.wait(1500)
         parts, live, prev, rows = run(name, img, rpp, d, "otdemo", f, pokes)
         got = list(parts[1][nb:nb + 6])
-        want = six if name == "sig_keep" else [0x50] + six[1:]
+        want = six
         r.eq("T1 NEIGHBOR page-1 bytes 0..5", got, want)
     elif name in ("reload", "power"):
         f = Flow()

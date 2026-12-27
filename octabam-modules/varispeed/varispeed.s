@@ -6,5 +6,4 @@
 | written beside this unit by the build (manifest.py: Linked.include), so the two modules
 | assemble ONE source. tools/build_varispeed.py checks this form gives its unit's bytes.
         .equ    VEM_EMUS, 0
-        .equ    VEM_OCTABAM_POLL, 1
         .include "remix.inc"

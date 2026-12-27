@@ -334,24 +334,26 @@ vem_frame:
         .word   0xa1c0                  | movclr.l %acc0,%d0 (displaced)
         asr.l   %d6,%d0                 | displaced: d0 = stock's increment
         move.l  %d0,%d7                 | kept for the stock paths
-        moveq   #0,%d3
-        move.b  (%a5),%d3               | runtime machine: 0 ST, 1 FL, 2 PU
+        mvz.b   (%a5),%d3               | runtime machine: 0 ST, 1 FL, 2 PU
         moveq   #1,%d1
         cmp.l   %d1,%d3
         bhi     .vf_plain               | PICKUP: untouched
         move.l  52(%sp),%d2             | track
         moveq   #0,%d4                  | d4 = 1: a VARI candidate
         mvz.b   28(%fp),%d1             | lane TSTR (this frame's composed byte)
-        moveq   #VARI,%d5
-        cmp.l   %d5,%d1
-        beq.s   .vf_cand
-        moveq   #TSTR_AUTO,%d5
-        cmp.l   %d5,%d1
-        bne.s   .vf_nc
-        bsr     voice_set               | AUTO: the voice's sample settings -> a1
-        beq.s   .vf_nc
+        subq.l  #TSTR_AUTO,%d1
+        bne.s   1f
+        move.l  #168,%d1                | AUTO: the voice's sample settings (voice_set, inline:
+        mulu.l  %d2,%d1                 |   the common path of every AUTO voice)
+        lea     (VOICE).l,%a1
+        move.l  8(%a1,%d1.l),%d1
+        beq.s   .vf_nc                  | no sample
+        movea.l %d1,%a1
         moveq   #VARI,%d5
         cmp.l   0x110(%a1),%d5          | the sample's TSMODE
+        beq.s   .vf_cand
+        bra.s   .vf_nc
+1:      subq.l  #VARI-TSTR_AUTO,%d1
         bne.s   .vf_nc
 .vf_cand:
         moveq   #1,%d4
@@ -359,21 +361,14 @@ vem_frame:
         bra.s   .vf_poll
 .vf_nc:
         lea     rp_prev(%pc),%a0        | not a candidate: poll only while this
-        move.l  %d2,%d1                 | machine's rp_prev byte is nonzero
-        add.l   %d1,%d1
-        add.l   %d3,%d1
-        tst.b   (%a0,%d1.l)
+        adda.l  %d3,%a0                 | machine's rp_prev byte [2t + m] is nonzero
+        tst.b   (%a0,%d2.l*2)
         beq     .vf_plain
 .vf_poll:
         bsr     vf_win                  | this track's live bytes another Part's than the DB's
         bne     .vf_frz                 |   current one (a Part switch): no poll (VEM11, fix 3;
                                         |   VARISPEED too since VARIG1)
-        .ifndef VEM_OCTABAM_POLL
-        move.l  %d2,%d1
-        bsr     rp_swap                 | d0 = md<<8 | domain<<1 | swapped
-        .else
-        bsr     vf_adopt
-        .endif
+        bsr     vf_adopt                | d0 = md<<8 | domain<<1 | swapped (rp_swap's result)
         move.l  %d0,%d5
         lea     vf_eng(%pc),%a0
         clr.b   0(%a0,%d2.l)
@@ -572,10 +567,14 @@ vem_frame:
         beq     .vf_plain
         moveq   #-126,%d5               | ..82: QUAN, not a swap frame
         bra     .vf_go
-        .ifdef VEM_OCTABAM_POLL
-vf_adopt:
+| vf_adopt (contributed by sambanks, octabam, in Zac-Kyoti/octatrack-kyoti-fw#9): rp_swap's result for the frame
+| poll, without rp_swap's work where the answer is already known. After a Part apply (rp_forget:
+| transport START, every pattern switch) every STATIC / FLEX track's first poll would run the
+| whole first-sight path; a track whose bytes need no swap or migration is adopted here instead.
+| A known active pair re-checks its gate only. Anything else goes through rp_swap.
 | Called after vf_win. d2 is the track, d3 the rendering machine.
 | d5 is replaced by the caller, d6 and d7 must survive.
+vf_adopt:
         lea     (rp_prev).l,%a0
         mvz.w   (%a0,%d2.l*2),%d5
         cmpi.w  #-1,%d5
@@ -647,6 +646,19 @@ vf_adopt:
         bne     .va_slow
         tst.b   OLD_P1+OLD_PK1_FL(%a0)
         bne     .va_slow
+        .if VEM_EMUS
+        tst.b   OLD_P1+OLD_P2_AT+OLD_PK2_ST(%a0)   | VARISPEED_EMUS: rp_migrate also moves the old
+        bne     .va_slow                           |   TSNS parks (page 2 bytes 5 / 3), both copies
+        tst.b   OLD_P1+OLD_P2_AT+OLD_PK2_FL(%a0)
+        bne     .va_slow
+        suba.l  #SHADOW_ADJ+OFF_P1,%a0
+        adda.l  (DB_PTR).l,%a0
+        adda.l  #OFF_P1,%a0             | a0 -> the working DB's copy again
+        tst.b   OLD_P1+OLD_P2_AT+OLD_PK2_ST(%a0)
+        bne     .va_slow
+        tst.b   OLD_P1+OLD_P2_AT+OLD_PK2_FL(%a0)
+        bne     .va_slow
+        .endif
 | The other machine must be off. Resolve AUTO from the Part too.
         move.l  %d2,%d1
         moveq   #1,%d2
@@ -691,7 +703,6 @@ vf_adopt:
 .va_slow:
         move.l  %d2,%d1
         bra     rp_swap
-        .endif
 
 | vf_win: d2 = track -> Z set when its live bytes are the current Part's: its live-bytes pair
 | (LIVE_PB, stock's) is the DB's bank and PART_B. Uses d0 / d1 / a0.
@@ -3352,12 +3363,9 @@ rp_sig:
 | copies) -- only on a track whose NEIGHBOR bytes hold nothing but VARISPEED's: page 1 bytes 1-4 and page 2
 | bytes 0-2 and 4 all 0. VARISPEED never wrote those eight; BLACKPYRAMIDS_303 writes all twelve (its
 | signature, its stash and mark, or its own mark and parked knobs), so a track with any of them keeps
-| NEIGHBOR's bytes as BLACKPYRAMIDS_303's -- but for byte 0 as STATIC's park when it is neither the voice's
-| mark (0x50) nor any machine's signature (rp_sig; octabam#1337: on any machine type -- rp_bpt keeps
-| VARISPEED off signed FLEX tracks only, and a STATIC track can still carry one): there KYOTI V1.8BC FINAL
-| wrote STATIC's park over the mark, which comes back (0x50, so the voice's parked knobs count again) as
-| the park moves in. FLEX's byte 5 is the voice's
-| stash or parked DEC then: not read. Gate on:
+| NEIGHBOR's bytes untouched (a machine's signature included). (Until 2026-12: byte 0 there was also
+| read as STATIC's park, for projects the first KYOTI V1.8BC FINAL saved with that park over the voice's
+| mark; the repair was dropped, the author's decision 2026-12-02.) Gate on:
 | a PTCH park 4..127 is the PTCH, parked (the bytes are on VARI) [EMUS: and the TSNS park]; gate off: an old
 | park is no memory (VARIG2's rule) [EMUS: a parked EMUS is remembered]. VARISPEED moves only page 1's
 | park; VARISPEED_EMUS both. Keeps everything.
@@ -3386,26 +3394,8 @@ rp_migrate:
         suba.l  %a0,%a3
         adda.l  %a1,%a3                 | a3 = the same bytes in the second copy
         or.l    %d6,%d0
-        beq.s   1f                      | VARISPEED's alone
-        tst.l   %d2                     | BLACKPYRAMIDS_303's bytes beside it: only STATIC's park in
-        bne     9f                      |   byte 0 is still known -- the voice writes nothing there but
-        mvz.b   (%a2),%d3               |   its mark (0x50) or its signature; FLEX's byte 5 is its too
-        beq     9f
-        moveq   #0x50,%d0
-        cmp.l   %d0,%d3
-        beq     9f                      | the voice's mark
-        move.l  %a0,-(%sp)
-        movea.l %a2,%a0
-        bsr     rp_sig
-        movea.l (%sp)+,%a0
-        tst.l   %d0
-        bne     9f                      | a machine's signature (the voice's 'O','T',1 too): kept
-        moveq   #0x50,%d0               | V1.8BC FINAL wrote this park over the voice's mark: the mark
-        move.b  %d0,(%a2)               |   back (its parked knobs follow it), the park moves in
-        move.b  %d0,(%a3)
-        moveq   #0,%d6
-        bra.s   4f
-1:      moveq   #OLD_PK1_ST,%d1
+        bne     9f                      | another user's bytes beside it (a machine, BLACKPYRAMIDS_303): kept
+        moveq   #OLD_PK1_ST,%d1
         tst.l   %d2
         beq.s   2f
         moveq   #OLD_PK1_FL,%d1
