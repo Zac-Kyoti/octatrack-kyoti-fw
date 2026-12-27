@@ -714,6 +714,19 @@ def move_pattern_led():
         d.insert(d.index("patch_clyps_dram") if "patch_clyps_dram" in d else len(d), "patch_pattern_led")
 
 
+def move_ui_switch():
+    """VARISPEED's frame poll grew by 284 B (2026-12-27: vf_adopt, the faster check after a Part apply,
+    from octabam PR Zac-Kyoti/octatrack-kyoti-fw#9, made VARISPEED's only poll; less the dropped V1.8BC mark
+    repair): the classic cave had 32 B left (24 B in V1.9BC) and VARISPEED's frame path must stay there.
+    ui_switch (SIDE-CHAIN KEY's switch, KWID's clip and QUAN's switch, 616 B) runs on the UI task only (the
+    page widgets' draw and step calls), so it joins the DRAM payload, before Clyps (which stays last: its
+    buffers follow it), as patch_pattern_led did (move_pattern_led)."""
+    if "VARISPEED" in FEATURES and "ui_switch" in PLAN["CAVE"]:
+        PLAN["CAVE"].remove("ui_switch")
+        d = PLAN["DRAM"]
+        d.insert(d.index("patch_clyps_dram") if "patch_clyps_dram" in d else len(d), "ui_switch")
+
+
 def main():
     global VERSTR
     if sum(f in sys.argv for f in ("--with", "--without", "--clyps", "--clyps-standalone", "--clyps-bp", "--bc")) > 1:
@@ -724,6 +737,7 @@ def main():
     apply_mutekey()
     VERSTR = os.environ.get("KYOTI_VERSTR") or VERSTR   # a WIP test image's own OS VERSION (2026-11-13)
     move_pattern_led()
+    move_ui_switch()
     # pairs that must never share an image (tools/feature_exclusions.py, the user 2026-11-07): Clyps
     # with RELOAD_FROM_PROJECT never; Clyps with DIRECT_JUMP_KYOTI only as the integrated pair, i.e.
     # while SUPERSEDE makes the shared site Clyps' and chains dj_land (asserted again after the build)

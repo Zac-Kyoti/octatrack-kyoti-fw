@@ -383,12 +383,20 @@ def main():
             at = max(0x400d7300, (max(b for _, b in spans) + 3) & ~3)
         blob, s = cf_assemble(name, at)
         syms[name] = s
-        co = o(at)
-        if any(img[co:co + len(blob)]):
-            sys.exit(f"cave 0x{at:08x} ({name}) not free")
-        spans.append((at, at + len(blob)))
-        img[co:co + len(blob)] = blob
-        print(f"  {name:16s} {len(blob):3d} B @ 0x{at:08x}")
+        # build_kyoti.py may carry a UI-task unit in DRAM (ui_switch, 2026-12-27): linked at the address it is
+        # given and NOT written here -- the combined builder appends the linked blob behind its loader, which
+        # runs at boot before any task. Unset standalone: as before.
+        if kyoti_place.at(f"{name}_dram", False):
+            if BASE <= at < BASE + len(img):
+                sys.exit(f"{name}_dram: 0x{at:08x} is inside the OS image, not DRAM")
+            print(f"  {name:16s} {len(blob):3d} B @ 0x{at:08x}  (DRAM: carried by the combined image's loader)")
+        else:
+            co = o(at)
+            if any(img[co:co + len(blob)]):
+                sys.exit(f"cave 0x{at:08x} ({name}) not free")
+            spans.append((at, at + len(blob)))
+            img[co:co + len(blob)] = blob
+            print(f"  {name:16s} {len(blob):3d} B @ 0x{at:08x}")
         for site, sym, exp, n, kind in detours:
             exp = bytes.fromhex(exp)
             do = o(site)
