@@ -101,8 +101,9 @@ def main():
             assert r[0][0] == r[1][0] == STUBS['SPRINTF'], (name, value)
             assert strings(before, r[0][2]) == strings(after, r[1][2]), (name, value, strings(before, r[0][2]), strings(after, r[1][2]))
             n += 1
-    # sc_norm: random parts with COMPRESSORs everywhere; edge cases on the page-2 bytes
-    for trial in range(4000):
+    # sc_norm: random parts with COMPRESSORs everywhere; edge cases on the page-2 bytes (gone since
+    # 2026-12-27, Modwerk #3216: compared only while both copies still have it)
+    for trial in range(4000 if all('sc_norm' in b.syms for b in (before, after)) else 0):
         part = rng.randrange(4)
         blob = 0x46c10000
         state = {}

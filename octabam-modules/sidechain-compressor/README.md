@@ -59,7 +59,7 @@ COMPRESSOR / DJ EQ per core; and in the KYOTI V1.6 combined image (22 Oct 2026).
 | file | what it is |
 |---|---|
 | `manifest.py` | the octabam module declaration: one ROM unit, two `jsr` detours, the COMPRESSOR row, four DSP hooks |
-| `../../tools/patch_sidechain.s` | the ColdFire unit `sc_cf`: MON's and KEY's step handlers, MON's switch, the MON, KEY, KBAS and KWID formatters, `sc_norm` |
+| `../../tools/patch_sidechain.s` | the ColdFire unit `sc_cf`: MON's and KEY's step handlers, MON's switch, the MON, KEY, KBAS and KWID formatters, `sc_key127` |
 | `../../tools/ui_switch.s` | the ColdFire unit `sc_ui` (shared with VARISPEED): KEY's 9-position rotary switch, KWID's knob with the link clip |
 | `../../tools/patch_sc_dsp3.asm` | the DSP code: `sctap`, `scdet` (key filters, KEY declick), `moncommit` (MON crossfade), `scinit` |
 | `../../tools/sc_keyfilt.py` | the key filters' table, constants and bit-exact model |
@@ -102,9 +102,9 @@ because another effect in the slot may have used those words.
 KEY stays in slot 8, so MUTE_MODES' muted-KEY exemption works as before. A COMPRESSOR saved on
 stock firmware holds KEY 127. Stock's Part validator would clamp it to 8 (T8) on load, so
 `sc_key127` takes the validator's two KEY clamp stores (FX1 `0x400028ea`, FX2 `0x4000295a`) and
-resets the side-chain there: MON OFF, KEY OFF, KGN 64, KBAS OFF, KWID OFF. A KEY above 8 that
-reaches a copy some other way is reset by `sc_norm`. `sc_norm` also sets MON OFF wherever it is
-not 2 or 3. Only 3 is ON, on the page and in the DSP. A KEY of 0..8 is the musician's own and is
+resets the side-chain there: MON OFF, KEY OFF, KGN 64, KBAS OFF, KWID OFF. Every card load and
+the power-up check run the validator, so nothing runs per frame. Only 3 is ON, on the page and in
+the DSP, so an older MON of 0 or 1 reads and plays OFF. A KEY of 0..8 is the musician's own and is
 never reset.
 
 ## A muted KEY track (MUTE STOPS)
@@ -181,7 +181,7 @@ buffer stops at; and the last `$202` words of each core's half of the shared win
   copy of it (a moved window) and `--org HEX` puts the code elsewhere in P, refusing a
   placement in the shared window that overlaps either payload's window words.
 - DSP section: 677 words (code 612, the 16-word ptable and the 49-word ptable2); the ColdFire
-  units 698 B (`sc_cf`) and 616 B (`sc_ui`).
+  units 566 B (`sc_cf`) and 616 B (`sc_ui`).
 - `tools/emu_sc_dsp3.py --ftab-lua` replays the broken table load of 24 Oct: every key-filter
   case fails, as heard on hardware.
 - Load, modelled (`ot_emu`, OTDEMO, a keyed COMPRESSOR on every track + DJ EQ): about 2,652

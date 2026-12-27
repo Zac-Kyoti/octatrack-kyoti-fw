@@ -20,7 +20,7 @@ release settings. tools/sc_keyfilt.py is the filters' bit-exact model.
 
 Sources: tools/patch_sc_dsp3.asm (DSP: sctap, scdet + key filters + KEY declick, moncommit
 MON crossfade, scinit on COMPRESSOR's init), tools/patch_sidechain.s (ColdFire: formatters,
-sc_norm), tools/ui_switch.s (KEY's rotary switch, KWID's link clip; shared with VARISPEED). DSP space: SPRING REVERB's P module. Tests: tools/emu_sc_dsp3.py.
+sc_key127), tools/ui_switch.s (KEY's rotary switch, KWID's link clip; shared with VARISPEED). DSP space: SPRING REVERB's P module. Tests: tools/emu_sc_dsp3.py.
 History: NOTES.md "sc-keyfilt", "sc-bw", "sc-replace" (2026-10-19..23).
 
 Usage:   python3 tools/build_sidechain_compressor.py [VERSTR]      (default "140C_KYOTI")
@@ -51,17 +51,16 @@ OUT_BIN = ROOT / "out/OCTATRACK_SIDECHAIN_COMPRESSOR.bin"
 VERSTR = sys.argv[1] if len(sys.argv) > 1 else "140C_KYOTI"
 
 # ======================= ColdFire =======================
-# sc_norm (2026-10-08): a COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot-8..11
-# defaults 0x7f/0/0/0 -> its side-chain comes up OFF (patch_sidechain.s). Spliced over the
-# first instruction of both page-2 copiers, `lea 0x80000a50,%a3`, which sc_norm replays.
+# A COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot-8..11 defaults 0x7f/0/0/0 ->
+# sc_key127 resets its side-chain at the Part validator (patch_sidechain.s). The per-frame
+# sc_norm scan over both page-2 copiers (0x4000cae8, 0x40003d1c) is gone since 2026-12-27
+# (Modwerk #3216; tools/diag_sc_norm_drop.py): both copiers are stock again.
 # MUTED SC KEY (2026-12-09): KYOTI with MUTE_MODES only (build_kyoti.py's sc_mutekey flag; the
 # PERSONALIZE row rides MUTE MODE's relocated arrays). patch_sidechain.s assembles it under
 # --defsym SC_MUTEKEY=1; sc_mutekey is jmp-spliced over the frame builder's `jsr 0x40004bd4`.
 MUTEKEY = bool(kyoti_place.at("sc_mutekey", False))
 CF_PATCHES = [
     ("patch_sidechain", kyoti_place.at("patch_sidechain", 0x400d7000), [
-        (0x4000cae8, "sc_norm", "47f980000a50", 6, "jsr"),   # frame builder's copier
-        (0x40003d1c, "sc_norm", "47f980000a50", 6, "jsr"),   # its twin
         # sc_key127 (2026-12-13): the Part validator's "too high" store for the slot SIDE-CHAIN
         # reads as KEY; a stock COMPRESSOR's 127 resets the side-chain there instead of becoming T8.
         (0x400028ea, "sc_key127_fx1", "200153801940000c5282", 10, "jsr"),
@@ -103,7 +102,7 @@ SLOTS = [
     # major version (2026-10-19): page 2 = RMS (6, stock) MON KEY KGN KBAS KWID (the key
     # filters as a base-width pair since 2026-10-21; they were KFHP/KFLP).
     # MON in slot 7: 2 = OFF (left), 3 = ON (right), default 2; count 4 with min 0, mon_step
-    # keeps a turn on 2..3 and sc_norm turns an older compressor's 0/1 into OFF (patch_sidechain.s).
+    # keeps a turn on 2..3; an older compressor's 0/1 reads and plays OFF (only 3 is ON).
     # Slot 7's stock B (0x400475f8) is replaced by the switch.
     (7,  b"MON\x00\x00\x00",  4,   2,  "mon_fmt",
      dict(name="000000000000", cnt="00000002", dflt="01", b="400475f8"), "mon_widget"),

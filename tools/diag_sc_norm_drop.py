@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Zac Kyoti
+"""
+SIDECHAIN_COMPRESSOR without sc_norm (emulator, 2026-12-27; Modwerk #3216).
+
+sc_norm scans every COMPRESSOR in every frame and resets one whose KEY is above 8 (a COMPRESSOR
+saved on stock firmware holds 127 there). Since 2026-12-13 sc_key127 resets it where stock's Part
+validator (0x40002318) clamps it, at load. This run asks: with sc_norm gone, does any path still
+bring a KEY above 8 into a COMPRESSOR? The image is a built final with both sc_norm sites
+(0x4000cae8, 0x40003d1c) put back to stock's `lea 0x80000a50,%a3`, everything else as built.
+
+On a real export (audio side):
+  0. load the project from the card (route A, the real tasks);
+  1. a stock COMPRESSOR (page 2 = RMS 0 / 1 / 127 / 0 / 0 / 0) poked into FX2 of T1 and FX1 of T2 in
+     every Part of the bank, working AND SAVE PART copies, then SAVE PROJECT: the card now holds what
+     stock firmware writes;
+  2. RELOAD the project from the card       -> every poked slot = the side-chain defaults;
+  3. stock's Part reload 0x4004aab4 (SAVE PART copy -> working) after an edit -> defaults again;
+  4. PLAY 2 s, STOP, PLAY, STOP (the transport start's re-apply);
+  5. [BANK] + [TRACK 1] (RELOAD_FROM_PROJECT: T1's slice from the card's PART chunk, stock's parser
+     0x4008be2c, which ends in the validator; CLYPS' card loads call the same parser) after an
+     edit -> T1 FX2 = defaults (needs an image with RELOAD_FROM_PROJECT: KYOTI V1.9);
+  6. the battery-SRAM bank copy this load wrote (0x1001614e: stock block-copies the bank there
+     during a load; 0x40025770 checks it at power-up) holds no COMPRESSOR KEY above 8.
+Throughout, at the copier's first instruction (0x4000cae8, where sc_norm ran, every frame) the
+current Part's working store and the live lane are checked: a COMPRESSOR with KEY above 8 there is
+what the DSP would get. Defaults = MON 2 (OFF), KEY 0 (OFF), KGN 64, KBAS 0 (OFF), KWID 127 (OFF);
+RMS as it was.
+
+POWER-UP after flashing over stock firmware, in two runs:
+  --make-sram FILE (on the STOCK image, nothing patched): load, stock COMPRESSOR rows into every
+     Part, SAVE PROJECT, load again (stock block-copies that bank, KEY 127 included, into SRAM),
+     dump the SRAM window 0x10000000..0x10100000 to FILE;
+  --power-up FILE (on the image under test, sc_norm sites stock): boot with that SRAM and no
+     project load, run 10 s, transport PLAY / STOP: the copier never sees a KEY above 8, and the
+     boot path (0x40025770 = SRAM check, 0x40025848 = fresh) and the validator calls are reported.
+
+--control also puts sc_key127's two sites back to stock: step 2 must then FAIL (stock's clamp
+leaves KEY 8 / KGN 0 / KBAS 0 / KWID 0), which shows the run can tell.
+
+  python3 tools/diag_sc_norm_drop.py --image out/KYOTI/mainos_kyoti_v1.9.bin \
+      --project DIR --name NAME [--control] [--skip 5]
+  python3 tools/diag_sc_norm_drop.py --image out/raw/section_3_MAIN_OS.bin --project DIR --name NAME \
+      --make-sram out/sc_norm_drop/stock_sram.bin
+  python3 tools/diag_sc_norm_drop.py --image out/KYOTI/mainos_kyoti_v1.9.bin --project DIR --name NAME \
+      --power-up out/sc_norm_drop/stock_sram.bin
+"""
+import argparse, os, pathlib, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OCTABAM = ROOT / "refs" / "octabam"
+BASE = 0x40000400                       # file offset 0 of a mainos image
+SET_KEY, SAVE_PROJECT, PART_RELOAD, PWR_CHECK = 0x40031734, 0x40022850, 0x4004AAB4, 0x40025770
+DBPTR, CUR_PART, LANE, LIVE_IDS = 0x46C82456, 0x80000003, 0x80000810, 0x80000EC4
+PART_OFF, PARTSZ, PSAVECPY, PG2 = 0x8ED80, 0x18B2, 0x9504A, 0x2F2
+SRAM_BANK = 0x1001614E                  # 0x40025770's bank copy (patterns, then 4 + 4 Parts)
+COMP = 0x18
+PTN, BANK, PLAY, STOP = 0x2E, 0x2F, 0x1D, 0x1E
+NORM_SITES = (0x4000CAE8, 0x40003D1C)
+NORM_STOCK = bytes.fromhex("47f980000a50")
+K127_SITES = ((0x400028EA, bytes.fromhex("200153801940000c5282")),
+              (0x4000295A, bytes.fromhex("20015380194000125282")))
+STOCK_ROW = bytes([0, 1, 127, 0, 0, 0])          # page-2 slots 6..11 as stock saves a COMPRESSOR
+POKES = ((0, 2), (1, 1))                          # (track, fx): T1 FX2, T2 FX1
+
+
+SRAM_LO, SRAM_HI = 0x10000000, 0x10100000
+
+
+def sram_over(u, rd):
+    """The SRAM bank copy's 8 Parts (0x40025770 steps them by 0x18b2 from SRAM_BANK + PART_OFF):
+    every COMPRESSOR slot whose KEY is above 8."""
+    out = []
+    for i in range(8):
+        sp = SRAM_BANK + PART_OFF + i * PARTSZ
+        for t in range(8):
+            for fx in (1, 2):
+                if rd(sp + (0 if fx == 1 else 8) + t, 1) == COMP:
+                    k = rd(sp + PG2 + 30 * t + (12 if fx == 1 else 18) + 2, 1)
+                    if k > 8:
+                        out.append(f"sram Part {i + 1} T{t + 1} FX{fx} KEY {k}")
+    return out
+
+
+def defaults(rms):
+    return bytes([rms, 2, 0, 64, 0, 127])
+
+
+def patched_image(src, control):
+    img = bytearray(pathlib.Path(src).read_bytes())
+    for ad in NORM_SITES:
+        o = ad - BASE
+        if img[o:o + 6] == NORM_STOCK:
+            continue                                  # a build without sc_norm: as it is
+        if img[o:o + 2] != b"\x4e\xb9":
+            sys.exit(f"{ad:#x} holds {img[o:o + 6].hex()}, neither stock nor sc_norm's jsr")
+        img[o:o + 6] = NORM_STOCK
+    if control:
+        for ad, stock in K127_SITES:
+            o = ad - BASE
+            if img[o:o + 2] != b"\x4e\xb9":
+                sys.exit(f"{ad:#x} holds {img[o:o + 10].hex()}, not sc_key127's jsr")
+            img[o:o + 10] = stock
+    out = ROOT / "out" / "sc_norm_drop" / (pathlib.Path(src).stem + ("_control" if control else "_nonorm") + ".bin")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(img)
+    return str(out)
+
+
+def emu():
+    os.chdir(OCTABAM)
+    sys.path.insert(0, str(OCTABAM / "tools"))
+    import toolpath  # noqa: F401
+    sys.path.insert(0, str(OCTABAM / "tools" / "emu"))
+    import emu_rtos as er
+    return er
+
+
+def boot(er, image, card):
+    r, rt = er.attach(image, card, ips=3990.0, pit_clock_hz=264e6, quantum=4096, step_quantum=32, tick=True)
+    return rt
+
+
+def make_sram(a):
+    """Phase A, on stock firmware: the SRAM a stock owner's unit holds before flashing."""
+    out = pathlib.Path(a.make_sram).resolve()
+    er = emu()
+    card, staged = er.stage_project(a.project, "OCTABAM", a.name, tree="out/_emu_sc_norm_drop_mksram")
+    rt = boot(er, a.image, card)
+    if not rt.gate_m6a()[0]:
+        rt.run(ms=1000, until=lambda x: x.gate_m6a()[0])
+    u = rt.uc
+    rd = lambda ad, n: int.from_bytes(bytes(u.mem_read(ad, n)), "big")
+    print("A. stock: LOAD PROJECT ...", flush=True)
+    rt.load_project_live("OCTABAM", staged, run_ms=6000)
+    rt.run(ms=300)
+    bb = rd(DBPTR, 4)
+    for part in [bb + PART_OFF + p * PARTSZ for p in range(4)] + [bb + PSAVECPY + p * PARTSZ for p in range(4)]:
+        for t, fx in POKES:
+            u.mem_write(part + (0 if fx == 1 else 8) + t, bytes([COMP]))
+            u.mem_write(part + PG2 + 30 * t + (12 if fx == 1 else 18), STOCK_ROW)
+    print("A. stock: SAVE PROJECT, LOAD PROJECT again (the load copies the bank into SRAM) ...", flush=True)
+    rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+    rt.call_as_main(SAVE_PROJECT, budget=4_000_000)
+    rt.run(ms=a.save_ms)
+    rt.load_project_live("OCTABAM", staged, run_ms=6000)
+    rt.run(ms=1000)
+    over = sram_over(u, rd)
+    print(f"A. the SRAM bank copy holds {len(over)} COMPRESSOR slots with KEY above 8: {over[:6]}", flush=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(bytes(u.mem_read(SRAM_LO, SRAM_HI - SRAM_LO)))
+    print(f"A. wrote {out} ({SRAM_HI - SRAM_LO} B)", flush=True)
+    if not over:
+        print("VERDICT: FAIL (the stock SRAM holds no KEY 127: nothing to test)")
+        return 1
+    print("VERDICT: SRAM READY")
+    return 0
+
+
+def power_up(a, image):
+    """Phase B: the image under test boots with the stock SRAM; no project load."""
+    sram = pathlib.Path(a.power_up).resolve().read_bytes()
+    er = emu()
+    card, staged = er.stage_project(a.project, "OCTABAM", a.name,
+                                    tree=f"out/_emu_sc_norm_drop_pwr_{pathlib.Path(image).stem}")
+    rt = boot(er, image, card)
+    u = rt.uc
+    rd = lambda ad, n: int.from_bytes(bytes(u.mem_read(ad, n)), "big")
+    path, vcalls, frames, bad = [], [0], [0], []
+    for ad, nm in ((0x4001FB24, "boot restore"), (0x40025770, "SRAM check 0x40025770"),
+                   (0x40025848, "fresh 0x40025848"), (0x40009094, "Part apply")):
+        u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, x, sz, ud, nm=nm: path.append(nm), begin=ad, end=ad)
+    u.hook_add(er.eb.UC_HOOK_CODE, lambda uc, x, sz, ud: vcalls.__setitem__(0, vcalls[0] + 1),
+               begin=0x40002318, end=0x40002318)
+
+    def at_copier(uc, x, sz, ud):
+        frames[0] += 1
+        bb = rd(DBPTR, 4)
+        cur = bb + PART_OFF + (rd(CUR_PART, 1) & 3) * PARTSZ if bb else 0
+        for t in range(8):
+            for fx in (1, 2):
+                o = 0 if fx == 1 else 8
+                if cur and rd(cur + o + t, 1) == COMP and rd(cur + PG2 + 30 * t + 12 + 6 * (fx - 1) + 2, 1) > 8:
+                    bad.append((frames[0], f"store T{t + 1} FX{fx}"))
+                if rd(LIVE_IDS + o + t, 1) == COMP and rd(LANE + 72 * t + (0x32 if fx == 1 else 0x38) + 2, 1) > 8:
+                    bad.append((frames[0], f"lane T{t + 1} FX{fx}"))
+    u.hook_add(er.eb.UC_HOOK_CODE, at_copier, begin=NORM_SITES[0], end=NORM_SITES[0])
+    u.mem_write(SRAM_LO, sram)                  # attach stops at the RTOS handoff; the restore runs after
+    print(f"B. SRAM written ({len(sram)} B, {len(sram_over(u, rd))} stock KEY-127 slots); booting on ...", flush=True)
+    if not rt.gate_m6a()[0]:
+        rt.run(ms=1000, until=lambda x: x.gate_m6a()[0])
+    rt.run(ms=8000)
+    for code in (PLAY, STOP):
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        rt.call_as_main(SET_KEY, args=(code, 1), budget=600000)
+        rt.call_as_main(SET_KEY, args=(code, 0), budget=600000)
+        rt.run(ms=1500)
+    bb = rd(DBPTR, 4)
+    live = []
+    if bb:
+        for p in range(4):
+            part = bb + PART_OFF + p * PARTSZ
+            for t in range(8):
+                for fx in (1, 2):
+                    if rd(part + (0 if fx == 1 else 8) + t, 1) == COMP:
+                        live.append((p + 1, t + 1, fx, bytes(u.mem_read(part + PG2 + 30 * t + 12 + 6 * (fx - 1), 6)).hex()))
+    seen = list(dict.fromkeys(path))
+    print(f"B. boot path {seen}; validator calls {vcalls[0]}; frames checked {frames[0]}")
+    print(f"B. COMPRESSORs in the live bank (Part, track, fx, page 2): {live[:8]}")
+    print(f"B. the SRAM bank copy now: {sram_over(u, rd)[:6] or 'no KEY above 8'}")
+    print(f"B. copier saw a KEY above 8 (frame, slot): {bad[:8] if bad else 'never'}")
+    if "boot restore" not in seen:
+        print("VERDICT: INCONCLUSIVE (the boot restore 0x4001fb24 ran before the SRAM was written)")
+        return 1
+    ok = frames[0] > 100 and not bad
+    print("VERDICT:", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--image", required=True, type=lambda p: str(pathlib.Path(p).resolve()))
+    ap.add_argument("--project", required=True, type=lambda p: str(pathlib.Path(p).expanduser().resolve()))
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--control", action="store_true")
+    ap.add_argument("--skip", default="", help="steps to leave out, e.g. 5")
+    ap.add_argument("--save-ms", type=int, default=8000)
+    ap.add_argument("--make-sram", metavar="FILE", help="stock image: write the SRAM a power-up finds")
+    ap.add_argument("--power-up", metavar="FILE", help="boot the image under test with this SRAM")
+    a = ap.parse_args(argv)
+    if a.make_sram:
+        return make_sram(a)
+    image = patched_image(a.image, a.control)
+    print(f"image {image} ({'control: sc_norm AND sc_key127 stock' if a.control else 'sc_norm sites stock'})",
+          flush=True)
+    if a.power_up:
+        return power_up(a, image)
+    er = emu()
+    card, staged = er.stage_project(a.project, "OCTABAM", a.name,
+                                    tree=f"out/_emu_sc_norm_drop_{pathlib.Path(image).stem}")
+    r, rt = er.attach(image, card, ips=3990.0, pit_clock_hz=264e6, quantum=4096, step_quantum=32, tick=True)
+    if not rt.gate_m6a()[0]:
+        rt.run(ms=1000, until=lambda x: x.gate_m6a()[0])
+    u = rt.uc
+    rd = lambda ad, n: int.from_bytes(bytes(u.mem_read(ad, n)), "big")
+    wr = lambda ad, b: u.mem_write(ad, bytes(b))
+
+    print("0. LOAD PROJECT from the card ...", flush=True)
+    rt.load_project_live("OCTABAM", staged, run_ms=6000)
+    rt.run(ms=300)
+    if rd(0x80000012, 4):
+        sys.exit("this project loads on the MIDI side; give an audio-side project")
+    bb = rd(DBPTR, 4)
+    working = lambda p: bb + PART_OFF + p * PARTSZ
+    saved = lambda p: bb + PSAVECPY + p * PARTSZ
+    parts = [("work", p, working(p)) for p in range(4)] + [("save", p, saved(p)) for p in range(4)]
+    blk = lambda part, t, fx: part + PG2 + 30 * t + (12 if fx == 1 else 18)
+    lane_blk = lambda t, fx: LANE + 72 * t + (0x32 if fx == 1 else 0x38)
+    print(f"   bank blob {bb:#x}, current Part {rd(CUR_PART, 1) + 1}", flush=True)
+
+    fails = []
+
+    def check(ok, what):
+        print(f"   {'ok  ' if ok else 'FAIL'} {what}", flush=True)
+        if not ok:
+            fails.append(what)
+
+    # ---- the copier check: what sc_norm judged, at the moment it judged it ----
+    # sc_norm ran at the copier's first instruction (0x4000cae8), every frame, on the current Part's
+    # working store and the live lane, each COMPRESSOR by its own FX id; the copy loop then ships the
+    # lane to the DSP. With sc_norm gone, the same hook site (stock again) is where a KEY above 8
+    # would reach the DSP. Every frame of the run is checked there.
+    bad = []
+    frames = {"n": 0}
+    STEP = {"n": "0"}
+    seen_pcs = {}
+
+    def at_copier(uc, ad, sz, ud):
+        frames["n"] += 1
+        cur = working(rd(CUR_PART, 1) & 3)
+        for t in range(8):
+            for fx in (1, 2):
+                o = 0 if fx == 1 else 8
+                if rd(cur + o + t, 1) == COMP and rd(blk(cur, t, fx) + 2, 1) > 8:
+                    bad.append((STEP["n"], frames["n"], f"store T{t + 1} FX{fx}", rd(blk(cur, t, fx) + 2, 1)))
+                if rd(LIVE_IDS + o + t, 1) == COMP and rd(lane_blk(t, fx) + 2, 1) > 8:
+                    bad.append((STEP["n"], frames["n"], f"lane T{t + 1} FX{fx}", rd(lane_blk(t, fx) + 2, 1)))
+
+    u.hook_add(er.eb.UC_HOOK_CODE, at_copier, begin=NORM_SITES[0], end=NORM_SITES[0])
+
+    def on_write(uc, acc, ad, size, val, ud):            # who writes page 2 / the lane (for the record)
+        pc = uc.reg_read(er.eb.UC_M68K_REG_PC)
+        seen_pcs[pc] = seen_pcs.get(pc, 0) + 1
+    for _, _, part in parts:
+        u.hook_add(er.eb.UC_HOOK_MEM_WRITE, on_write, begin=part + PG2, end=part + PG2 + 240 - 1)
+    u.hook_add(er.eb.UC_HOOK_MEM_WRITE, on_write, begin=LANE, end=LANE + 8 * 72 - 1)
+
+    def key_slots():
+        out = []
+        for kind, p, part in parts:
+            for t in range(8):
+                for fx in (1, 2):
+                    if rd(part + (0 if fx == 1 else 8) + t, 1) == COMP:
+                        out.append((f"{kind}{p + 1} T{t + 1} FX{fx}", blk(part, t, fx) + 2))
+        for t in range(8):
+            for fx in (1, 2):
+                if rd(LIVE_IDS + (0 if fx == 1 else 8) + t, 1) == COMP:
+                    out.append((f"lane T{t + 1} FX{fx}", lane_blk(t, fx) + 2))
+        return out
+
+    def arm(step):
+        STEP["n"] = step
+
+    def sweep(what):
+        """Every COMPRESSOR in the bank and the lane: KEY within 0..8."""
+        over = [(nm, rd(ad, 1)) for nm, ad in key_slots() if rd(ad, 1) > 8]
+        check(not over, f"{what}: no COMPRESSOR with KEY above 8 {over[:6] if over else ''}")
+
+    def poked_are_defaults(what, base_of, only=None):
+        wrong = []
+        for kind, p, part in parts:
+            for t, fx in (only or POKES):
+                b = bytes(u.mem_read(blk(base_of(kind, p, part), t, fx), 6))
+                if b != defaults(b[0]):
+                    wrong.append(f"{kind}{p + 1} T{t + 1} FX{fx}={b.hex()}")
+        check(not wrong, f"{what}: poked slots = the side-chain defaults {wrong[:4] if wrong else ''}")
+
+    def main_call(fn, args=(), ms=500):
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        rt.call_as_main(fn, args=args, budget=4_000_000)
+        rt.run(ms=ms)
+
+    def key(code, ev):
+        rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
+        rt.call_as_main(SET_KEY, args=(code, ev), budget=600000)
+        rt.run(ms=60)
+
+    arm("0")
+    sweep("0. after the project load")
+
+    # ---- 1. stock COMPRESSORs on the card ----
+    print("1. stock COMPRESSOR rows into every Part (working + SAVE PART), SAVE PROJECT ...", flush=True)
+    STEP["n"] = "1 (our pokes: the stock data itself)"
+    for kind, p, part in parts:
+        for t, fx in POKES:
+            wr(part + (0 if fx == 1 else 8) + t, [COMP])
+            wr(blk(part, t, fx), STOCK_ROW)
+    main_call(SAVE_PROJECT, ms=a.save_ms)
+    print(f"   card written; T1 FX2 in RAM now {bytes(u.mem_read(blk(working(0), 0, 2), 6)).hex()}", flush=True)
+
+    # ---- 2. RELOAD the project from the card ----
+    print("2. RELOAD PROJECT from the card ...", flush=True)
+    for kind, p, part in parts:          # make RAM differ from the card, so the load must write
+        for t, fx in POKES:
+            wr(blk(part, t, fx), [0, 3, 5, 10, 20, 30])
+    arm("2")
+    rt.load_project_live("OCTABAM", staged, run_ms=6000)
+    rt.run(ms=500)
+    bb2 = rd(DBPTR, 4)
+    check(bb2 == bb, f"same bank blob after the reload ({bb2:#x})")
+    poked_are_defaults("2. project reload", lambda k, p, part: part)
+    sweep("2. project reload")
+
+    # ---- 3. stock's Part reload ----
+    print("3. Part reload (SAVE PART copy -> working) after an edit ...", flush=True)
+    cp = rd(CUR_PART, 1)
+    wr(blk(working(cp), 0, 2), [0, 3, 5, 10, 20, 30])
+    arm("3")
+    main_call(PART_RELOAD, args=(cp,), ms=600)
+    b = bytes(u.mem_read(blk(working(cp), 0, 2), 6))
+    check(b == defaults(b[0]), f"3. Part {cp + 1} T1 FX2 after the reload = defaults ({b.hex()})")
+    sweep("3. Part reload")
+
+    # ---- 4. the transport ----
+    print("4. PLAY 2 s, STOP, PLAY, STOP ...", flush=True)
+    arm("4")
+    key(PLAY, 1); key(PLAY, 0); rt.run(ms=2000)
+    key(STOP, 1); key(STOP, 0); rt.run(ms=300)
+    key(PLAY, 1); key(PLAY, 0); rt.run(ms=1000)
+    lb = bytes(u.mem_read(lane_blk(0, 2), 6))
+    live = rd(LIVE_IDS + 8, 1)
+    print(f"   lane T1 FX2 id {live:#x} bytes {lb.hex()}", flush=True)
+    if live == COMP:
+        check(lb[2] <= 8, f"4. the lane's T1 FX2 KEY in range while playing ({lb[2]})")
+    key(STOP, 1); key(STOP, 0); rt.run(ms=300)
+    sweep("4. transport")
+
+    # ---- 5. RELOAD_FROM_PROJECT: [BANK] + [TRACK 1] ----
+    if "5" not in a.skip:
+        print("5. [BANK] + [TRACK 1] (T1's slice from the card's PART chunk) after an edit ...", flush=True)
+        cp = rd(CUR_PART, 1)
+        wr(blk(working(cp), 0, 2), [0, 3, 5, 10, 20, 30])
+        arm("5")
+        key(BANK, 1); key(0x10, 1); rt.run(ms=4500); key(0x10, 0); key(BANK, 0)
+        rt.run(ms=500)
+        b = bytes(u.mem_read(blk(working(cp), 0, 2), 6))
+        check(b == defaults(b[0]), f"5. T1 FX2 from the card = defaults ({b.hex()}; 0003050a141e = the reload did not run)")
+        sweep("5. [BANK] + [TRACK 1]")
+
+    # the battery-SRAM bank copy after this load from a card with stock rows (stock fills it with a
+    # block copy, 0x40020898, during the load): what a power-up would find, written by this firmware
+    over = sram_over(u, rd)
+    check(not over, f"the SRAM bank copy this load wrote holds no COMPRESSOR KEY above 8 {over[:4] if over else ''}")
+
+    real = [x for x in bad if not x[0].startswith("1")]
+    print(f"\ncopier check: {frames['n']} frames; a COMPRESSOR with KEY above 8 in the store or the lane "
+          f"(step, frame, slot, KEY): {real[:12] if real else 'never'}"
+          f"{f'  (step 1, our own stock pokes before SAVE: {len(bad) - len(real)} hits, expected)' if len(bad) > len(real) else ''}")
+    check(frames["n"] > 100 and not real, "the copier never saw a KEY above 8 (steps 2-5)")
+    top = sorted(seen_pcs.items(), key=lambda kv: -kv[1])[:16]
+    print("writers of page 2 / the lane seen (pc: count):", ", ".join(f"{pc:#x}:{n}" for pc, n in top))
+    print("VERDICT:", "PASS" if not fails else f"FAIL ({len(fails)})")
+    return 0 if not fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

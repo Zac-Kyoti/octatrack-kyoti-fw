@@ -30,15 +30,11 @@ hardware-confirmed in the standalone image (140C_SCKD3), not yet in this form.
 COLDFIRE. Two ROM units and a DRAM unit. sc_ui (tools/ui_switch.s, 616 B; shared with VARISPEED's QUAN): KEY's
 widget, a 9-position rotary switch (stock CHORUS TAPS's switch, as Spectrum's LADR, in 22.5-degree
 steps: stock's five glyphs and four of its own), and KWID's, the stock knob plus the link clip to
-KBAS, which the FX SETUP window does not draw itself. sc_cf (tools/patch_sidechain.s, 758 B): MON's step handler, label and switch, KEY's step handler and
-formatter, KBAS's Hz and KWID's octave formatters, and sc_norm, reached by a
-`jsr` detour at the first instruction of both page-2 copiers (0x4000cae8, its twin
-0x40003d1c). A COMPRESSOR saved on stock firmware holds stock's slot 8..11 defaults
-0x7f/0/0/0, i.e. KEY 127; sc_norm resets any COMPRESSOR whose KEY is above 8 to MON OFF,
-KEY OFF, KGN 64, KBAS OFF, KWID OFF, in the current part's working store and in the live lane,
-each judged by its own FX id. Any KEY of 0..8 is never touched. A Part load would clamp stock's
-KEY 127 to 8 first (stock's Part validator 0x40002318, every Part load), so sc_key127 takes the
-validator's two "too high" stores for that slot (FX1 0x400028ea, FX2 0x4000295a, 10 bytes each,
+KBAS, which the FX SETUP window does not draw itself. sc_cf (tools/patch_sidechain.s, 566 B): MON's step handler, label and switch, KEY's step handler and
+formatter, KBAS's Hz and KWID's octave formatters, and sc_key127. A COMPRESSOR saved on
+stock firmware holds stock's slot 8..11 defaults 0x7f/0/0/0, i.e. KEY 127, which stock's Part
+validator (0x40002318, every Part load: every card load and the power-up check) would clamp to
+8 = KEY T8. sc_key127 takes the validator's two "too high" stores for that slot (FX1 0x400028ea, FX2 0x4000295a, 10 bytes each,
 `jsr` + nops): page-2 slot 2 of a track whose FX id is COMPRESSOR's gets the side-chain defaults,
 every other slot and effect stock's clamp. It reads the validator's frame (sp@72 = Part + track,
 sp@48 = the slot index), never the descriptor, so it holds with this build's cloned descriptor. MON: only 3 is ON (page, switch, step handler and DSP), so a
@@ -127,7 +123,7 @@ _SAME = {"@KGNA@": f"${_sc.kgn_smooth_a():x}",
 LINKED = (
     Linked("sc_cf", os.path.join(_TOOLS, "patch_sidechain.s"),
            reference=(0x400d7000,
-                      "e0ae7684071861ddaef00ed796312aa3aaaf19bb54a291b2566f9d3409e6203f")),
+                      "8509ef54027ea2ff35f5fc7fccda7989fdf65f570d73297566a03d9bcf5b09c4")),
     Linked("sc_ui", os.path.join(_TOOLS, "ui_switch.s"),
            reference=(0x400d7300,
                       "b2c45834b780a1e8b361c1104fca7a875ad25fdcc89a578b6d13d2ec9d2d6978")),
@@ -208,8 +204,8 @@ MODULE = Module(
                    replaces="COMPRESSOR", stock_dsp=True),
     # Slots 0-6 are stock COMPRESSOR's, unchanged: on a stock_dsp clone a Param() keeps the
     # donor's enable nibble and every other field (octabam #571). Page 2 since the major
-    # version: RMS MON KEY KGN KBAS KWID. MON sits in stock's hidden slot 7: 2 = OFF, 3 = ON; sc_norm
-    # turns an older compressor's 0/1 into OFF.
+    # version: RMS MON KEY KGN KBAS KWID. MON sits in stock's hidden slot 7: 2 = OFF, 3 = ON; an
+    # older compressor's 0/1 reads and plays OFF (only 3 is ON).
     params=tuple(Param(doc=d) for d in (
         "stock: attack time",
         "stock: release time",
@@ -239,15 +235,10 @@ MODULE = Module(
               doc="the key's low-pass, 12 dB/oct: 0.5-9.9 octaves above KBAS (20 Hz if OFF), then OFF"),
     ),
     linked=LINKED + (MK,),
-    # sc_norm: a COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot 8..11 defaults
-    # 0x7f/0/0/0 and comes up with its side-chain OFF. Both page-2 copiers; sc_norm replays
-    # the displaced `lea 0x80000a50,%a3` and returns.
+    # A COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot 8..11 defaults 0x7f/0/0/0:
+    # sc_key127 resets its side-chain at the Part validator, which every Part load runs; no
+    # per-frame scan, both page-2 copiers stay stock.
     detours=(
-        Detour(0x4000cae8, bytes.fromhex("47f980000a50"), "sc_cf", "sc_norm",
-               "frame builder's page-2 copier: a stale KEY (> 8) -> side-chain defaults",
-               kind="jsr"),
-        Detour(0x40003d1c, bytes.fromhex("47f980000a50"), "sc_cf", "sc_norm",
-               "the copier's twin: the same check", kind="jsr"),
         Detour(0x400028ea, bytes.fromhex("200153801940000c5282"), "sc_cf", "sc_key127_fx1",
                "Part validator, FX1 page-2 'too high' store: a COMPRESSOR's KEY 127 -> side-chain defaults",
                kind="jsr", pad_to=10),

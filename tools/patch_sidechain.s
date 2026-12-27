@@ -134,11 +134,10 @@ kf_fmt:
 |  Page 2 since the major version (2026-10-19): RMS · MON · KEY · KGN · KBAS · KWID.
 |
 |  MON (slot 7): 2 = OFF (left), 3 = ON (right), default 2. 0 and 1 are what a compressor
-|  saved before holds (stock's hidden 1, or the inverted MON of 2026-10-19..25), so sc_norm
-|  turns them into OFF. The count is 4 (octabam writes min 0); mon_step keeps a turn on 2..3.
-|  Only 3 is ON, everywhere (mon_fmt, mon_widget, the DSP; 2026-12-09, Modwerk #2789): a 0/1
-|  that sc_norm has not reached yet (Modwerk runs it only behind a precheck) reads and plays
-|  OFF, and a turn steps from OFF.
+|  saved before holds (stock's hidden 1, or the inverted MON of 2026-10-19..25). The count
+|  is 4 (octabam writes min 0); mon_step keeps a turn on 2..3. Only 3 is ON, everywhere
+|  (mon_fmt, mon_widget, the DSP; 2026-12-09, Modwerk #2789): a 0/1 reads and plays OFF,
+|  and a turn steps from OFF, so it is left as it is.
 |
 |  hp_fmt: KBAS, the HP's frequency on the DSP's grid f = 20 Hz * 2^(g/16)
 |  (tools/sc_keyfilt.py): 0 = OFF, n = g round((n-1) * 159/126). Shown as "20".."990",
@@ -282,141 +281,31 @@ key_list_fix:
     jmp     LIST_FN
 
 | =====================================================================
-|  sc_norm  --  a COMPRESSOR saved before SIDE-CHAIN existed comes up with
-|  its side-chain OFF (the user's rule, 2026-10-08).
-|
-|  Stock COMPRESSOR uses page-2 slots 6/7 only; its descriptor still gives
-|  slots 8..11 the defaults 0x7f/0/0/0 and selecting the effect writes them.
-|  SIDE-CHAIN reads those four bytes as KEY/KFLT/KGN/MON, so every
-|  compressor made on stock firmware would load keyed from KEY 127 (the DSP
-|  reads unrelated memory as the key), the key filter shut and the key gain
-|  at -24 dB.  A SIDE-CHAIN-era compressor can only hold KEY 0..8 (count 9),
-|  so: KEY > 8 = never set up here -> KEY OFF, KFLT 64 (OFF), KGN 64 (0 dB),
-|  MON OFF.  An in-range KEY is the user's setting and is left alone.
-|
-|  Called (jsr) from both copies of the per-frame page-2 copier, in place of
-|  their first instruction `lea 0x80000a50,%a3`, which is replayed at the
-|  end:  0x4000cae8 (the frame builder, every frame, transport running or
-|  stopped) and 0x40003d1c (its twin, no static caller).  Every register is
-|  preserved; no kernel or UI calls, no private state.
-|
-|  Two copies are checked, EACH ONLY AGAINST ITSELF -- its own FX id and its
-|  own KEY -- so a copy caught mid-update (a Part change refreshes the live
-|  ids and the lane at different moments) is never judged by another copy:
-|    1. the current part's working store, which the page shows and the card
-|       saves:  [0x46c82456] + 0x8ed80 + p*0x18b2  (p = byte 0x80000003),
-|       FX ids at +0 (FX1) / +8 (FX2) + t, page 2 at +0x2f2 + t*30 + 12/18
-|       (stock's editor, 0x4003a5b4);
-|    2. the live lane the copier ships to the DSP right after this returns:
-|       0x80000810 + t*72 + 0x32/0x38, live ids 0x80000ec4 / 0x80000ecc + t.
-|  The saved copy and the battery-SRAM copy are not written: whenever they
-|  come back (Part reload, power-up, the transport start's re-apply) they
-|  land in one of these two and are caught there.  No "edited" flags.
-| =====================================================================
-    .equ LANE,     0x80000810           | live lane, 72 B per track
-    .equ LIVE_IDS, 0x80000ec4           | live FX1 ids [8], FX2 ids at +8
-    .equ CUR_PART, 0x80000003           | current part (byte)
-    .equ DBPTR,    0x46c82456           | -> the current bank's blob
-    .equ COMP_ID,  0x18
-
-    .balign 2
-    .global sc_norm
-sc_norm:
-    lea     (-28,%sp),%sp
-    movem.l %d0-%d3/%a0-%a2,(%sp)
-    moveq   #0,%d1
-    move.b  CUR_PART,%d1
-    mulu.w  #0x18b2,%d1
-    movea.l DBPTR,%a2
-    adda.l  %d1,%a2
-    adda.l  #0x8ed80,%a2                | a2 = the current part's working store
-    moveq   #COMP_ID,%d3                | 2026-12-09 trim: compared straight from memory below
-    lea     LIVE_IDS,%a0
-    lea     LANE,%a1
-    moveq   #0,%d0                      | d0 = track 0..7
-sn_track:
-    cmp.b   (0,%a2,%d0.l),%d3      | store: FX1 id
-    bne.s   sn_s2
-    moveq   #12,%d2
-    bsr.s   sn_store
-sn_s2:
-    cmp.b   (8,%a2,%d0.l),%d3      | store: FX2 id
-    bne.s   sn_l1
-    moveq   #18,%d2
-    bsr.s   sn_store
-sn_l1:
-    cmp.b   (0,%a0,%d0.l),%d3      | lane: live FX1 id
-    bne.s   sn_l2
-    moveq   #0x32,%d2
-    bsr.s   sn_lane
-sn_l2:
-    cmp.b   (8,%a0,%d0.l),%d3      | lane: live FX2 id
-    bne.s   sn_next
-    moveq   #0x38,%d2
-    bsr.s   sn_lane
-sn_next:
-    lea     (72,%a1),%a1                | next track's lane
-    addq.l  #1,%d0
-    cmpi.l  #8,%d0
-    bne.s   sn_track
-    movem.l (%sp),%d0-%d3/%a0-%a2
-    lea     (28,%sp),%sp
-    lea     0x80000a50,%a3              | displaced
-    rts
-
-| store: page 2 at a2 + 0x2f2 + d0*30 + d2.  Uses d1/d2; a1 saved around.
-sn_store:
-    move.l  %a1,-(%sp)
-    move.l  %d0,%d1
-    mulu.w  #30,%d1
-    add.l   %d1,%d2
-    addi.l  #0x2f2,%d2
-    lea     (0,%a2,%d2.l),%a1
-    bsr.s   sn_fix
-    movea.l (%sp)+,%a1
-    rts
-
-| lane: page 2 at a1 (this track's lane) + d2.
-sn_lane:
-    move.l  %a1,-(%sp)
-    adda.l  %d2,%a1
-    bsr.s   sn_fix
-    movea.l (%sp)+,%a1
-    rts
-
-| a1 -> a page-2 block (slot 6).  KEY > 8 -> the major version's defaults: MON OFF (2),
-| KEY OFF, KGN 64, KBAS OFF (0), KWID OFF (127).  KEY 0..8 is the user's own setting; only a
-| MON other than 2/3 (saved before 2026-10-25) is set OFF.
-| A stock COMPRESSOR's KEY 127 is caught earlier, at load, by sc_key127 below (2026-12-13);
-| KEY > 8 here is what reaches a copy some other way. The 2026-12-09 rule (KEY 8 + KGN, KBAS and
-| KWID 0 reset as stock's) is gone: it also reset that setting dialled by hand.
-sn_fix:
-    moveq   #0,%d1
-    move.b  (2,%a1),%d1
-    cmpi.l  #8,%d1
-    bhi.s   sn_reset
-sn_mon:
-    move.b  (1,%a1),%d1
-    subq.l  #2,%d1
-    cmpi.l  #1,%d1
-    bls.s   sn_done                     | 2 or 3: this version's MON
-    move.b  #2,(1,%a1)
-    rts
-| =====================================================================
 |  sc_key127  --  a stock COMPRESSOR is reset when its Part loads (2026-12-13).
 |  Stock's Part validator (0x40002318, every Part load) clamps each page slot to its
 |  descriptor's [min, min + count). A COMPRESSOR saved on stock firmware holds 127 in the
-|  slot SIDE-CHAIN reads as KEY (count 9), which the clamp pulls down to 8 = KEY T8: the
-|  setting sc_norm cannot tell from a user's own. So the clamp's "too high" store for that
-|  slot is replaced (FX1 0x400028ea, FX2 0x4000295a; 10 bytes each: move.l d1,d0 / subq.l
-|  #1,d0 / move.b d0,(12|18,a4) / addq.l #1,d2): for a COMPRESSOR the whole side-chain
-|  resets (sn_reset), for any other effect stock's clamp runs as before. The effect is told
-|  by its FX id, as sc_norm tells it: the validator's sp@72 is Part + track, FX1's id at +0,
+|  slot SIDE-CHAIN reads as KEY (count 9), which the clamp pulls down to 8 = KEY T8: a
+|  setting nothing later could tell from a user's own. So the clamp's "too high" store for
+|  that slot is replaced (FX1 0x400028ea, FX2 0x4000295a; 10 bytes each: move.l d1,d0 /
+|  subq.l #1,d0 / move.b d0,(12|18,a4) / addq.l #1,d2): for a COMPRESSOR the whole
+|  side-chain resets (sn_reset), for any other effect stock's clamp runs as before. The
+|  effect is told by its FX id: the validator's sp@72 is Part + track, FX1's id at +0,
 |  FX2's at +8; and the slot by the validator's slot index sp@48 (KEY = 2). Not by the
 |  slot's descriptor: octabam and Modwerk give SIDE-CHAIN a copy of COMPRESSOR's
 |  descriptor at an address of their own; the id is COMPRESSOR's (0x18) in every form.
 |  a0/a1 are free at both sites (the validator reloads them next); d0 as stock leaves it.
+|
+|  This is the only reset (2026-12-27, Modwerk #3216). Until then sc_norm also scanned
+|  every COMPRESSOR in every frame, at the start of the page-2 copier (0x4000cae8 and its
+|  twin 0x40003d1c). Every way a Part reaches RAM runs the validator first: the end of
+|  stock's PART-chunk parser 0x4008be2c (every card load, RELOAD's and CLYPS' included)
+|  and the power-up check 0x40025770 over the battery-SRAM bank (all 8 Parts); Part
+|  reload, copy, paste, undo and the transport start copy Parts that were checked. A
+|  COMPRESSOR chosen fresh takes the descriptor's defaults (the builder's SLOTS). A stale MON 0/1 needs no
+|  rewrite: only 3 is ON everywhere (mon_fmt, mon_widget, mon_step, the DSP).
+|  tools/diag_sc_norm_drop.py runs those paths without sc_norm.
 | =====================================================================
+    .equ COMP_ID,  0x18                 | COMPRESSOR's FX id (also sc_mutekey.s)
     .global sc_key127_fx1
 sc_key127_fx1:
     lea     (10,%a4),%a1                | FX1's page-2 block (KEY at a4 + 12)
