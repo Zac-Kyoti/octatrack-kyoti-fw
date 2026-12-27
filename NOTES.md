@@ -42826,3 +42826,39 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
   test/clyps-sawww): ALL GOOD. octabam verify_hooks (mc_admit_track cases), make docs, verify-docs, selftest pass.
 - OBCLYPS14 (test/clyps-machines) bin 9c4ec4a1…, syx 5721d1a1…: the author flashed it on the MKI, all tests passed
   (the OBCLYPS13 list, the cancel message, CX OSC beside two machines loads, a third OCTA303 refused, landing clean).
+
+## 2026-12-27 (`vari-next`, VARISPEED + VARISPEED_EMUS + KYOTI) — the backlog round + octabam #1509 (WIP, built, not flashed)
+
+**What changed**
+- **The faster frame check everywhere:** `vf_adopt` (octabam PR #9) is VARISPEED's only frame poll now, in every form.
+  The `VEM_OCTABAM_POLL` switch is gone, so the octabam wrapper again assembles the standalone unit's bytes.
+- **VARISPEED_EMUS:** `vf_adopt` also checks the old page-2 TSNS parks (bytes 5 and 3, in both copies), which
+  `rp_migrate` moves in that build.
+- **Repair dropped:** `rp_migrate`'s KYOTI V1.8BC mark repair is removed (the author's decision of 2026-12-02).
+- **Per-voice trims in `vem_frame`:** a plain AUTO voice costs 28 instructions instead of 36, and a VARI track 239
+  instead of 260.
+- **octabam #1509 merged** (sambanks 851082a, commit kept; merged by octabam on 2026-12-21). The light Part apply
+  0x40009e00 runs on step 1 of **every pattern loop**, not only at pattern changes. It now forgets only when the bank or
+  Part differs from 0x80001828/29. Until now our FINALs re-checked every STATIC/FLEX track on that frame (about 614
+  instructions each); with `vf_adopt` a re-check costs about 270. The earlier note here (2026-12-19) said "START and
+  pattern switches", which was wrong.
+- **KYOTI:** the CAVE overflowed by about 250 B, so `ui_switch` (616 B, UI task only) joins the DRAM payload, as
+  patch_pattern_led did (`move_ui_switch()`). `build_sidechain_compressor.py` gained a `ui_switch_dram` placement key; its
+  standalone image is unchanged.
+
+**Checks (emulator and unit-level; nothing has run on the unit yet)**
+- `tools/varispeed_frame_fuzz.py`, old FINAL unit against new, run in lockstep: 20,000 frames per form (plain,
+  beside BP, EMUS) and 0 mismatches. That excludes the cases the removed repair acted on; with them kept, 393 differ,
+  as intended. A broken trim (mutant) gives 341 mismatches.
+- `tools/varispeed_poll_fuzz.py`: `vf_adopt` against `rp_swap`, 20,000 cases per unit and 0 mismatches. An EMUS
+  unit without the page-2 checks gives 22. The `rp_apply2` forget rule: 2,000 applies per unit, 0 mismatches.
+- Emulator suites, identical to the FINAL images' results:
+  - `varispeed_test.py` 10/11 (run with `KYOTI_UNIT=1`);
+  - `varispeed_emus_test.py` 43/45;
+  - quan_entry 26/27 on both standalones and on all three KYOTI images. The QUAN switch check passes from DRAM.
+  The failures are known test-tooling ones (reference/VARISPEED_BACKLOG.md item 5).
+- `varispeed_emus_switch_test.py`: ALL GATES PASS.
+- **Test build** (KYOTI V1.9BC, OS VERSION `BC_VARI1`), in this worktree's out/flash/:
+  - OCTATRACK_BC_VARI1.bin, sha256 32cd98b8…;
+  - OCTATRACK_OS1.40C_BC_VARI1.syx, sha256 3caf0410….
+  Not flashed.

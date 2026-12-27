@@ -110,11 +110,48 @@ def run(u, entry, st):
     return regs, mem, cnt
 
 
+def apply_check(u, n, seed):
+    """rp_apply2, the hook on the light Part apply 0x40009e00 (octabam #1509): rp_prev is forgotten
+    exactly when the call's (bank, Part) differs from the published 0x80001828/29 (HOLD while a hold
+    wrapper runs), and the stock prologue it replays gets the caller's registers: d0, d2-d7, a1-a6 as
+    passed, sp lowered by its 76-byte frame. -> mismatches."""
+    from varispeed_unit_emu import STOP
+    rng = random.Random(seed)
+    sym = u.sym
+    fails = 0
+    for _ in range(n):
+        u.reset([(0x80000000, 0x2000)])
+        u.cpu.mem_write(0x40009e08, bytes.fromhex("4ef9") + STOP.to_bytes(4, "big"))
+        prev = bytes(rng.choice([0, 1, 0xfe]) for _ in range(16))
+        u.cpu.mem_write(sym["rp_prev"], prev)
+        depth = rng.choice([0, 0, 0, 1])
+        u.put(sym["vem_depth"], depth, 1)
+        pb, pp = rng.randrange(16), rng.randrange(4)
+        u.put(0x80001828, pb, 1)
+        u.put(0x80001829, pp, 1)
+        bank = pb if rng.random() < 0.6 else rng.randrange(16)
+        part = pp if rng.random() < 0.6 else rng.randrange(4)
+        d = [rng.randrange(1 << 32) for _ in range(8)]
+        a = [rng.randrange(1 << 32) for _ in range(7)]
+        u.call(sym["rp_apply2"], dregs=d, aregs=a, stack=[bank, part])
+        got = u.get(sym["rp_prev"], 16)
+        changed = (bank, part) != (pb, pp)
+        want = (bytes([0xfe] * 16) if depth else bytes([0xff] * 16)) if changed else prev
+        regs_ok = (all(u.dreg(i) == d[i] for i in (0, 2, 3, 4, 5, 6, 7))
+                   and all(u.areg(i) == a[i] for i in range(1, 7)))
+        if got != want or not regs_ok or u.pc() != STOP:
+            fails += 1
+    return fails
+
+
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
     bad = 0
     for name, elf in UNITS:
         u = Unit(elf)
+        af = apply_check(u, 2000, 99)
+        bad += af
+        print(f"{name}: rp_apply2, 2000 light applies, {af} mismatches")
         stats, fails = {}, 0
         for k, st in enumerate(states(u.sym, n, 1729)):
             a, b = run(u, "rp_swap", st), run(u, "vf_adopt", st)
