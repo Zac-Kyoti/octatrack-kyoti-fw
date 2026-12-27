@@ -42862,3 +42862,23 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
   - OCTATRACK_BC_VARI1.bin, sha256 32cd98b8…;
   - OCTATRACK_OS1.40C_BC_VARI1.syx, sha256 3caf0410….
   Not flashed.
+
+### 2026-12-27 later (`vari-next`): four VARISPEED tests had stopped testing; fixed, now all green
+- **Silent no-ops since 2026-11-15:** `varispeed_test.py`, `varispeed_emus_dsp_engine_check.py` and
+  `varispeed_emus_dsp_listen.py` import `build_sidechain_compressor` for its tables. That import's `gate()` handed off to
+  the SIDECHAIN feature image, which exits 0, so the tools printed an SC build and "passed" having checked nothing.
+  - **Fix, in `tools/kyoti_status.py` `gate()`:** hand off only when the builder is the script being run.
+  - **Now:** `varispeed_test.py` 11/11; the EMUS DSP engine check 88 PASS / 0 FAIL (DSP and twin bit-exact).
+  - `varispeed_emus_dsp_check.py` (rev 10's oracle, superseded since 2026-10-15) now says so instead of failing to
+    assemble.
+- **`final_vari` / `final_off` had lost their subject:** they saved their "old" project with "the FINAL in the main
+  checkout's out/". Once VRG3 itself was promoted there (2026-11-20), that save came from VRG3 itself, so the cases
+  tested no old project.
+  - `final_off` failed because the save now came from VRG3, which correctly remembers QUAN 3/2.
+  - `final_vari` passed by coincidence.
+  - **Fix:** they now save with the real last NEIGHBOR-park build, 9b2e35a (rebuilt from git by
+    `tools/varispeed_old_final.py` and checked against its old pins).
+  - **Result:** 2/2 on the new standalones, on KYOTI V1.9BC and on the current FINALs.
+- **`widget`:** it expected the stock knob, but QUAN and EMUS have been rotary switches since 2026-10-23. It now captures
+  stock's switch widgets (stop, `sw_fmt`, one call; `sw_st` holds the value and formatter): VARISPEED 11/11, EMUS 45/45.
+  `ref_fx_alone` passes after `--build-variants lowbudget`.

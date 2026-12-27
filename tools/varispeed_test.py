@@ -115,8 +115,10 @@ def scenarios():
     s.add(poke(2, p2(0, FL, 4, 4)), poke(20, [b(UI_TRACK, 0)]))
     s.add(poke(20, install))
     for tag, val in (("qw50", 50), ("qw124", 124), ("qwneg", -1)):
-        s.add(call(20, S["quant_widget"], 10, 20, 0, val, 0, PTCH_FMT, 0x12345678))
+        s.add(poke(20, [b(E.CAP_BUF + i, 0) for i in range(32)]),
+              call(20, S["quant_widget"], 10, 20, 0, val, 0, PTCH_FMT, 0x12345678))
         s.dump(20, E.CAP_BUF, 32, tag)
+        s.dump(20, S["sw_st"], 8, tag + "_st")
     s.cp(20, "on")
     s.add(poke(20, [b(UI_TRACK, 1)]), call(20, S["quant_widget"], 10, 20, 0, 77, 0, PTCH_FMT, 0x12345678))
     s.dump(20, E.CAP_BUF, 32, "qwoff")
@@ -260,10 +262,17 @@ def check(name, s):
              (64, 70, bf.p2(2, FL), SENT, 1))
     elif name == "widget":
         qf = S["quant_fmt"]
-        for tag, val, fmt in (("qw50", 49, qf), ("qw124", 124, qf), ("qwneg", -1, qf)):
+        # On a VARI track QUAN is a rotary switch (2026-10-23): stock's 5-position switch gets the stop >> 1 and
+        # sw_fmt, sw_st the caller's value and quant_fmt (varispeed_emus_test.py's widget case says how).
+        for tag, val, stv in (("qw50", 3 >> 1, 50), ("qw124", 8 >> 1, 124)):
             c = E.captured(d, tag)
-            t.eq(f"{tag}: KNOB(x, y, value, fmt, canvas)", (c["x"], c["y"], c["value"], c["fmt"], c["canvas"]),
-                 (10, 20, val, fmt, 0x12345678))
+            got_st = struct.unpack(">iI", (d / f"{tag}_st").read_bytes())
+            t.eq(f"{tag}: switch(x, y, stop, fmt, canvas), one call; sw_st (value, formatter)",
+                 (c["x"], c["y"], c["value"], c["fmt"], c["canvas"], c["calls"], got_st),
+                 (10, 20, val, S["sw_fmt"], 0x12345678, 1, (stv, qf)))
+        c = E.captured(d, "qwneg")
+        t.eq("qwneg: an empty cell keeps the stock dial (KNOB, value -1, quant_fmt)",
+             (c["x"], c["y"], c["value"], c["fmt"], c["canvas"]), (10, 20, -1, qf, 0x12345678))
         on, off = cp["on"], cp["off"]
         t.eq("VARI track: captions", (on.name(NAME0[FL]), on.name(NAME11[FL])), ("QUAN", TSNS_FL))
         c = E.captured(d, "qwoff")

@@ -139,4 +139,10 @@ def main():
 
 
 if __name__ == "__main__":
+    # rev 10's oracle: the rev-11 cave fails its contracts by design (see the docstring). Run on its own it
+    # only ever reported that, so it says so instead; the engine gate is varispeed_emus_dsp_engine_check.py.
+    if "--rev10" not in sys.argv:
+        sys.exit("varispeed_emus_dsp_check.py is rev 10's oracle, kept for its helpers: the engine check is\n"
+                 "  python3 tools/varispeed_emus_dsp_engine_check.py   (--rev10 runs this one anyway)")
+    sys.argv.remove("--rev10")
     main()

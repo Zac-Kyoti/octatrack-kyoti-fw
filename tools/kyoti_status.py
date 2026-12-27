@@ -111,7 +111,13 @@ def gate(builder, note=""):
     A feature builder run on its own hands off here to its feature image (feature_image.py).
     """
     name = os.path.basename(builder)
-    if not unit_mode():
+    # Hand off only when the builder IS the program being run. A test that imports a builder for its tables
+    # (varispeed_test.py, varispeed_emus_dsp_check.py, ... import build_sidechain_compressor) must not be
+    # replaced by that feature's image build: feature_image.standalone() exits 0, so from 2026-11-15 to
+    # 2026-12-27 those tests reported success having checked nothing.
+    as_script = bool(sys.argv and sys.argv[0]) and \
+        os.path.realpath(sys.argv[0]) == os.path.realpath(builder)
+    if not unit_mode() and as_script:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import feature_image
         if name in feature_image.BUILDERS or name in feature_image.ELSEWHERE:

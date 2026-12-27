@@ -50,9 +50,10 @@ slot 2 / 5, VM_m = THRU's / NEIGHBOR's slot byte; "park" below is VP, the rememb
   mem_reload  QUAN 3/2, BEAT, SAVE + RELOAD PROJECT (the bank load path and stock's Part validator, which
               zeroed VARIG2's bit-7 memory): off VARI VM still remembers 3/2; VARI again: 3/2, PTCH parked
   mem_power   the same across a power cycle (CS1 kept)
-  final_vari  a project saved by FINAL VARISPEED (VARISPEED_EMUS for an EMUS image) on VARI, QUAN 3/2: loaded
+  final_vari  a project saved by the last NEIGHBOR-park build (VARISPEED / VARISPEED_EMUS FINAL 9b2e35a, 2026-10-23;
+              KYOTI V1.6 / V1.7 carry it: tools/varispeed_old_final.py) on VARI, QUAN 3/2: loaded
               here its NEIGHBOR park moves into VP (NEIGHBOR cleared); BEAT: PTCH +12; VARI again: 3/2
-  final_off   the same saved off VARI (FINAL leaves a value in its park): VARI enters at 1/1
+  final_off   the same saved off VARI (that build leaves a value in its park): VARI enters at 1/1
 octabam#1337 (2026-12-01: rp_migrate wrote 0x50 over every octabam machine's signature but BLACKPYRAMIDS_303's):
   sig_keep    T1 signed 'W','V',1 (WAVE's) in NEIGHBOR page 1, first sight: all six bytes kept
   bc_mark     bytes like a V1.8BC FINAL park over BLACKPYRAMIDS_303's mark (byte 0 20, parked knobs behind):
@@ -364,6 +365,7 @@ def case_run(name, img, rpp, vem, outd):
         # (QUAN 3/2, PTCH +12 parked in NEIGHBOR) -> loaded here: QUAN 3/2, the PTCH moved into VP, NEIGHBOR cleared;
         # BEAT gives PTCH +12 back, VARI again 3/2. final_off: saved off VARI (FINAL leaves a value in its park) ->
         # VARI enters at 1/1 (VARIG2's rule: an older build's park off VARI is no memory)
+        varispeed_old_final.build()
         old = FINAL_IMG[vem]
         f = Flow()
         f.vari(); f.quan(3)
@@ -517,9 +519,12 @@ def case_run(name, img, rpp, vem, outd):
 CASES = ["ptch0", "p12", "m5", "mem32", "legacy", "forgot", "stale", "auto", "partsw", "st_p12", "st_mem32",
          "reload", "power", "midi", "mem_reload", "mem_power", "final_vari", "final_off", "sig_keep", "bc_mark", "sig_static", "mc_trip", "mc_trip4",
          "orphan_keep", "present_vari", "orphan_vari"]
-# the FINAL builds a project of the migration cases is saved by (the main checkout's out/, read only)
-FINAL_IMG = {False: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED/mainos_varispeed.bin",
-             True: ROOT.parent / "octatrack-kyoti-fw/out/VARISPEED_EMUS/mainos_varispeed_emus.bin"}
+# the build a project of the migration cases is saved by: the last FINAL that parked in NEIGHBOR (9b2e35a), rebuilt
+# from git by tools/varispeed_old_final.py. Until 2026-12-27 this read "the FINAL in the main checkout's out/": once
+# VRG3 itself was promoted there (2026-11-20) the two cases no longer tested an old project at all (final_off then
+# failed on VRG3's own -- correct -- QUAN memory, and final_vari passed by coincidence).
+import varispeed_old_final                                       # noqa: E402
+FINAL_IMG = varispeed_old_final.IMAGES
 
 
 def main():

@@ -119,6 +119,9 @@ ENC_F_HELD = 0x46c7d8ee + 24 * (0x38 + 5)        # encoder F's push (P2EDIT's x7
 ENC_SETUP_ARGS = (0x400d31ae, 0xffffffff, 0x400bb704)   # SRC SETUP's open -> 0x400326d4(P, -1, recs)
 SETUP_OPEN_SITE = 0x400585f4                     # that call (R2: jsr emus_open)
 KNOB_STOCK = bytes.fromhex("4fefffd048d7")
+# the stock switch widgets QUAN's / EMUS's rotary switch ends in (tools/ui_switch.s sw9_draw / sw3_draw, 2026-10-23)
+SW5, SW3 = 0x40047254, 0x40047424
+SW_STOCK = bytes.fromhex("4fefffd448d7")
 DESC = (0x400d3000, 0x300)                       # STATIC/FLEX descriptor heads (the captions)
 NAME0 = {0: 0x400d3032, 1: 0x400d31c4}
 NAME11 = {0: 0x400d3074, 1: 0x400d3206}
@@ -200,7 +203,8 @@ def machine(frame, t, m):
 
 
 def cap_stub():
-    """KNOB -> capture its 7 arguments + a call count. Assembled here, poked at runtime."""
+    """KNOB, SW5 and SW3 -> capture the 7 arguments of whichever is called + a call count (a widget calls one
+    of them). Assembled here, poked at runtime."""
     src = ["        .text", f"        lea     ({CAP_BUF:#x}).l,%a0"] + \
         [f"        move.l  {4 + 4 * i}(%sp),%d0\n        move.l  %d0,(%a0)+" for i in range(7)] + \
         ["        move.l  (%a0),%d0", "        addq.l  #1,%d0", "        move.l  %d0,(%a0)", "        rts"]
@@ -214,8 +218,9 @@ def cap_stub():
     code = (w / "cap.bin").read_bytes()
     jmp = b"\x4e\xf9" + CAP_AT.to_bytes(4, "big")
     install = [b(CAP_AT + i, x) for i, x in enumerate(code)] + [b(CAP_BUF + i, 0) for i in range(32)] + \
-              [b(KNOB + i, x) for i, x in enumerate(jmp)]
-    restore = [b(KNOB + i, x) for i, x in enumerate(KNOB_STOCK)]
+              [b(at + i, x) for at in (KNOB, SW5, SW3) for i, x in enumerate(jmp)]
+    restore = [b(KNOB + i, x) for i, x in enumerate(KNOB_STOCK)] + \
+              [b(at + i, x) for at in (SW5, SW3) for i, x in enumerate(SW_STOCK)]
     return install, restore
 
 
@@ -384,8 +389,9 @@ def scenarios():
              ("qw50", "quant_widget", 50, 0x4003b4b0), ("qw124", "quant_widget", 124, 0x4003b4b0)]
     s.add(poke(20, install))
     for tag, fn, val, fmt in calls:
-        s.add(call(20, S[fn], 10, 20, 11, val, 0, fmt, 0x12345678))
+        s.add(poke(20, [b(CAP_BUF + i, 0) for i in range(32)]), call(20, S[fn], 10, 20, 11, val, 0, fmt, 0x12345678))
         s.dump(20, CAP_BUF, 32, tag)
+        s.dump(20, S["sw_st"], 8, tag + "_st")
     s.cp(20, "on")
     s.add(poke(20, [b(UI_TRACK, 1)]), call(20, S["emus_widget"], 10, 20, 11, 30, 0, 0, 0x12345678))
     s.dump(20, CAP_BUF, 32, "ewoff")
@@ -1336,12 +1342,21 @@ def check(name, s):
     elif name == "widget":
         ef = S["emus_fmt"]
         qf = S["quant_fmt"]
-        for tag, val, fmt in (("ew30", EM["OT"], ef), ("ew100", EM["SP12"], ef), ("ew64", EM["S950"], ef),
-                              ("ew1", EM["OT"], ef), ("ewneg", -1, ef),
-                              ("qw50", 49, qf), ("qw124", 124, qf)):
+        # On a VARI track QUAN and EMUS are rotary switches (2026-10-23): the widget hands its stop to ui_switch,
+        # which calls stock's 5-position (QUAN: stops 0..8 on five glyph positions, the stop >> 1, odd stops on
+        # lent glyphs) or 3-position (EMUS) switch with sw_fmt; sw_st keeps the caller's value and formatter, which
+        # sw_fmt prints. An empty cell (value -1) keeps the bare stock dial.
+        sw = S["sw_fmt"]
+        for tag, val, stv, fmt in (("ew30", 0, 30, ef), ("ew100", 2, 100, ef), ("ew64", 1, 64, ef), ("ew1", 0, 1, ef),
+                                   ("qw50", 3 >> 1, 50, qf), ("qw124", 8 >> 1, 124, qf)):
             c = captured(d, tag)
-            t.eq(f"{tag}: KNOB(x, y, idx, value, flags, fmt, canvas)",
-                 (c["x"], c["y"], c["value"], c["fmt"], c["canvas"]), (10, 20, val, fmt, 0x12345678))
+            got_st = struct.unpack(">iI", (d / f"{tag}_st").read_bytes())
+            t.eq(f"{tag}: switch(x, y, idx, stop, flags, fmt, canvas), one call; sw_st (value, formatter)",
+                 (c["x"], c["y"], c["value"], c["fmt"], c["canvas"], c["calls"], got_st),
+                 (10, 20, val, sw, 0x12345678, 1, (stv, fmt)))
+        c = captured(d, "ewneg")
+        t.eq("ewneg: an empty cell keeps the stock dial (KNOB, value -1, emus_fmt)",
+             (c["x"], c["y"], c["value"], c["fmt"], c["canvas"]), (10, 20, -1, ef, 0x12345678))
         on, off = cp["on"], cp["off"]
         t.eq("VARI track: captions", (on.name(NAME0[FL]), on.name(NAME11[FL])), ("QUAN", "EMUS"))
         c = captured(d, "ewoff")

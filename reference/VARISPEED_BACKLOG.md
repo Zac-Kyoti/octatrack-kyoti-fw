@@ -27,13 +27,3 @@ is merged with its commit kept (851082a). NOTES.md "2026-12-27 (vari-next)" has 
    `modules/varispeed` README and manifest text still name `VEM_OCTABAM_POLL`, which is gone.
 4. **ui_switch in DRAM: tell the SIDECHAIN session.** `build_sidechain_compressor.py` gained a `ui_switch_dram` placement
    key (unused standalone; its image is unchanged).
-
-## Known test failures (the FINAL images fail them the same way)
-
-5. **Test tooling, not firmware:**
-   - `tools/varispeed_test.py` exits after its static check's `import build_sidechain_compressor` (the feature-image hand-off):
-     run it with `KYOTI_UNIT=1`.
-   - The `widget` cases of varispeed_test.py and varispeed_emus_test.py read zeros from the knob stub.
-   - `ref_fx_alone` needs `--build-variants lowbudget` first.
-   - quan_entry `final_off` enters VARI at QUAN 3/2, not 1/1: a project saved off VARI by the FINAL keeps the remembered
-     QUAN. Decide whether the test or the rule is out of date.
