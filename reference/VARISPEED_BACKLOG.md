@@ -18,11 +18,10 @@ The round (the faster frame check in every form with its EMUS checks, octabam #1
 (851082a), the dropped V1.8BC repair, the per-voice trims, `ui_switch` in KYOTI's DRAM payload) passed on the MKI as
 `BC_VARI1` (= the V1.9BC main OS) and is FINAL. NOTES.md "2026-12-27 (vari-next)" and "2026-12-28" have the details.
 
-1. **octabam re-pin.** octabam pins the sambanks fork at 851082a. A pin PR to our commit (ask the author before
-   posting). Its `modules/varispeed` README and manifest text still name `VEM_OCTABAM_POLL`, which is gone.
-2. **ui_switch in DRAM: tell the SIDECHAIN session.** `build_sidechain_compressor.py` gained a `ui_switch_dram`
-   placement key (unused standalone; its image is unchanged), and `kyoti_status.gate()` now hands off to
-   feature_image only when the builder is the script being run.
+1. **octabam re-pin: PR sambanks/octabam#1611 OPEN** (2026-12-28, fork branch `varispeed-repin` a922c353, base
+   91467887): submodule back on our repo at dca2659, README / manifest / THIRD_PARTY / changelog entries updated.
+   Waiting on Sam and CI. It and #1487 (BP pin) edit the same THIRD_PARTY row: the second to merge rebases.
+   Scratch clone: this worktree's out/octabam-repin.
 
 ## Parked: new settings wait for the track's next trig (cross-feature; the author 2026-12-28)
 
