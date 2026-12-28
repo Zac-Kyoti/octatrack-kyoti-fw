@@ -59,20 +59,20 @@ FINAL = {
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
         "mainos_rec_trig_mute.bin":                          "f8ee2d55ac6d253699b5c4bc2a35a02c587badc3fb43353d17bfc605f47d1c10",
         "mainos_blackpyramids_303.bin":                      "a25b05cca93b5683ef1f11d26ac4c52440c7109f37dbaa8903a1ec796a4b113c",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; a trig takes the note queued for the playing step, flashed OK by the author 2026-12-15
-        "mainos_varispeed.bin":                              "194c93e0f599d0e9898b859a2371d32220eb2e3f6db8100afeede70b61b49ca5",
-        "mainos_varispeed_emus.bin":                         "d6fa45429aaadfb97de96b3846f0e4cbd376fd03b4ff70a602034e5480f36594",
+        "mainos_varispeed.bin":                              "7e5eadbbb301dfe5d9abc5bf5946e6bbfde8e7bb44df952b151a707e70bce620",   # vf_adopt poll (#9) + octabam #1509 + per-voice trims, the author 2026-12-28 (BC_VARI1 flashed OK)
+        "mainos_varispeed_emus.bin":                         "a324d2aa382f58105ba685c36b07b606c6ba89271ba2cbf91f97956cd517d356",   # the same round, the author 2026-12-28
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
     "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05 + SIDECHAIN idle gate / MON only-3 / MUTED SC KEY DUCKS in V1.8 + V1.8C, the author 2026-12-10 (V1.8BC pin left for the BLACKPYRAMIDS_303 promotion)
-        "mainos_kyoti_v1.9.bin":                             "f3f5c3e1e33836be8e2005e4a38fe4b6e66f621bc341416dfa0041a0748316c9",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK)
-        "mainos_kyoti_v1.9c.bin":                            "005adee374869427d5e572104d48e2a454ecc74526ec79e57b66d1d866c20b8d",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK)
+        "mainos_kyoti_v1.9.bin":                             "1f1970afa51545341a5c9f1850f94549a4cf4e407720bebb24af035a64598b94",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK
+        "mainos_kyoti_v1.9c.bin":                            "e2afc457db0f5fb8796f141909fd59eda7d3d321edcfda6b3dfea016543b80a8",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
-        "mainos_kyoti_v1.9bc.bin":                           "d221eba34867c4cff8340600de0aada6ec60bd6b783dae628b754e30d6cc7700",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group + sc_key127: flashed OK by the author, 2026-12-13; + BP's trig pairing by the playing step (the author 2026-12-15, flashed in the standalone)
+        "mainos_kyoti_v1.9bc.bin":                           "8c98d92c5bc86f553231857a82cfe341dac86369670a4906ca9fec4ecc2f474c",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group + sc_key127: flashed OK by the author, 2026-12-13; + BP's trig pairing by the playing step (the author 2026-12-15, flashed in the standalone); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK
     },
     "build_blackpyramids_303.py":          "33bb34c4f34f1a7aaa973bf90d400b57181e7938550633d67c442a0b252c83bf",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; trig pairing by the playing step 2026-12-15
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
-    "build_varispeed.py":                  "979725b552950531ee09972f50986c4fa37f79fab8074d3fd35eece876197e01",
-    "build_varispeed_emus.py":             "afc1c602dbf3a7d4e8a993a4d1ad85ffec3a0e350a554f0d216f109202d999c4",
+    "build_varispeed.py":                  "582db4a5b98671f28a1eedd6a63c66510627bccc1cebf60dcc93e0f2a13a4b13",   # the 2026-12-28 round (vf_adopt, #1509, trims)
+    "build_varispeed_emus.py":             "4b4570b68d3bac5bf66df987873e776cc8faec5027b94d34629617ac4719eb3f",   # the 2026-12-28 round
 }
 
 _RULE = "  " + "-" * 72

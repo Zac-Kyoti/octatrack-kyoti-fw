@@ -42882,3 +42882,37 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
 - **`widget`:** it expected the stock knob, but QUAN and EMUS have been rotary switches since 2026-10-23. It now captures
   stock's switch widgets (stop, `sw_fmt`, one call; `sw_st` holds the value and formatter): VARISPEED 11/11, EMUS 45/45.
   `ref_fx_alone` passes after `--build-variants lowbudget`.
+
+## 2026-12-28 (`vari-next`, VARISPEED + VARISPEED_EMUS + KYOTI) — the round PROMOTED FINAL
+
+- **On the MKI:** `BC_VARI1` passed every check of the test list, per the author. It has the same main OS as
+  KYOTI V1.9BC `8c98d92c…`; only the OS VERSION in the container differs. The checks:
+  - VARI basics and QUAN;
+  - 16+ pattern loops with QUAN and TSTR edits while playing;
+  - same-Part and different-Part pattern changes, START/STOP, PART RELOAD, SRC paste/undo;
+  - AUTO with a VARI sample;
+  - SIDECHAIN KEY switch and KWID clip (ui_switch from DRAM);
+  - save + power cycle;
+  - a heavy BP + SC project.
+- **Author's questions:**
+  - **A project from an older build entering VARI at 1/1.** This holds only for projects saved before 20 November
+    (pre-VRG3: KYOTI V1.7 and earlier, the first V1.8 releases). Newer projects keep the remembered QUAN, as seen.
+    VARIG2's rule, 2026-11-19, stays.
+  - **SRC paste/undo with another sample changes the ringing sample's settings at once.** This is stock behaviour:
+    the slot is read at a trig, and other values reach the DSP every frame. A stock Part change does the same.
+    Parked as a cross-feature idea in `reference/VARISPEED_BACKLOG.md`.
+- **PROMOTED FINAL on the author's word.** All rebuilt without `KYOTI_ALLOW_WIP`, each accepted as FINAL.
+  | Image | Unit / mainos |
+  |---|---|
+  | VARISPEED | unit `582db4a5…`, image `7e5eadbb…` |
+  | VARISPEED_EMUS | unit `4b4570b6…`, image `a324d2aa…` |
+  | KYOTI V1.9 | `1f1970af…` |
+  | KYOTI V1.9C | `e2afc457…` |
+  | KYOTI V1.9BC | `8c98d92c…` |
+
+  CLYPS `590c59cc…`, SIDECHAIN_COMPRESSOR `f80b86ee…` and BLACKPYRAMIDS_303 still match their finals.
+- **Open:**
+  - the octabam re-pin PR;
+  - tell the SIDECHAIN session about `ui_switch_dram`.
+
+  Both are in the backlog.

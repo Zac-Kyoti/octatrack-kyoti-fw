@@ -158,6 +158,14 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-28: VARISPEED round PROMOTED FINAL** (the author's word, after `BC_VARI1` = this V1.9BC main OS passed on
+  the unit): `vf_adopt` is the frame poll in every form (Sam's PR #9, EMUS-safe), octabam #1509 (the light Part apply
+  forgets only on a bank / Part change; sambanks 851082a merged), the V1.8BC mark repair dropped, per-voice trims;
+  KYOTI's `ui_switch` moved into the DRAM payload (cave room). Re-pinned (mainos): VARISPEED unit `582db4a5…` / image
+  `7e5eadbb…`, VARISPEED_EMUS unit `4b4570b6…` / image `a324d2aa…`, V1.9 `1f1970af…`, V1.9C `e2afc457…`, V1.9BC
+  `8c98d92c…`. Next: octabam re-pin PR (its varispeed README still names `VEM_OCTABAM_POLL`). Follow-ups:
+  `reference/VARISPEED_BACKLOG.md`, which also holds the parked cross-feature idea "new settings wait for the
+  track's next trig" (normal Part changes, SRC paste / UNDO). NOTES 2026-12-28 (`vari-next`).
 - **2026-12-19: CLYPS (octabam form) asks the machines** (#1364 item 3, OBCLYPS14 passed on the unit). `cl_mcgate`
   asks HOOKS' `mc_admit_track` on a scratch Part' per loaded machine track; CLYPS' copied rules and `CHECKED_MACHINES`
   are gone, so CLYPS builds beside any machine with an admit routine (SAWWW included). Octabam form only: CLYPS,
