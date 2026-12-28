@@ -42923,7 +42923,8 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
 - **Where the validator runs (C, our image):** stock's Part validator 0x40002318 is called at the end of the PART-chunk
   parser 0x4008be2c (`jsr` at 0x4008cea0; every card load, RELOAD's and CLYPS' card reads call the same parser) and by
   0x40025770 (indirect `jsr (a3)`), the power-up check called at 0x4001fb78 right after the boot restore 0x4001fb24, over
-  the battery-SRAM bank copy's 8 Parts (0x100a4ece.., stride 0x18b2). Part reload / copy / paste / undo move whole Parts.
+  the battery-SRAM bank copy's 4 Parts, each twice: working Part 0x100a4ece + p*0x18b2 and its saved copy
+  (RELOAD PART's) 0x62c8 further on (8 validator calls). Part reload / copy / paste / undo move whole Parts.
   A COMPRESSOR chosen fresh takes the descriptor's defaults. A stale MON 0/1: only 3 is ON in mon_fmt / mon_widget /
   mon_step / the DSP.
 - **Change:** sc_norm, sn_store, sn_lane, sn_fix gone from tools/patch_sidechain.s (sn_reset stays for sc_key127); both
@@ -42940,7 +42941,7 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
   during a load holds no KEY > 8.
 - **Power-up after flashing over stock (two runs):** `--make-sram` on the stock image (stock block-copies the bank,
   KEY 127 included, into SRAM via 0x40020898 during a load) -> `--power-up` on V1.9 / V1.9BC: prechecks pass, the
-  validator's first Part (0x100ab196) gets sc_key127's correction and returns 2, so 0x40025770 rejects the SRAM copy
+  validator's first call (Part 1's saved copy, 0x100ab196) gets sc_key127's correction and returns 2, so 0x40025770 rejects the SRAM copy
   whole (exit -1, nothing applied); live bank and lane clean. Same with the old finals (any SC build's validator
   corrects a stock 127), so not new. Side effect (emulator only): an unsaved stock bank holding a COMPRESSOR is
   discarded on the first SC power-up; the bank comes from the card.
@@ -42955,3 +42956,62 @@ The author's goal: BP in octabam remixes as freely as OCTA303. Recon: reference/
   REMIX=test/sidechain-compressor` (sc_cf 566 B matches) and emu_sc_key127 --runtime ALL GOOD.
 - **WIP builds, NOT flashed:** V1.9 `.bin` ac2594c2…, V1.9C 5078b620…, V1.9BC a91e1a4f…, standalone SC c23659a4…,
   octabam official remix BUILD 84 (out/OB_SCND1) 7ba3cc11…. V1.9BC needs out/ot303/dsp56300_new copied in (from bp-prof).
+
+## 2026-12-28 (`sc-norm-drop`, SIDECHAIN_COMPRESSOR) — KEY RANGE: count 128, every KEY above 8 is OFF (WIP)
+
+The author, on the KEY RANGE scope (reference/handoffs/SC_KEY_RANGE_SCOPE.md): no reason to wait, build it now, one
+hardware round together with the sc_norm drop (2026-12-27, above; neither was flashed).
+
+- **Design:** KEY keeps stock's count 128. 0 = OFF, 1..8 = T1..T8, 9..255 = OFF wherever KEY is read. Stock's Part
+  validator then clamps nothing in KEY, so nothing rewrites a stored KEY: `sc_key127` (the validator's clamp turned
+  into a reset) is gone after `sc_norm`. A COMPRESSOR saved on stock firmware loads with 0/1/127/0/0/0 and plays OFF;
+  page 2 shows KEY OFF, MON OFF, KGN -64, KBAS OFF, KWID 0.5 until KEY is turned.
+- **ColdFire (tools/patch_sidechain.s, tools/ui_switch.s):** key_fmt prints OFF above 8; sw9_widget draws position 0
+  above 8 (only SC's KEY uses it; VARISPEED calls sw9_draw); key_step keeps a turn on 0..8 (the caller now clamps to
+  0..127) and steps a KEY above 8 from OFF. On that turn a stock row's KGN 0 -> 64 and KWID 0 -> 127 where still 0 (a
+  key under KGN -64 and a low-pass 0.5 octave above 20 Hz is nearly silent), written to the three copies stock's
+  page-2 encoder handler writes: working Part (the handler's a1 = this slot's byte: FX1 `adda.l #0x8f07e`, 0x4003ac40;
+  FX2 #0x8f084, 0x4003aa38), the battery-SRAM bank (that byte - bank + 0x1001614e) and the lane (0x80000842 / 0x80000848
+  + track*72), only when the return address is 0x4003ac68 / 0x4003aa60 (all asserted in the builder). C, disassembly.
+  The builder drops the two validator detours and asserts the handler words instead.
+- **DSP (tools/patch_sc_dsp3.asm, scdet):** after the KEY declick, `tst a / beq zz20 / cmp #<$9,a / bcc zz20`; the
+  declick's own range check on the key in use (tst/blt/cmp/bgt) is gone, since the guard also covers a key in use
+  kept through a MON fade. 697 -> 695 words per core; V1.9BC spare A 1 -> 3, B 4 -> 6. dsp_asm has no `tcc b,a`; a
+  first form (move #0,x0 / cmp / tcc before KEY 0's test) cost +3 cycles on every COMPRESSOR block, so the compare
+  sits after KEY 0's test: KEY OFF runs the FINAL's path. Behaviour change: a junk key in use while MON is audible
+  now plays OFF and the new key waits for the fade (was: taken at once); scinit zeroes it on every init.
+- **MUTE_MODES p1_key (octabam-modules/mute-modes/patch_softmute.s, SC_KEY images only):** KEY 1..8 only, one shared
+  `pk_bit` (subq / cmpi.b #7 / bhi / bset): `bset Dn,Dn` took the bit number mod 32, so KEY 33..40 named T1..T8.
+  +12 B; the pass-1 standalone layout had 14 B before patch_mutemode's fixed 0x400d7900 (the first, +16 B form overflowed
+  by 2). Standalone MUTE_MODES image unchanged.
+- **octabam:** KEY Param count 128 with 128 labels (OFF, T1..T8, then OFF x 119: the schema wants one per value), the
+  sc_key127 detours gone; linked references re-pinned: sc_cf 7bf9079d (622 B), sc_ui b207104a (624 B), mute-modes SC_KEY
+  unit 48adfd86 (1278 B, KYOTI V1.9's 0x400d6d38). In the official remix KEY's formatter is the demand loader's
+  wrapper `dl_keyfmt` (prints a placeholder until SC is resident, then jumps to key_fmt).
+- **Tests (all on the final images below):**
+  - tools/emu_sc_keyrange.py (new; replaces emu_sc_key127.py): count 128; validator = stock's on the KEY slot (COMPRESSOR
+    and every effect with stock's slot 8; ids stock leaves on the NONE page skipped); key_fmt 0..255; sw9_widget;
+    key_step from another caller and from both handlers (3 Parts/tracks, 5 rows each, three copies, no stray writes).
+    ALL GOOD on standalone, V1.9, V1.9C, V1.9BC, octabam test remix and BUILD 86. Control: the pre-KEY-RANGE V1.9
+    fails 34 checks.
+  - emu_sc_dsp3.py (standalone and --layout octabam, -pxword host): KEY 9..255 sampled = OFF, new declick cases:
+    ALL GOOD; the old source fails exactly the 3 new checks. sc_shared form carries the guard.
+  - emu_sc_mutekey.py (+ "sc_key127 gone"): ALL GOOD on V1.9 / V1.9C / V1.9BC. emu_mm_chains.py case D (KEY 0, 9, 33,
+    38, 40, 66, 100, 127, 200 key nothing; new --map option): ALL PASS on V1.9 and V1.9BC.
+  - tools/diag_sc_norm_drop.py reworked (route A, SIDECHAIN_TEST export): every load path keeps a stock row as saved
+    (project reload, Part reload, transport, [BANK]+[TRACK 1] on V1.9, the SRAM copy 16/16); step 7 turns KEY through the
+    real handlers and the real step tally (T1 + KGN 64 / KWID OFF in all three copies, a set KGN kept, OFF..T8 bounds,
+    SAVE + reload keeps it): PASS on V1.9, V1.9C, V1.9BC. Power-up from a stock SRAM: the copy is now applied (EXIT 0,
+    8 zero-correction validator calls), stock rows keep KEY 127, none in 1..8: PASS on V1.9 and V1.9BC. --control (KEY
+    count back to 9) fails steps 2-6 with KEY 8, as it must.
+  - BP's V1.9BC checks (BP session kyoti-m4-22's list): erase, onepercore, mute ALL GOOD; voice FAILED only on its known
+    lines (core 1 DARK REV 3267 vs 3252, PLATE given up); fx2: COMPRESSOR [977, 776, 1176, 1178] / [776, 1178 x3] vs
+    the FINAL's [975, 774, 1176, 1176] / [774, 1176 x3] (one column equal, +2 elsewhere: code-position jitter, the
+    KEY 0 path is the FINAL's), PHASER / DARK REV as known. BP: no objection; ping before the V1.9BC pin moves.
+- **Not done:** Modwerk (the base's resident DSP text, sc_mute_keep and the precheck are Jannik's; route choice asked
+  in #3216, reply drafted, not posted). Frame-ISR load audit not re-run (ColdFire frame path: p1_key +4 instructions
+  per COMPRESSOR slot). Hardware.
+- **Builds (WIP, NOT flashed; OS VERSION as the finals):** standalone .bin b5986fa8… (mainos 2c78dd2f…); V1.9 .bin
+  b0fe3937… (mainos 5e3821d1…, CAVE 148 B left); V1.9C .bin fd30c43b… (mainos a4803823…); V1.9BC .bin 12e27708…
+  (mainos ed22a934…); octabam BUILD 86 (out/OB_SCKR2) .bin fff1467c…, syx 3d53b91c…. Commits 0408de1, 7073c24, 557fa04
+  (local, unpushed).
