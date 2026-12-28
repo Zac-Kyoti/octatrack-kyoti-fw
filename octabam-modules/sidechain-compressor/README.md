@@ -59,7 +59,7 @@ COMPRESSOR / DJ EQ per core; and in the KYOTI V1.6 combined image (22 Oct 2026).
 | file | what it is |
 |---|---|
 | `manifest.py` | the octabam module declaration: one ROM unit, two `jsr` detours, the COMPRESSOR row, four DSP hooks |
-| `../../tools/patch_sidechain.s` | the ColdFire unit `sc_cf`: MON's and KEY's step handlers, MON's switch, the MON, KEY, KBAS and KWID formatters, `sc_key127` |
+| `../../tools/patch_sidechain.s` | the ColdFire unit `sc_cf`: MON's and KEY's step handlers, MON's switch, the MON, KEY, KBAS and KWID formatters |
 | `../../tools/ui_switch.s` | the ColdFire unit `sc_ui` (shared with VARISPEED): KEY's 9-position rotary switch, KWID's knob with the link clip |
 | `../../tools/patch_sc_dsp3.asm` | the DSP code: `sctap`, `scdet` (key filters, KEY declick), `moncommit` (MON crossfade), `scinit` |
 | `../../tools/sc_keyfilt.py` | the key filters' table, constants and bit-exact model |
@@ -94,18 +94,18 @@ because another effect in the slot may have used those words.
 | slot | label | formatter | widget |
 |---|---|---|---|
 | 7 | MON: 2 = OFF, 3 = ON (count 4; step handler `sc_cf:mon_step` keeps it on 2..3) | `sc_cf:mon_fmt` | `sc_cf:mon_widget`: the stock switch `0x40046f10` |
-| 8 | KEY (step handler `sc_cf:key_step`: no push-turn speed-up) | `sc_cf:key_fmt` | `sc_ui:sw9_widget`: a 9-position rotary switch |
+| 8 | KEY, count 128: 0 OFF, 1..8 T1..T8, above 8 OFF (step handler `sc_cf:key_step`: a turn stays on 0..8, no push-turn speed-up) | `sc_cf:key_fmt` | `sc_ui:sw9_widget`: a 9-position rotary switch, OFF above 8 |
 | 9 | KGN | stock bipolar `0x4003c7a0` | 0 (a plain knob) |
 | 10 | KBAS | `sc_cf:hp_fmt` | 0 |
 | 11 | KWID | `sc_cf:lp_fmt` | `sc_ui:clip_knob`: the stock knob and the link clip to KBAS |
 
-KEY stays in slot 8, so MUTE_MODES' muted-KEY exemption works as before. A COMPRESSOR saved on
-stock firmware holds KEY 127. Stock's Part validator would clamp it to 8 (T8) on load, so
-`sc_key127` takes the validator's two KEY clamp stores (FX1 `0x400028ea`, FX2 `0x4000295a`) and
-resets the side-chain there: MON OFF, KEY OFF, KGN 64, KBAS OFF, KWID OFF. Every card load and
-the power-up check run the validator, so nothing runs per frame. Only 3 is ON, on the page and in
-the DSP, so an older MON of 0 or 1 reads and plays OFF. A KEY of 0..8 is the musician's own and is
-never reset.
+KEY stays in slot 8, so MUTE_MODES' muted-KEY exemption works as before. KEY keeps stock's 128
+values and every KEY above 8 is OFF, on the page, on the switch and in the DSP, so stock's Part
+validator clamps nothing there and nothing rewrites a stored KEY. A COMPRESSOR saved on stock
+firmware holds KEY 127, KGN 0, KBAS 0, KWID 0: it loads and plays KEY OFF. On the first turn of
+its KEY, `key_step` also sets KGN to 64 and KWID to OFF where they still hold stock's 0, so the
+key picked is heard at unity and unfiltered. Only 3 is ON, on the page and in the DSP, so an
+older MON of 0 or 1 reads and plays OFF.
 
 ## A muted KEY track (MUTE STOPS)
 

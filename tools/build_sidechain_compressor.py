@@ -20,7 +20,7 @@ release settings. tools/sc_keyfilt.py is the filters' bit-exact model.
 
 Sources: tools/patch_sc_dsp3.asm (DSP: sctap, scdet + key filters + KEY declick, moncommit
 MON crossfade, scinit on COMPRESSOR's init), tools/patch_sidechain.s (ColdFire: formatters,
-sc_key127), tools/ui_switch.s (KEY's rotary switch, KWID's link clip; shared with VARISPEED). DSP space: SPRING REVERB's P module. Tests: tools/emu_sc_dsp3.py.
+key_step), tools/ui_switch.s (KEY's rotary switch, KWID's link clip; shared with VARISPEED). DSP space: SPRING REVERB's P module. Tests: tools/emu_sc_dsp3.py.
 History: NOTES.md "sc-keyfilt", "sc-bw", "sc-replace" (2026-10-19..23).
 
 Usage:   python3 tools/build_sidechain_compressor.py [VERSTR]      (default "140C_KYOTI")
@@ -51,21 +51,19 @@ OUT_BIN = ROOT / "out/OCTATRACK_SIDECHAIN_COMPRESSOR.bin"
 VERSTR = sys.argv[1] if len(sys.argv) > 1 else "140C_KYOTI"
 
 # ======================= ColdFire =======================
-# A COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot-8..11 defaults 0x7f/0/0/0 ->
-# sc_key127 resets its side-chain at the Part validator (patch_sidechain.s). The per-frame
-# sc_norm scan over both page-2 copiers (0x4000cae8, 0x40003d1c) is gone since 2026-12-27
-# (Modwerk #3216; tools/diag_sc_norm_drop.py): both copiers are stock again.
+# KEY RANGE (2026-12-28): KEY keeps stock's count 128 and every KEY above 8 is OFF (key_fmt,
+# key_step, sw9_widget, the DSP). A COMPRESSOR saved before SIDE-CHAIN existed holds stock's
+# slot-8..11 defaults 0x7f/0/0/0: it loads and plays KEY OFF, and key_step gives it the
+# side-chain's KGN/KWID on the first turn of KEY. Nothing rewrites a stored KEY: the per-frame
+# sc_norm scan (the page-2 copiers 0x4000cae8, 0x40003d1c) and sc_key127 (the Part validator's
+# clamp) are gone; the validator and both copiers are stock.
 # MUTED SC KEY (2026-12-09): KYOTI with MUTE_MODES only (build_kyoti.py's sc_mutekey flag; the
 # PERSONALIZE row rides MUTE MODE's relocated arrays). patch_sidechain.s assembles it under
 # --defsym SC_MUTEKEY=1; sc_mutekey is jmp-spliced over the frame builder's `jsr 0x40004bd4`.
 MUTEKEY = bool(kyoti_place.at("sc_mutekey", False))
 CF_PATCHES = [
-    ("patch_sidechain", kyoti_place.at("patch_sidechain", 0x400d7000), [
-        # sc_key127 (2026-12-13): the Part validator's "too high" store for the slot SIDE-CHAIN
-        # reads as KEY; a stock COMPRESSOR's 127 resets the side-chain there instead of becoming T8.
-        (0x400028ea, "sc_key127_fx1", "200153801940000c5282", 10, "jsr"),
-        (0x4000295a, "sc_key127_fx2", "20015380194000125282", 10, "jsr"),
-    ] + ([(0x4000d0e4, "sc_mutekey", "4eb940004bd4", 6, "jmp")] if MUTEKEY else [])),
+    ("patch_sidechain", kyoti_place.at("patch_sidechain", 0x400d7000),
+     [(0x4000d0e4, "sc_mutekey", "4eb940004bd4", 6, "jmp")] if MUTEKEY else []),
     # the panel drawings shared with VARISPEED: KEY's rotary switch, KWID's link clip. None =
     # 0x400d7300, or just after patch_sidechain if that has grown past it (MUTED SC KEY, sized
     # at the standalone addresses in build_kyoti.py's pass 1); a plain standalone build keeps 0x400d7300.
@@ -107,8 +105,9 @@ SLOTS = [
     (7,  b"MON\x00\x00\x00",  4,   2,  "mon_fmt",
      dict(name="000000000000", cnt="00000002", dflt="01", b="400475f8"), "mon_widget"),
     # KEY: OFF + T1..T8 (Session 77), a 9-position rotary switch (tools/ui_switch.s, 2026-10-23:
-    # Spectrum's LADR knob in 22.5-degree steps; a scrolling list until then)
-    (8,  b"KEY\x00\x00\x00", 9,   0,  "key_fmt",
+    # Spectrum's LADR knob in 22.5-degree steps; a scrolling list until then). Count 128, stock's
+    # (KEY RANGE, 2026-12-28): above 8 is OFF, key_step keeps a turn on 0..8.
+    (8,  b"KEY\x00\x00\x00", 128, 0,  "key_fmt",
      dict(name="000000000000", cnt="00000080", dflt="7f", b="00000000"), "sw9_widget"),
     (9,  b"KGN\x00\x00\x00",  128, 64, FMT_BIPOLAR,
      dict(name="000000000000", cnt="00000002", dflt="00", b="400475f8"), 0),
@@ -406,12 +405,16 @@ def main():
             print(f"    0x{site:08x} -> {name}:{sym} 0x{s[sym]:08x}")
     if max(b for _, b in spans) > CF_FREE_END:
         sys.exit("CF cave past free zone")
-    # sc_key127 reads the validator's frame: sp@72 = Part + track (set, then stepped with the track),
-    # sp@48 = the slot index (cleared, then stepped). Stock's own words, asserted here.
-    for site, exp in ((0x40002396, "2f480048"), (0x40002d50, "52af0048"),
-                      (0x40002546, "42af0030"), (0x40002bf6, "52af0030")):
-        got = bytes(img[o(site):o(site) + 4]).hex()
-        assert got == exp, f"validator frame word 0x{site:08x} is {got}, not {exp}"
+    # key_step (KEY RANGE) relies on the two page-2 encoder handlers: a1 = this slot's byte in
+    # the working Part when they call the step handler (FX1 `adda.l #0x8f07e,a1`, FX2 #0x8f084),
+    # the call's return address (0x4003ac68 / 0x4003aa60), the SRAM bank copy and the lane they
+    # write after it. Stock's own words, asserted here.
+    for site, exp in ((0x4003ac40, "d3fc0008f07e"), (0x4003ac66, "4e90"),
+                      (0x4003acb4, "d3fc100a51cc"), (0x4003ad02, "41f980000842"),
+                      (0x4003aa38, "d3fc0008f084"), (0x4003aa5e, "4e90"),
+                      (0x4003aaac, "d3fc100a51d2"), (0x4003aafa, "41f980000848")):
+        got = bytes(img[o(site):o(site) + len(exp) // 2]).hex()
+        assert got == exp, f"encoder handler word 0x{site:08x} is {got}, not {exp}"
     fmt_sym = {**syms["patch_sidechain"], **syms["ui_switch"]}
 
     # ---------------- ColdFire: COMPRESSOR descriptor (KEY/KFLT/KGAIN/MON) ----

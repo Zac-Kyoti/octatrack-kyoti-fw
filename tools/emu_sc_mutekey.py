@@ -169,11 +169,16 @@ for mode, delta, wrap, want in ((0, 1, 1, 1), (1, 1, 1, 0), (0, 1, 0, 1), (1, 1,
     check(f"setter: setting {mode:#x}, delta {delta:+d}, wrap {wrap} -> {want} (runtime and shadow)",
           m == want and sh == want, f"runtime {m:#x} shadow {sh:#x}")
 
-# sc_norm (the per-frame KEY > 8 scan) is gone since 2026-12-27 (Modwerk #3216): sc_key127 resets a
-# stock COMPRESSOR at load (tools/emu_sc_key127.py), and tools/diag_sc_norm_drop.py runs the load paths.
+# sc_norm (the per-frame KEY > 8 scan) is gone since 2026-12-27 (Modwerk #3216), sc_key127 (the Part
+# validator's clamp turned into a reset) since 2026-12-28: KEY RANGE, every KEY above 8 is OFF
+# (tools/emu_sc_keyrange.py; tools/diag_sc_norm_drop.py runs the load paths).
 check("sc_norm is gone: not in sc_cf, both page-2 copiers (0x4000cae8, 0x40003d1c) stock",
       "sc_norm" not in sym and all(img[a - BASE:a - BASE + 6] == bytes.fromhex("47f980000a50")
                                    for a in (0x4000cae8, 0x40003d1c)))
+check("sc_key127 is gone: not in sc_cf, both validator stores (0x400028ea, 0x4000295a) stock",
+      not any(k.startswith("sc_key127") for k in sym)
+      and img[0x400028ea - BASE:0x400028ea - BASE + 10] == bytes.fromhex("200153801940000c5282")
+      and img[0x4000295a - BASE:0x4000295a - BASE + 10] == bytes.fromhex("20015380194000125282"))
 
 print("\ninstructions (Unicorn count, one call):")
 for mode, mute in ((0, 0b1), (1, 0), (1, 0b1)):

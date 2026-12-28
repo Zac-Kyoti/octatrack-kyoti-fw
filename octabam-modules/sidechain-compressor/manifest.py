@@ -5,7 +5,8 @@ key filter.
             MON   ON = hear the processed key instead of the track (audition); slot 7,
                   OFF (left) / ON (right); switching it, or changing KEY while it is on,
                   crossfades over 256 samples instead of clicking
-            KEY   OFF / T1..T8: the track whose audio drives the detector
+            KEY   OFF / T1..T8: the track whose audio drives the detector (stock's 128 values;
+                  every value above 8 is OFF)
             KGN   the key's gain, about -24..+24 dB around 64
             KBAS  the key's high-pass, 18 dB/oct Butterworth: OFF, 20 Hz..19.6 kHz (in Hz)
             KWID  the key's low-pass, 12 dB/oct Butterworth, as a distance above KBAS:
@@ -27,17 +28,23 @@ standalone image. This octabam form: the key-filter table fix (ptable2) hardware
 (OCTABAM32, 2026-10-25); MON 2/3, KEY's step handler and the 256-sample fade (2026-10-25)
 hardware-confirmed in the standalone image (140C_SCKD3), not yet in this form.
 
-COLDFIRE. Two ROM units and a DRAM unit. sc_ui (tools/ui_switch.s, 616 B; shared with VARISPEED's QUAN): KEY's
+COLDFIRE. Two ROM units and a DRAM unit. sc_ui (tools/ui_switch.s; shared with VARISPEED's QUAN): KEY's
 widget, a 9-position rotary switch (stock CHORUS TAPS's switch, as Spectrum's LADR, in 22.5-degree
-steps: stock's five glyphs and four of its own), and KWID's, the stock knob plus the link clip to
-KBAS, which the FX SETUP window does not draw itself. sc_cf (tools/patch_sidechain.s, 566 B): MON's step handler, label and switch, KEY's step handler and
-formatter, KBAS's Hz and KWID's octave formatters, and sc_key127. A COMPRESSOR saved on
-stock firmware holds stock's slot 8..11 defaults 0x7f/0/0/0, i.e. KEY 127, which stock's Part
-validator (0x40002318, every Part load: every card load and the power-up check) would clamp to
-8 = KEY T8. sc_key127 takes the validator's two "too high" stores for that slot (FX1 0x400028ea, FX2 0x4000295a, 10 bytes each,
-`jsr` + nops): page-2 slot 2 of a track whose FX id is COMPRESSOR's gets the side-chain defaults,
-every other slot and effect stock's clamp. It reads the validator's frame (sp@72 = Part + track,
-sp@48 = the slot index), never the descriptor, so it holds with this build's cloned descriptor. MON: only 3 is ON (page, switch, step handler and DSP), so a
+steps: stock's five glyphs and four of its own; a KEY above 8 draws the OFF position), and KWID's,
+the stock knob plus the link clip to KBAS, which the FX SETUP window does not draw itself. sc_cf
+(tools/patch_sidechain.s): MON's step handler, label and switch, KEY's step handler and
+formatter, KBAS's Hz and KWID's octave formatters.
+
+KEY RANGE. KEY keeps stock's count, 128, and every KEY above 8 is OFF: in key_fmt, the switch,
+key_step, the DSP (scdet) and MUTE MODES' key mask. Stock's Part validator (0x40002318) clamps
+nothing in KEY, and nothing rewrites a stored KEY at load or in a frame. A COMPRESSOR saved on
+stock firmware holds stock's slot 8..11 defaults 0x7f/0/0/0, i.e. KEY 127: it loads and plays KEY
+OFF. key_step keeps a turn on 0..8 and steps a KEY above 8 from OFF; on that turn it also gives
+such a row the side-chain's KGN 64 and KWID OFF where they still hold stock's 0 (a key picked
+under KGN -64 and a low-pass half an octave above 20 Hz is nearly silent). It writes them where
+the stock FX1 / FX2 page-2 encoder handler writes KEY (the working Part, the battery-SRAM bank
+copy, the lane), found from the handler's a1 and only when its return address is one of the two
+handlers' (0x4003ac68 / 0x4003aa60). MON: only 3 is ON (page, switch, step handler and DSP), so a
 stray 0 or 1 never switches it on; mon_widget hands stock's switch FMT_ONOFF for its label.
 
 MUTED SC KEY (sc_mk, tools/sc_mutekey.s, a DRAM unit; the setting MUTE STOPS): a `jmp` detour
@@ -58,7 +65,8 @@ the filters' bit-exact model) runs from four DspHooks:
     scdet      COMPRESSOR proc+0: the detector reads the KEY track's audio through KGN and
                the key filters (a TPT one-pole HP x a TPT SVF HP at KBAS, a TPT SVF LP KWID
                above it; coefficients from a 49-word table and `div`, recomputed only while
-               a cutoff glides); a KEY change made while MON is audible waits for MON to fade
+               a cutoff glides); a KEY change made while MON is audible waits for MON to fade;
+               a KEY above 8 is OFF
     moncommit  dispatcher, per-track commit: MON's crossfade to the stashed key; MON_ON is
                consumed every block. `scmonbody` uses a, b, x0, x1, y1, r1, n1, r3
     scinit     COMPRESSOR init: the key filters start over (another effect in the slot may
@@ -219,10 +227,11 @@ MODULE = Module(
               word_12a=("sc_cf", "mon_step"),   # 2 = OFF, 3 = ON; 0/1 = saved before, OFF
               labels=("OFF", "ON", "OFF", "ON"),
               doc="ON: this track plays its processed key instead (audition)"),
-        Param(b"KEY", 0, count=9, active=True,
+        # count 128, stock's: every KEY above 8 is OFF (KEY RANGE), so nothing clamps a stock 127
+        Param(b"KEY", 0, count=128, active=True,
               formatter_word=("sc_cf", "key_fmt"), widget_word=("sc_ui", "sw9_widget"),
-              word_12a=("sc_cf", "key_step"),   # a pressed turn steps like a plain one
-              labels=("OFF", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"),
+              word_12a=("sc_cf", "key_step"),   # a turn stays on 0..8; a pressed one steps like a plain one
+              labels=("OFF", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8") + ("OFF",) * 119,
               doc="the track whose audio drives the detector; OFF = stock (self)"),
         Param(b"KGN", 64, count=128, active=True,
               formatter_word=FMT_BIPOLAR, widget_word=0,   # a plain knob, not the donor's widget
@@ -236,14 +245,8 @@ MODULE = Module(
     ),
     linked=LINKED + (MK,),
     # A COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot 8..11 defaults 0x7f/0/0/0:
-    # sc_key127 resets its side-chain at the Part validator, which every Part load runs; no
-    # per-frame scan, both page-2 copiers stay stock.
+    # KEY 127 reads and plays OFF (KEY RANGE). The Part validator and both page-2 copiers stay stock.
     detours=(
-        Detour(0x400028ea, bytes.fromhex("200153801940000c5282"), "sc_cf", "sc_key127_fx1",
-               "Part validator, FX1 page-2 'too high' store: a COMPRESSOR's KEY 127 -> side-chain defaults",
-               kind="jsr", pad_to=10),
-        Detour(0x4000295a, bytes.fromhex("20015380194000125282"), "sc_cf", "sc_key127_fx2",
-               "Part validator, FX2 page-2 'too high' store: the same", kind="jsr", pad_to=10),
         Detour(0x4000d0e4, bytes.fromhex("4eb940004bd4"), "sc_mk", "sc_mutekey",
                "after the voice-record writer: a silenced KEY track's KGN -> 0x80 (MUTE STOPS on)"),
     ),

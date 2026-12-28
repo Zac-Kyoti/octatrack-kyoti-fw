@@ -19,6 +19,7 @@ record in both ping-pong halves (0 = OTFX's dry cut), and counts FUN_40008f84 no
      to COMPRESSOR / KEY 5 right before `pre` reads it): the keyed chain mutes as OT mutes -- muting
      T6 gives T6 stock's cut (its D5 mute bit), T5's voice is left alone (no note-off, no dry cut)
      and no trig of the chain drops; KEY on T6 does the same; KEY off: the 0.2.5 rule again.
+  D  (SC_KEY images) KEY 0 and KEY above 8 (SIDE-CHAIN's KEY RANGE: OFF) key no track.
 
     python3 tools/emu_mm_chains.py [--image out/mainos_mute_modes.bin] [--elf out/patch_softmute_dt.elf]
 """
@@ -200,6 +201,17 @@ def main():
         print(f"  KEY off, OTFX-T, T6 muted: VSIL {bits(st['vsil'])} note-offs {no}")
         check(bits(st["vsil"]) == [5, 6] and no == [4], "KEY off: back to the 0.2.5 rule (T5 noted off)")
         w8(mach + 5, o5)
+        # D. SIDE-CHAIN's KEY RANGE (2026-12-28): KEY's count is stock's 128 and a KEY above 8 is OFF.
+        # Before the range check, `bset` took the bit number modulo 32: KEY 33..40 keyed T1..T8.
+        print("\nD. KEY above 8 (and 0) keys nothing")
+        bad = []
+        for kt in (0, 9, 33, 38, 40, 66, 100, 127, 200):
+            keyed["t"] = kt
+            st, no = phase(OTFXT, [5])
+            if st["key"]:
+                bad.append((kt, bits(st["key"])))
+        keyed["t"] = None
+        check(not bad, f"KEY 0 / 9 / 33 / 38 / 40 / 66 / 100 / 127 / 200: KEYMASK empty {bad if bad else ''}")
     mute([])
     w32(GATE, 0)
     frames(5)

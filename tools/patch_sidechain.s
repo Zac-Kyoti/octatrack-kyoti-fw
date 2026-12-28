@@ -14,8 +14,8 @@
 |                       track, unchanged)
 |      1 .. 8   = track T1..T8, ANY of the eight tracks, flat -- same value
 |                 on both payloads, no longer relative to the edited track's
-|                 own DSP core. Value count 5->9 in build_sidechain_compressor.py's own
-|                 SLOTS table.
+|                 own DSP core.
+|      9 .. 255 = OFF (KEY RANGE, 2026-12-28: the count is stock's 128 again, see below)
 |
 |  Everything except this formatter is a data poke done by
 |  build_sidechain.py (name / value-count 2->5 / default 1->0 / the
@@ -35,17 +35,90 @@
 |  (0x4003240c) multiplies a turn by 7 while the encoder is held down; this one asks the
 |  unscaled tally (0x4003249c, as stock's SRC SETUP editor does) for the steps and adds them
 |  to the value, so a pressed turn moves KEY one position per detent, like a plain one.
-|  handler(enc, delta, value) -> new value (the caller clamps it). d0/d1/a0/a1 only.
+|  handler(enc, delta, value) -> new value. d0/d1/a0/a1 only.
+|
+|  KEY RANGE (2026-12-28): KEY's count is stock's 128, so the caller clamps to 0..127 and this
+|  handler keeps a turn on 0..8. A KEY above 8 reads OFF everywhere (key_fmt, the switch, the
+|  DSP); a turn steps from OFF. Such a KEY is what a COMPRESSOR saved on stock firmware holds:
+|  stock's slot 8..11 defaults 127 / 0 / 0 / 0, i.e. KEY 127, KGN 0 (-64), KBAS 0, KWID 0 (0.5
+|  octave), and a key picked under KGN -64 and a low-pass half an octave above 20 Hz is nearly
+|  silent. So on that first turn KGN 0 becomes 64 (unity) and KWID 0 becomes 127 (OFF), the
+|  side-chain's defaults; a KGN or KWID already turned is kept. The row is found from the encoder
+|  handler, which calls this with a1 = this slot's byte in the working Part (FX1 0x4003ac40 /
+|  FX2 0x4003aa38) and writes it there, to the battery-SRAM bank (that byte - bank +
+|  0x1001614e) and to the lane (FX1 0x80000842 / FX2 0x80000848 + track * 72 + slot - 6), then
+|  marks the Part changed. The same three copies are written here, only when the return address
+|  is one of the two handlers' (0x4003ac68 / 0x4003aa60; build_sidechain_compressor.py asserts
+|  them). Nothing rewrites a KEY when a Part loads any more (sc_key127 is gone).
     .equ STEP_TALLY, 0x4003249c
+    .equ DBPTR,      0x46c82456         | -> the bank blob (the working Parts)
+    .equ SRAM_BANK,  0x1001614e         | the battery-SRAM bank copy (0x40025770)
+    .equ CUR_TRACK,  0x80000000
+    .equ RET_FX1,    0x4003ac68         | the FX1 / FX2 page-2 encoder handlers, after the call
+    .equ RET_FX2,    0x4003aa60
+    .equ LANE_FX1,   0x80000842         | + track * 72 + slot - 6: the lane byte
+    .equ LANE_FX2,   0x80000848
 
     .balign 2
     .global key_step
 key_step:
-    move.l  8(%sp),-(%sp)               | delta
-    move.l  8(%sp),-(%sp)               | enc
+    move.l  %a1,-(%sp)                  | the handler's a1: KEY's byte in the working Part
+    move.l  12(%sp),-(%sp)              | delta
+    move.l  12(%sp),-(%sp)              | enc
     jsr     STEP_TALLY
     addq.l  #8,%sp
+    movea.l (%sp)+,%a1
+    moveq   #8,%d1
+    cmp.l   12(%sp),%d1
+    bcc.s   ks_add                      | 0..8: as before (unsigned: a negative is above 8)
+    move.l  (%sp),%d1                   | above 8: OFF, so the turn counts from 0 ...
+    lea     LANE_FX1,%a0
+    cmpi.l  #RET_FX1,%d1
+    beq.s   ks_row
+    lea     LANE_FX2,%a0
+    cmpi.l  #RET_FX2,%d1
+    bne.s   ks_clamp                    | ... and from an unknown caller, nothing more
+ks_row:
+    mvz.b   CUR_TRACK,%d1
+    mulu.w  #72,%d1
+    adda.l  %d1,%a0                     | a0 = the lane's slot 6 (RMS)
+    move.l  %d0,-(%sp)                  | the steps
+    moveq   #1,%d0                      | KGN: slot 9 = KEY + 1
+    moveq   #64,%d1
+    bsr.s   ks_fix
+    moveq   #3,%d0                      | KWID: slot 11 = KEY + 3
+    moveq   #127,%d1
+    bsr.s   ks_fix
+    move.l  (%sp)+,%d0
+    bra.s   ks_clamp
+ks_add:
     add.l   12(%sp),%d0                 | + the current value
+ks_clamp:
+    tst.l   %d0
+    bpl.s   ks_lo
+    moveq   #0,%d0
+ks_lo:
+    moveq   #8,%d1
+    cmp.l   %d1,%d0
+    ble.s   ks_hi
+    move.l  %d1,%d0
+ks_hi:
+    rts
+| ks_fix: slot KEY + d0 still 0 (stock's) -> d1, in the working Part (a1 + d0), the SRAM bank
+| (a1 + d0 - bank + SRAM_BANK) and the lane (a0 + 2 + d0). a0/a1 kept; d0/d1 spent.
+ks_fix:
+    tst.b   (0,%a1,%d0.l)
+    bne.s   ks_kept
+    move.b  %d1,(0,%a1,%d0.l)           | the working Part
+    move.b  %d1,(2,%a0,%d0.l)           | the lane (KEY is the lane's slot 6 + 2)
+    move.l  %a0,-(%sp)
+    movea.l %a1,%a0
+    adda.l  %d0,%a0
+    suba.l  DBPTR,%a0
+    adda.l  #SRAM_BANK,%a0
+    move.b  %d1,(%a0)                   | the battery-SRAM bank
+    movea.l (%sp)+,%a0
+ks_kept:
     rts
 
     .equ FMT_ONOFF, 0x4003c14c          | stock "OFF" / "ON"
@@ -105,11 +178,16 @@ mon_widget:
     .global key_fmt
 key_fmt:
     move.l  4(%sp),%a1             | a1 = buf
-    move.l  8(%sp),%d0             | d0 = value (0..8)
+    move.l  8(%sp),%d0             | d0 = value
+    moveq   #8,%d1
+    cmp.l   %d0,%d1
+    bcs.b   kf_off                 | above 8 (unsigned): OFF, as the DSP plays it (KEY RANGE)
+    tst.l   %d0
     bne.b   kf_track
 
 |  value 0 -> "OFF": rewrite the two stack args in place and tail-jump to
 |  sprintf, exactly as FUN_4003c14c does.
+kf_off:
     move.l  #S_OFF,%d1
     move.l  %d1,8(%sp)             | arg2 := "OFF"
     move.l  %a1,4(%sp)            | arg1 := buf  (unchanged)
@@ -281,62 +359,20 @@ key_list_fix:
     jmp     LIST_FN
 
 | =====================================================================
-|  sc_key127  --  a stock COMPRESSOR is reset when its Part loads (2026-12-13).
-|  Stock's Part validator (0x40002318, every Part load) clamps each page slot to its
-|  descriptor's [min, min + count). A COMPRESSOR saved on stock firmware holds 127 in the
-|  slot SIDE-CHAIN reads as KEY (count 9), which the clamp pulls down to 8 = KEY T8: a
-|  setting nothing later could tell from a user's own. So the clamp's "too high" store for
-|  that slot is replaced (FX1 0x400028ea, FX2 0x4000295a; 10 bytes each: move.l d1,d0 /
-|  subq.l #1,d0 / move.b d0,(12|18,a4) / addq.l #1,d2): for a COMPRESSOR the whole
-|  side-chain resets (sn_reset), for any other effect stock's clamp runs as before. The
-|  effect is told by its FX id: the validator's sp@72 is Part + track, FX1's id at +0,
-|  FX2's at +8; and the slot by the validator's slot index sp@48 (KEY = 2). Not by the
-|  slot's descriptor: octabam and Modwerk give SIDE-CHAIN a copy of COMPRESSOR's
-|  descriptor at an address of their own; the id is COMPRESSOR's (0x18) in every form.
-|  a0/a1 are free at both sites (the validator reloads them next); d0 as stock leaves it.
-|
-|  This is the only reset (2026-12-27, Modwerk #3216). Until then sc_norm also scanned
-|  every COMPRESSOR in every frame, at the start of the page-2 copier (0x4000cae8 and its
-|  twin 0x40003d1c). Every way a Part reaches RAM runs the validator first: the end of
-|  stock's PART-chunk parser 0x4008be2c (every card load, RELOAD's and CLYPS' included)
-|  and the power-up check 0x40025770 over the battery-SRAM bank (all 8 Parts); Part
-|  reload, copy, paste, undo and the transport start copy Parts that were checked. A
-|  COMPRESSOR chosen fresh takes the descriptor's defaults (the builder's SLOTS). A stale MON 0/1 needs no
-|  rewrite: only 3 is ON everywhere (mon_fmt, mon_widget, mon_step, the DSP).
-|  tools/diag_sc_norm_drop.py runs those paths without sc_norm.
+|  KEY RANGE (2026-12-28; Modwerk #3216 asked to drop the per-frame check): KEY's count is
+|  stock's 128 and every KEY above 8 is OFF where KEY is read: key_fmt, key_step, the switch
+|  (tools/ui_switch.s sw9_widget), the DSP (scdet), MUTE MODES' key mask (p1_key) and MUTED SC
+|  KEY (sc_mutekey, 1..8 only). With count 128 stock's Part validator clamps nothing in KEY, so
+|  a COMPRESSOR saved on stock firmware loads with its KEY 127 and plays OFF, as stock did.
+|  Nothing rewrites a stored KEY: sc_norm (a per-frame scan at the page-2 copiers) and sc_key127
+|  (the validator's clamp for KEY turned into a side-chain reset) are both gone. A KEY above 8
+|  is harmless however it arrives: a stock save, stock's whole-Part apply writing page 2 before
+|  the FX id (0x40009094: a moment of another effect's bytes under COMPRESSOR's id), another
+|  module writing a page. key_step gives a stock row the side-chain's KGN and KWID on the first
+|  turn of KEY. tools/diag_sc_norm_drop.py runs the load paths, tools/emu_sc_keyrange.py the turn.
+|  MON: only 3 is ON everywhere (mon_fmt, mon_widget, mon_step, the DSP), so a stock 1 is OFF.
 | =====================================================================
     .equ COMP_ID,  0x18                 | COMPRESSOR's FX id (also sc_mutekey.s)
-    .global sc_key127_fx1
-sc_key127_fx1:
-    lea     (10,%a4),%a1                | FX1's page-2 block (KEY at a4 + 12)
-    moveq   #0,%d0                      | FX1's id at Part + track
-    bra.s   sc_key127
-    .global sc_key127_fx2
-sc_key127_fx2:
-    lea     (16,%a4),%a1                | FX2's page-2 block (KEY at a4 + 18)
-    moveq   #8,%d0                      | FX2's id at Part + track + 8
-sc_key127:
-    addq.l  #1,%d2                      | stock's count of corrections
-    movea.l (72+4,%sp),%a0              | Part + track
-    move.b  (0,%a0,%d0.l),%d0
-    cmpi.b  #COMP_ID,%d0
-    bne.s   k127_clamp
-    moveq   #2,%d0
-    cmp.l   (48+4,%sp),%d0
-    beq.s   sn_reset                    | a COMPRESSOR's KEY: the side-chain's defaults
-k127_clamp:
-    move.l  %d1,%d0                     | anything else: stock's clamp to min + count - 1
-    subq.l  #1,%d0
-    move.b  %d0,(2,%a1)
-    rts
-sn_reset:
-    move.b  #2,(1,%a1)
-    clr.b   (2,%a1)
-    move.b  #64,(3,%a1)
-    clr.b   (4,%a1)
-    move.b  #127,(5,%a1)
-sn_done:
-    rts
 
     .ifdef SC_MUTEKEY
 | =====================================================================

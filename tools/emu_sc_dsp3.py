@@ -590,6 +590,20 @@ def main():
           f"got[:3]={[hex(v) for v in x40[:3]]} exp[:3]={[hex(v) for v in exp[:3]]}")
     (x40,) = run(mem, scdet, [('x', 0x40, 0x60)], P(key=0), pokey=pk, audio=0)
     check("KEY=0: X:$40 untouched", all(v == 0xBEEF for v in x40))
+    # KEY RANGE (2026-12-28): KEY keeps stock's count 128 and any KEY above 8 is OFF, a stock
+    # COMPRESSOR's 127 included (-params carries 7 bits; 128..255 need the -pxword host)
+    bad = []
+    for kv in (9, 10, 16, 33, 40, 65, 97, 104, 126, 127):
+        (x40,) = run(mem, scdet, [('x', 0x40, 0x60)], P(key=kv), pokey=pk, audio=0)
+        if not all(v == 0xBEEF for v in x40):
+            bad.append(kv)
+    if PXWORD:
+        for kv in (128, 129, 136, 200, 255):
+            (x40,) = run(mem, scdet, [('x', 0x40, 0x60)], P(key=0), pokey=pk, audio=0,
+                         pxword=f"d={(kv << 16) | (64 << 8):x}")
+            if not all(v == 0xBEEF for v in x40):
+                bad.append(kv)
+    check(f"KEY 9..{255 if PXWORD else 127} (sampled): OFF, X:$40 untouched", not bad, f"keyed: {bad}")
 
     # 1a. split-detector-offset fix (Session 76 continued yet again): a mid-block split's
     # SECOND call arrives with its own r0 already offset into the real audio buffer (`n6`
@@ -848,7 +862,11 @@ def main():
             ("MON audible, KEY 1 -> 2: waits", 1, MON_N, 2, exp1, 1, 1, 0),
             ("MON silent, KEY 1 -> 2: taken", 1, 0, 2, exp2, 2, 0, 0x10000),
             ("MON audible, KEY 1 -> OFF: old key fades out", 1, MON_N, 0, exp1, 1, 1, 0),
-            ("cold key in use: taken at once", 0x123456, MON_N, 2, exp2, 2, 0, 0x10000)):
+            ("MON silent, KEY in use 127 (stock) -> 2: taken", 127, 0, 2, exp2, 2, 0, 0x10000),
+            # KEY RANGE: one guard after the declick; a key in use above 8 plays OFF while it waits
+            ("MON audible, 127 (stock, OFF) -> 2: waits, OFF", 127, MON_N, 2, [0] * 0x20, 127, 1, 0),
+            ("cold key in use, MON audible: OFF, then waits", 0x123456, MON_N, 2, [0] * 0x20, 0x123456, 1, 0),
+            ("cold key in use, MON silent: taken at once", 0x123456, 0, 2, exp2, 2, 0, 0x10000)):
         mem = base_mem(words, scdet, sctail, False, [(1, 0x40, [0] * 0x20), (1, KIN, [kin, 0])],
                        [(1, 0x420, [MYTRACK]), (2, MON_ADDR, [0, fade])])
         (x40, kf2, pub) = run(mem, scdet, [('x', 0x40, 0x60), ('x', KIN, KIN + 2),

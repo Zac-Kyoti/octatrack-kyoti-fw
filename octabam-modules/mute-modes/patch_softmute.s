@@ -341,7 +341,7 @@ nb_out:
 | KEY is read from this frame's per-track DSP record (half 0, 0x80000110 + t*64): FX1 id =
 | low byte of halfword 27 (+55), FX2 id = +57; COMPRESSOR = 0x18; its KEY (page-2 slot 8,
 | r6+$d bits 16-23 on the DSP) = high byte of halfword 19 (+38, FX1) / 25 (+50, FX2),
-| 0 = OFF, 1..8 = T1..T8.  KEYMASK is left for the five trig hooks, which let a key track's
+| 0 = OFF, 1..8 = T1..T8, above 8 OFF.  KEYMASK is left for the five trig hooks, which let a key track's
 | trigs through.  %a0 is the caller's: pushed/popped.  %d0/%d1/%d3 are hook 1's own.
 | Assembled only with --defsym SC_KEY=1, i.e. in an image that also carries SIDE-CHAIN
 | (build_kyoti.py sets it).  Standalone MUTE MODE has no KEY -- stock COMPRESSOR's page-2 slot
@@ -352,28 +352,36 @@ p1_key:
     lea     0x80000110,%a0              | track 0's record, ping-pong half 0
     moveq   #0,%d0                      | D0 = key mask
     moveq   #7,%d3                      | 8 tracks, counted down
-| No range check on KEY: OFF (0) sets bit 31 and a corrupt value > 8 some bit 8..31 -- both
-| land above bit 7, and everything below reads only bits 0..7 (the byte store, and the
-| `and.l %d2` with an 8-bit silenced set).  Saves 20 B the combined image does not have.
+| KEY is range-checked (SIDE-CHAIN's KEY RANGE, 2026-12-28: KEY's count is stock's 128 and any
+| KEY above 8 is OFF, a stock-saved COMPRESSOR's 127 included). Without it, `bset Dn,Dn` takes the
+| bit number modulo 32, so a KEY of 33..40, 65..72, 97..104 ... named one of T1..T8.
 pk_loop:
     move.b  (55,%a0),%d1                | FX1 id
     cmpi.b  #0x18,%d1                   | COMPRESSOR ?
     bne.s   pk_fx2
-    mvz.b   (38,%a0),%d1                | its KEY 0..8
-    subq.l  #1,%d1                      | -> track 0..7
-    bset    %d1,%d0
+    mvz.b   (38,%a0),%d1                | its KEY: 1..8 = T1..T8
+    bsr.s   pk_bit
 pk_fx2:
     move.b  (57,%a0),%d1                | FX2 id
     cmpi.b  #0x18,%d1
     bne.s   pk_next
     mvz.b   (50,%a0),%d1
-    subq.l  #1,%d1
-    bset    %d1,%d0
+    bsr.s   pk_bit
 pk_next:
     lea     (64,%a0),%a0
     subq.l  #1,%d3
     bpl.s   pk_loop
     movea.l (%sp)+,%a0
+    bra.s   pk_spread0
+| KEY d1 (0..255) -> its track's bit in d0: 1..8 only (0 and above 8 are OFF)
+pk_bit:
+    subq.l  #1,%d1                      | -> track 0..7
+    cmpi.b  #7,%d1
+    bhi.s   pk_bit9                     | unsigned byte: OFF (0 -> 0xff) and 9..255 key nothing
+    bset    %d1,%d0
+pk_bit9:
+    rts
+pk_spread0:
 | 0.2.5b (2026-12-02, the author's MKI): a KEY in a NEIGHBOR chain keys the whole chain. T5 the
 | KEY and the source of T5 -> T6 NEIGHBOR: muting T6 (the chain end) silenced T5's voice by p1_nb,
 | the KEY rule then gave T5 back to stock (whose cut on a chain's source is heard nowhere) and T6,

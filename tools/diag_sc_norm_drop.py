@@ -2,47 +2,45 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Zac Kyoti
 """
-SIDECHAIN_COMPRESSOR without sc_norm (emulator, 2026-12-27; Modwerk #3216).
+SIDECHAIN_COMPRESSOR KEY RANGE on the load paths (emulator; 2026-12-27 sc_norm dropped, Modwerk #3216;
+2026-12-28 KEY RANGE).
 
-sc_norm scans every COMPRESSOR in every frame and resets one whose KEY is above 8 (a COMPRESSOR
-saved on stock firmware holds 127 there). Since 2026-12-13 sc_key127 resets it where stock's Part
-validator (0x40002318) clamps it, at load. This run asks: with sc_norm gone, does any path still
-bring a KEY above 8 into a COMPRESSOR? The image is a built final with both sc_norm sites
-(0x4000cae8, 0x40003d1c) put back to stock's `lea 0x80000a50,%a3`, everything else as built.
+KEY keeps stock's count 128 and every KEY above 8 is OFF (key_fmt, key_step, the switch, the DSP).
+Nothing rewrites a stored KEY any more: sc_norm (a per-frame scan) and sc_key127 (the Part
+validator's clamp turned into a reset) are gone. A COMPRESSOR saved on stock firmware (page 2 =
+RMS 0 / 1 / 127 / 0 / 0 / 0) must therefore come through every path exactly as saved -- KEY 127,
+which plays OFF -- and never as a real key: the failure this run looks for is the old clamp of 127
+to 8 = KEY T8 (count 9), or any other path that turns it into 1..8. An image that still carries
+sc_norm gets both its copier sites put back to stock first.
 
 On a real export (audio side):
   0. load the project from the card (route A, the real tasks);
-  1. a stock COMPRESSOR (page 2 = RMS 0 / 1 / 127 / 0 / 0 / 0) poked into FX2 of T1 and FX1 of T2 in
-     every Part of the bank, working AND SAVE PART copies, then SAVE PROJECT: the card now holds what
-     stock firmware writes;
-  2. RELOAD the project from the card       -> every poked slot = the side-chain defaults;
-  3. stock's Part reload 0x4004aab4 (SAVE PART copy -> working) after an edit -> defaults again;
-  4. PLAY 2 s, STOP, PLAY, STOP (the transport start's re-apply);
+  1. a stock COMPRESSOR poked into FX2 of T1 and FX1 of T2 in every Part of the bank, working AND
+     SAVE PART copies, then SAVE PROJECT: the card now holds what stock firmware writes;
+  2. RELOAD the project from the card       -> every poked slot = the stock row;
+  3. stock's Part reload 0x4004aab4 (SAVE PART copy -> working) after an edit -> the stock row;
+  4. PLAY 2 s, STOP, PLAY, STOP (the transport start's re-apply): the lane holds KEY 127;
   5. [BANK] + [TRACK 1] (RELOAD_FROM_PROJECT: T1's slice from the card's PART chunk, stock's parser
      0x4008be2c, which ends in the validator; CLYPS' card loads call the same parser) after an
-     edit -> T1 FX2 = defaults (needs an image with RELOAD_FROM_PROJECT: KYOTI V1.9);
-  6. the battery-SRAM bank copy this load wrote (0x1001614e: stock block-copies the bank there
-     during a load; 0x40025770 checks it at power-up) holds no COMPRESSOR KEY above 8.
-Throughout, every write to a live FX id (0x80000ec4) or a lane KEY byte is judged as it lands: a
-slot holding COMPRESSOR's id with a KEY above 8 is a state a frame could ship to the DSP (sc_norm
-used to catch it at the copier, 0x4000cae8, every frame; route A runs no frames, so the watch sits on
-the writes instead), and each such window is timed in instructions. One window is known and
-accepted: stock's Part apply 0x40009094 writes a track's lane page 2 (0x40009272) before its live FX
-id (0x4000938e), so COMPRESSOR -> another effect shows that effect's bytes for ~170 instructions. Defaults = MON 2 (OFF), KEY 0
-(OFF), KGN 64, KBAS 0 (OFF), KWID 127 (OFF); RMS as it was.
+     edit -> T1 FX2 = the stock row (needs an image with RELOAD_FROM_PROJECT: KYOTI V1.9);
+  6. the battery-SRAM bank copy this load wrote (0x1001614e) holds the stock rows as saved;
+  7. turning KEY through the real page-2 encoder handlers (FX2 0x4003a9dc on T1, FX1 0x4003abe4 on
+     T2, the real step tally): KEY T1, and the stock row's KGN 0 / KWID 0 -> 64 / OFF in the working
+     Part, the SRAM bank copy and the lane; a second turn T2 with KGN/KWID as they are; turned back
+     past OFF it stays OFF; then SAVE PROJECT and a reload keep the turned rows.
 
 POWER-UP after flashing over stock firmware, in two runs:
   --make-sram FILE (on the STOCK image, nothing patched): load, stock COMPRESSOR rows into every
      Part, SAVE PROJECT, load again (stock block-copies that bank, KEY 127 included, into SRAM),
      dump the SRAM window 0x10000000..0x10100000 to FILE;
-  --power-up FILE (on the image under test, sc_norm sites stock): boot with that SRAM and no
-     project load, run 8 s, transport PLAY / STOP. 0x40025770 applies the SRAM copy only when every
-     Part validates with no correction; a stock KEY 127 is one (sc_key127), so the copy must be
-     rejected whole (the bank then comes from the card, through the validator). PASS = rejected (or
-     applied with no correction), and no KEY above 8 in the live bank or the lane.
+  --power-up FILE (on the image under test): boot with that SRAM and no project load, run 8 s,
+     transport PLAY / STOP. 0x40025770 validates the bank's 4 Parts, each twice (the working Part
+     and its saved copy), and applies the copy only when no Part needs a correction. With KEY
+     RANGE a stock KEY 127 is none, so the copy must be applied as stock would (EXIT 0, 8
+     zero-correction calls) and the live bank must hold the stock rows with KEY 127, none in 1..8.
 
---control also puts sc_key127's two sites back to stock: step 2 must then FAIL (stock's clamp
-leaves KEY 8 / KGN 0 / KBAS 0 / KWID 0), which shows the run can tell.
+--control puts KEY's count back to 9 (the clamp the earlier builds had to defeat): step 2 must then
+FAIL with KEY 8, which shows the run can tell.
 
   python3 tools/diag_sc_norm_drop.py --image out/KYOTI/mainos_kyoti_v1.9.bin \
       --project DIR --name NAME [--control] [--skip 5]
@@ -64,8 +62,7 @@ COMP = 0x18
 PTN, BANK, PLAY, STOP = 0x2E, 0x2F, 0x1D, 0x1E
 NORM_SITES = (0x4000CAE8, 0x40003D1C)
 NORM_STOCK = bytes.fromhex("47f980000a50")
-K127_SITES = ((0x400028EA, bytes.fromhex("200153801940000c5282")),
-              (0x4000295A, bytes.fromhex("20015380194000125282")))
+FX1_TAB, FX2_H, FX1_H = 0x400D5F58, 0x4003A9DC, 0x4003ABE4   # descriptors; the page-2 encoder handlers
 STOCK_ROW = bytes([0, 1, 127, 0, 0, 0])          # page-2 slots 6..11 as stock saves a COMPRESSOR
 POKES = ((0, 2), (1, 1))                          # (track, fx): T1 FX2, T2 FX1
 
@@ -74,8 +71,9 @@ SRAM_LO, SRAM_HI = 0x10000000, 0x10100000
 
 
 def sram_over(u, rd):
-    """The SRAM bank copy's 8 Parts (0x40025770 steps them by 0x18b2 from SRAM_BANK + PART_OFF):
-    every COMPRESSOR slot whose KEY is above 8."""
+    """The SRAM bank copy's 4 Parts, each twice: the working Part (SRAM_BANK + PART_OFF + p*0x18b2)
+    and its saved copy (4 Parts further on, what RELOAD PART goes back to); 0x40025770 validates
+    both. Every COMPRESSOR slot whose KEY is above 8."""
     out = []
     for i in range(8):
         sp = SRAM_BANK + PART_OFF + i * PARTSZ
@@ -84,12 +82,13 @@ def sram_over(u, rd):
                 if rd(sp + (0 if fx == 1 else 8) + t, 1) == COMP:
                     k = rd(sp + PG2 + 30 * t + (12 if fx == 1 else 18) + 2, 1)
                     if k > 8:
-                        out.append(f"sram Part {i + 1} T{t + 1} FX{fx} KEY {k}")
+                        out.append(f"sram Part {i % 4 + 1} {'saved' if i >= 4 else 'working'} T{t + 1} FX{fx} KEY {k}")
     return out
 
 
-def defaults(rms):
-    return bytes([rms, 2, 0, 64, 0, 127])
+def turned(rms, key):
+    """a stock row after key_step's first turn: KGN 0 -> 64, KWID 0 -> 127, MON as saved"""
+    return bytes([rms, STOCK_ROW[1], key, 64, 0, 127])
 
 
 def patched_image(src, control):
@@ -101,12 +100,12 @@ def patched_image(src, control):
         if img[o:o + 2] != b"\x4e\xb9":
             sys.exit(f"{ad:#x} holds {img[o:o + 6].hex()}, neither stock nor sc_norm's jsr")
         img[o:o + 6] = NORM_STOCK
-    if control:
-        for ad, stock in K127_SITES:
-            o = ad - BASE
-            if img[o:o + 2] != b"\x4e\xb9":
-                sys.exit(f"{ad:#x} holds {img[o:o + 10].hex()}, not sc_key127's jsr")
-            img[o:o + 10] = stock
+    if control:                                       # KEY's count back to 9: stock's validator clamps
+        P = int.from_bytes(img[FX1_TAB + 4 * COMP - BASE:FX1_TAB + 4 * COMP - BASE + 4], "big")
+        o = P + 0x9A + 4 * 8 - BASE
+        if img[o:o + 4] != (128).to_bytes(4, "big"):
+            sys.exit(f"KEY's count at {P + 0x9A + 32:#x} is {img[o:o + 4].hex()}, not 128 (not a KEY RANGE build)")
+        img[o:o + 4] = (9).to_bytes(4, "big")
     out = ROOT / "out" / "sc_norm_drop" / (pathlib.Path(src).stem + ("_control" if control else "_nonorm") + ".bin")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(img)
@@ -237,13 +236,15 @@ def power_up(a, image):
                  if rd(LIVE_IDS + (0 if fx == 1 else 8) + t, 1) == COMP
                  and rd(LANE + 72 * t + (0x32 if fx == 1 else 0x38) + 2, 1) > 8]
     live_over = [x for x in live if int(x[3][4:6], 16) > 8]
-    # the SRAM copy is applied only when every Part validates with no correction; a stock KEY 127 is a
-    # correction (sc_key127), so such a copy is rejected whole and the bank comes from the card
-    took = (exits == ["EXIT -1 (rejected)"] and fixes and fixes[-1] != 0) or \
-           (exits == ["EXIT 0 (applied)"] and len(fixes) == 8 and not any(fixes))
-    print(f"B. SRAM copy {'rejected (a correction on Part @' + hex([v for w, v in trail if w.startswith('validate Part')][-1]) + ')' if exits == ['EXIT -1 (rejected)'] else exits}; "
-          f"live bank KEY above 8: {live_over or 'none'}; lane KEY above 8: {lane_over or 'none'}")
-    ok = bool(took) and not live_over and not lane_over
+    # the SRAM copy is applied only when every Part validates with no correction; with KEY RANGE a
+    # stock KEY 127 is none, so it is applied as on stock firmware, and the stock rows keep KEY 127
+    took = exits == ["EXIT 0 (applied)"] and len(fixes) == 8 and not any(fixes)
+    keyed = [x for x in live if 1 <= int(x[3][4:6], 16) <= 8]
+    stock_rows = [x for x in live if bytes.fromhex(x[3])[1:] == STOCK_ROW[1:]]
+    print(f"B. SRAM copy {exits} with {len(fixes)} validator calls, corrections {fixes}; "
+          f"live COMPRESSORs with KEY above 8 (OFF): {len(live_over)}, with KEY 1..8: {keyed or 'none'}; "
+          f"lane KEY above 8: {lane_over or 'none'}")
+    ok = bool(took) and not keyed and len(stock_rows) >= 2
     print("VERDICT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
@@ -262,7 +263,7 @@ def main(argv):
     if a.make_sram:
         return make_sram(a)
     image = patched_image(a.image, a.control)
-    print(f"image {image} ({'control: sc_norm AND sc_key127 stock' if a.control else 'sc_norm sites stock'})",
+    print(f"image {image} ({'control: KEY count 9' if a.control else 'as built, sc_norm sites stock'})",
           flush=True)
     if a.power_up:
         return power_up(a, image)
@@ -357,18 +358,21 @@ def main(argv):
         STEP["n"] = step
 
     def sweep(what):
-        """Every COMPRESSOR in the bank and the lane: KEY within 0..8."""
-        over = [(nm, rd(ad, 1)) for nm, ad in key_slots() if rd(ad, 1) > 8]
-        check(not over, f"{what}: no COMPRESSOR with KEY above 8 {over[:6] if over else ''}")
+        """Every COMPRESSOR in the bank and the lane whose KEY is a real key (1..8) was saved with one:
+        the poked slots must not be among them."""
+        poked = {f"{kind}{p + 1} T{t + 1} FX{fx}" for kind, p, _ in parts for t, fx in POKES} | \
+                {f"lane T{t + 1} FX{fx}" for t, fx in POKES}
+        keyed = [(nm, rd(ad, 1)) for nm, ad in key_slots() if nm in poked and 1 <= rd(ad, 1) <= 8]
+        check(not keyed, f"{what}: no stock row turned into a real key {keyed[:6] if keyed else ''}")
 
-    def poked_are_defaults(what, base_of, only=None):
+    def poked_are_stock(what, base_of, only=None):
         wrong = []
         for kind, p, part in parts:
             for t, fx in (only or POKES):
                 b = bytes(u.mem_read(blk(base_of(kind, p, part), t, fx), 6))
-                if b != defaults(b[0]):
+                if b != STOCK_ROW:
                     wrong.append(f"{kind}{p + 1} T{t + 1} FX{fx}={b.hex()}")
-        check(not wrong, f"{what}: poked slots = the side-chain defaults {wrong[:4] if wrong else ''}")
+        check(not wrong, f"{what}: poked slots = the stock row as saved, KEY 127 (OFF) {wrong[:4] if wrong else ''}")
 
     def main_call(fn, args=(), ms=500):
         rt.run(until=lambda x: x.pc == er.MAIN_SPIN)
@@ -403,7 +407,7 @@ def main(argv):
     rt.run(ms=500)
     bb2 = rd(DBPTR, 4)
     check(bb2 == bb, f"same bank blob after the reload ({bb2:#x})")
-    poked_are_defaults("2. project reload", lambda k, p, part: part)
+    poked_are_stock("2. project reload", lambda k, p, part: part)
     sweep("2. project reload")
 
     # ---- 3. stock's Part reload ----
@@ -413,7 +417,7 @@ def main(argv):
     arm("3")
     main_call(PART_RELOAD, args=(cp,), ms=600)
     b = bytes(u.mem_read(blk(working(cp), 0, 2), 6))
-    check(b == defaults(b[0]), f"3. Part {cp + 1} T1 FX2 after the reload = defaults ({b.hex()})")
+    check(b == STOCK_ROW, f"3. Part {cp + 1} T1 FX2 after the reload = the stock row ({b.hex()})")
     sweep("3. Part reload")
 
     # ---- 4. the transport ----
@@ -425,8 +429,7 @@ def main(argv):
     lb = bytes(u.mem_read(lane_blk(0, 2), 6))
     live = rd(LIVE_IDS + 8, 1)
     print(f"   lane T1 FX2 id {live:#x} bytes {lb.hex()}", flush=True)
-    if live == COMP:
-        check(lb[2] <= 8, f"4. the lane's T1 FX2 KEY in range while playing ({lb[2]})")
+    check(live == COMP and lb[1:] == STOCK_ROW[1:], f"4. the lane's T1 FX2 = the stock row while playing, KEY 127 ({lb.hex()})")
     key(STOP, 1); key(STOP, 0); rt.run(ms=300)
     sweep("4. transport")
 
@@ -439,13 +442,51 @@ def main(argv):
         key(BANK, 1); key(0x10, 1); rt.run(ms=4500); key(0x10, 0); key(BANK, 0)
         rt.run(ms=500)
         b = bytes(u.mem_read(blk(working(cp), 0, 2), 6))
-        check(b == defaults(b[0]), f"5. T1 FX2 from the card = defaults ({b.hex()}; 0003050a141e = the reload did not run)")
+        check(b == STOCK_ROW, f"5. T1 FX2 from the card = the stock row ({b.hex()}; 0003050a141e = the reload did not run)")
         sweep("5. [BANK] + [TRACK 1]")
 
     # the battery-SRAM bank copy after this load from a card with stock rows (stock fills it with a
     # block copy, 0x40020898, during the load): what a power-up would find, written by this firmware
     over = sram_over(u, rd)
-    check(not over, f"the SRAM bank copy this load wrote holds no COMPRESSOR KEY above 8 {over[:4] if over else ''}")
+    check(len(over) == 2 * len(POKES) * 4, f"6. the SRAM bank copy holds the stock rows as saved, KEY 127 "
+                                           f"({len(over)} of {2 * len(POKES) * 4})")
+
+    # ---- 7. turning KEY: the real page-2 encoder handlers and the real step tally ----
+    print("7. turn KEY on T1 FX2 and T2 FX1 (the stock rows) ...", flush=True)
+    cp = rd(CUR_PART, 1)
+    arm("7")
+    sram_blk = lambda t, fx: blk(working(cp), t, fx) - bb + SRAM_BANK
+
+    def turn(t, fx, delta):
+        wr(0x80000000, [t])                               # the edited track
+        main_call(FX2_H if fx == 2 else FX1_H, args=(2, delta & 0xFFFFFFFF), ms=200)
+        return [bytes(u.mem_read(x, 6)) for x in (blk(working(cp), t, fx), sram_blk(t, fx), lane_blk(t, fx))]
+    ct0 = rd(0x80000000, 1)
+    for t, fx in POKES:
+        for b0 in (blk(working(cp), t, fx), sram_blk(t, fx), lane_blk(t, fx)):
+            wr(b0, STOCK_ROW)
+        got = turn(t, fx, 1)
+        check(all(x == turned(0, 1) for x in got),
+              f"7. T{t + 1} FX{fx} +1 from the stock row: KEY T1, KGN 64, KWID OFF in Part / SRAM / lane "
+              f"({[x.hex() for x in got]})")
+        wr(blk(working(cp), t, fx) + 3, [40])             # a hand-set KGN is kept from here on
+        got = turn(t, fx, 1)
+        check(got[0] == bytes([0, 1, 2, 40, 0, 127]), f"7. T{t + 1} FX{fx} +1 again: KEY T2, KGN as set ({got[0].hex()})")
+        got = turn(t, fx, -5)
+        check(got[0][2] == 0, f"7. T{t + 1} FX{fx} -5: KEY OFF, not below ({got[0].hex()})")
+        got = turn(t, fx, 30)
+        check(got[0][2] == 8, f"7. T{t + 1} FX{fx} +30: KEY T8, not above ({got[0].hex()})")
+        got = turn(t, fx, -7)
+        check(got[0][2] == 1, f"7. T{t + 1} FX{fx} -7: KEY T1 ({got[0].hex()})")
+    wr(0x80000000, [ct0])
+    want = {(t, fx): bytes(u.mem_read(blk(working(cp), t, fx), 6)) for t, fx in POKES}
+    main_call(SAVE_PROJECT, ms=a.save_ms)
+    for t, fx in POKES:
+        wr(blk(working(cp), t, fx), [0, 3, 5, 10, 20, 30])
+    rt.load_project_live("OCTABAM", staged, run_ms=6000)
+    rt.run(ms=500)
+    got = {k: bytes(u.mem_read(blk(working(cp), *k), 6)) for k in POKES}
+    check(got == want, f"7. SAVE PROJECT + reload keeps the turned rows ({ {f'T{t + 1} FX{fx}': v.hex() for (t, fx), v in got.items()} })")
 
     for (t, fx), (c0, st, pc0, kv) in open_.items():
         windows.append((st, f"lane T{t + 1} FX{fx}", hex(pc0), kv, None, "still open"))
@@ -461,7 +502,8 @@ def main(argv):
           f"KEY above 8 (step, slot, opened at pc, KEY, instructions, closed at pc): {other[:12] if other else 'none'}"
           f"{f'  (known: Part apply writes page 2 before the FX id: {known[:4]})' if known else ''}"
           f"{f'  (step 1, our own stock pokes before SAVE: {len(windows) - len(real)}, expected)' if len(windows) > len(real) else ''}")
-    check(not other, "the lane never held COMPRESSOR's id with KEY above 8 outside Part apply's known window")
+    # KEY RANGE: a KEY above 8 under COMPRESSOR's id plays OFF, so these windows are reported, not judged
+    print(f"   (lane windows with KEY above 8 under COMPRESSOR's id, all OFF on the DSP: {len(real)})")
     top = sorted(seen_pcs.items(), key=lambda kv: -kv[1])[:16]
     print("writers of page 2 / the lane seen (pc: count):", ", ".join(f"{pc:#x}:{n}" for pc, n in top))
     print("VERDICT:", "PASS" if not fails else f"FAIL ({len(fails)})")
