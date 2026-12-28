@@ -43015,3 +43015,13 @@ hardware round together with the sc_norm drop (2026-12-27, above; neither was fl
   b0fe3937… (mainos 5e3821d1…, CAVE 148 B left); V1.9C .bin fd30c43b… (mainos a4803823…); V1.9BC .bin 12e27708…
   (mainos ed22a934…); octabam BUILD 86 (out/OB_SCKR2) .bin fff1467c…, syx 3d53b91c…. Commits 0408de1, 7073c24, 557fa04
   (local, unpushed).
+
+Later 2026-12-28: #3216 reply POSTED as Zac Kyoti (issuecomment-8159969774; KEY RANGE recommended, both
+routes, base PRs offered). Rebased onto dca2659 (VARISPEED round FINAL; `ui_switch` now in the DRAM payload
+whenever VARISPEED is in): KYOTI rebuilt, still WIP, not flashed. V1.9 `.bin` 2ab12434… (mainos cf4d296b…),
+V1.9C b6994878… (mainos 817f52a2…), V1.9BC 2c79a0a1… (mainos 54634642…); sw9_widget at 0x40aa46bc (BC). The
+standalone rebuilds identical (b5986fa8…); octabam BUILD 86 unaffected. Re-checked on all three (the DRAM
+runtime depacked from each image's OCTAGKA3 blob and mapped with --runtime): emu_sc_keyrange 46 ok / 0 FAIL,
+emu_sc_mutekey ALL GOOD, emu_mm_chains ALL PASS, diag_sc_norm_drop PASS (21/19/19 ok), power-up V1.9BC PASS
+(8 zero-correction calls, applied). BP V1.9BC checks: COMPRESSOR identical to the pre-rebase run; PHASER /
+CHORUS / DARK last-column jitter only, PLATE the known line.
