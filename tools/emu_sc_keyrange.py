@@ -33,6 +33,7 @@ STOCK = ROOT / "out/raw/section_3_MAIN_OS.bin"
 BASE, PART, SP, STOP = 0x40000400, 0x41000000, 0x47008000, 0x40000100
 COMP, SPRING = 0x18, 0x15
 FX1_TAB, FX2_TAB = 0x400d5f58, 0x400d5fdc
+NONE_PAGE = 0x400d4618                                # stock's page for every unused FX id
 SPRINTF, SW5, SW_TAB, TALLY = 0x40013a08, 0x40047254, 0x400bde2a, 0x4003249c
 DBPTR, SRAM_BANK, CUR_TRACK = 0x46c82456, 0x1001614e, 0x80000000
 BLOB = 0x42000000                                     # a bank blob of our own (0x9b340 B)
@@ -122,6 +123,16 @@ def main():
     for t, s, inp, exp, what in cases:
         got = list(out[block(t, s):block(t, s) + 6])
         check('validator T%d FX%d %s' % (t + 1, s + 1, what), got == exp, 'got %s, want %s' % (got, exp))
+    def stock_slot8(tab, fx):
+        """this image's descriptor for FX id fx: slot 8's min and count as stock's"""
+        sw = lambda a: struct.unpack('>I', stock[a - BASE:a - BASE + 4])[0]
+        mine, theirs = r32(u, tab + 4 * fx), sw(tab + 4 * fx)
+        if theirs == NONE_PAGE or not (0x40000400 <= theirs < 0x40000400 + len(stock)):
+            return False                               # no effect on stock: another module may own the id
+        try:
+            return all(r32(u, mine + f + 32) == sw(theirs + f + 32) for f in (0x6a, 0x9a))
+        except Exception:
+            return False
     rnd = random.Random(128); n = 0; bad = []
     for rep in range(40):
         part = bytearray(0x18b2)
@@ -134,21 +145,38 @@ def main():
         a, b = validate(img, part), validate(stock, part)
         for t in range(8):
             for s in range(2):
+                fx = part[8 * s + t]
+                tab = FX1_TAB if s == 0 else FX2_TAB
+                if fx != COMP and not stock_slot8(tab, fx):
+                    continue                           # an effect whose slot 8 this image redefines
                 n += 1
                 if a[block(t, s) + 2] != b[block(t, s) + 2]:
                     bad.append((part[8 * s + t], t + 1, s + 1, a[block(t, s) + 2], b[block(t, s) + 2]))
-    check(f'validator: the KEY-slot byte as stock\'s validator leaves it, every effect, {n} slots', not bad, str(bad[:4]))
+    check(f'validator: the KEY-slot byte as stock\'s validator leaves it, COMPRESSOR and every effect with stock\'s '
+          f'descriptor, {n} slots', not bad, str(bad[:4]))
 
     # ---- 3. key_fmt ----
     BUF = 0x47000100
-    wrong = []
-    for v in range(256):
-        u.mem_write(BUF, bytes(16)); call(u, key_fmt, (BUF, v))
-        got = bytes(u.mem_read(BUF, 16)).split(b'\0')[0].decode()
-        want = f'T{v}' if 1 <= v <= 8 else 'OFF'
-        if got != want:
-            wrong.append((v, got))
-    check('key_fmt: OFF, T1..T8, then OFF for 9..255', not wrong, str(wrong[:6]))
+
+    def fmt_all(fn):
+        out = []
+        for v in range(256):
+            u.mem_write(BUF, bytes(16)); call(u, fn, (BUF, v))
+            out.append(bytes(u.mem_read(BUF, 16)).split(b'\0')[0].decode())
+        return out
+    texts, what = fmt_all(key_fmt), 'key_fmt'
+    if len(set(texts)) == 1:                           # a wrapper (octabam's demand loader prints a
+        code = bytes(u.mem_read(key_fmt, 0x40))        # placeholder while the effect is not loaded):
+        for i in range(0, 0x3a, 2):                    # test the formatter it jumps to
+            if code[i:i + 2] == b'\x4e\xf9':
+                tgt = struct.unpack('>I', code[i + 2:i + 6])[0]
+                if tgt != SPRINTF:
+                    print(f'  (the descriptor\'s formatter {key_fmt:#x} prints {texts[0]!r} for every value: a wrapper; '
+                          f'testing its target {tgt:#x})')
+                    texts, what = fmt_all(tgt), f'key_fmt behind the wrapper {key_fmt:#x}'
+                    break
+    wrong = [(v, t) for v, t in enumerate(texts) if t != (f'T{v}' if 1 <= v <= 8 else 'OFF')]
+    check(f'{what}: OFF, T1..T8, then OFF for 9..255', not wrong, str(wrong[:6]))
 
     # ---- 4. sw9_widget ----
     stock_tab = [r32(u, SW_TAB + 4 * i) for i in range(8)]

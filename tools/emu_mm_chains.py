@@ -21,7 +21,7 @@ record in both ping-pong halves (0 = OTFX's dry cut), and counts FUN_40008f84 no
      and no trig of the chain drops; KEY on T6 does the same; KEY off: the 0.2.5 rule again.
   D  (SC_KEY images) KEY 0 and KEY above 8 (SIDE-CHAIN's KEY RANGE: OFF) key no track.
 
-    python3 tools/emu_mm_chains.py [--image out/mainos_mute_modes.bin] [--elf out/patch_softmute_dt.elf]
+    python3 tools/emu_mm_chains.py [--image out/mainos_mute_modes.bin] [--elf out/patch_softmute_dt.elf | --map out/KYOTI/kyoti_v1.9_map.json]
 """
 import argparse, os, pathlib, struct, subprocess, sys
 sys.stdout.reconfigure(line_buffering=True)
@@ -52,13 +52,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--image", default=str(ROOT / "out" / "mainos_mute_modes.bin"))
     ap.add_argument("--elf", default=str(ROOT / "out" / "patch_softmute_dt.elf"))
+    ap.add_argument("--map", help="a KYOTI image's _map.json: patch_softmute_dt's symbols from it, not --elf")
     ap.add_argument("--comp", default="1:1", help="case C: the COMPRESSOR's track:FX slot (1-based), e.g. 4:1,7:2")
     a = ap.parse_args()
     image = pathlib.Path(a.image)
     image = image if image.is_absolute() else ROOT / image
-    syms = {f[2]: int(f[0], 16) for f in (l.split() for l in subprocess.run(
-        ["m68k-elf-nm", a.elf if os.path.isabs(a.elf) else str(ROOT / a.elf)],
-        capture_output=True, text=True).stdout.splitlines()) if len(f) == 3}
+    if a.map:
+        import json
+        mp = pathlib.Path(a.map)
+        syms = {k: int(v, 16) for k, v in json.loads((mp if mp.is_absolute() else ROOT / mp).read_text())
+                ["symbols"]["patch_softmute_dt"].items()}
+    else:
+        syms = {f[2]: int(f[0], 16) for f in (l.split() for l in subprocess.run(
+            ["m68k-elf-nm", a.elf if os.path.isabs(a.elf) else str(ROOT / a.elf)],
+            capture_output=True, text=True).stdout.splitlines()) if len(f) == 3}
     VSIL, CMASK = syms["VSIL"], syms["CMASK"]
     KEYMASK = syms.get("KEYMASK")
 

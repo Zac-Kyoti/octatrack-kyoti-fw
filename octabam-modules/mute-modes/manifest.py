@@ -75,6 +75,10 @@ placement, 0x400d6d38. 0.2.5b (the author's MKI, same day): a SIDE-CHAIN KEY any
 NEIGHBOR chain keys the whole chain (p1_key spreads KEYMASK over NMASK), so a keyed chain mutes as
 OT mutes: muting its end cut nothing before (the KEY rule handed the source back to stock). Emulator: tools/emu_mm_chains.py, tools/emu_mm_dtt_renders.py. Hardware: the author's MKI,
 KYOTI V1.8BC (this placement): every check passes; the octabam and Modwerk forms not flashed.
+SIDECHAIN_COMPRESSOR's KEY RANGE (its KEY keeps stock's 128 values, every KEY above 8 is OFF):
+p1_key takes a KEY of 1..8 only, so 0 and any KEY above 8 key no track (`bset` takes the bit number
+modulo 32, so a KEY of 33..40 used to name T1..T8). The SC_KEY unit is 1278 B, its reference KYOTI
+V1.9's placement, 0x400d6d38; the plain unit is unchanged. Emulator: tools/emu_mm_chains.py case D.
 """
 
 import dataclasses
@@ -100,8 +104,8 @@ def _sc_key_inc(modules):
 
 def _softmute_ref(modules):
     """The variant the author ratified for this selection."""
-    if SC in modules:       # tools/build_kyoti.py's placement in KYOTI V1.8 (0.2.5)
-        return (0x400d6d38, "b4484d1c0cc99eb862b290f91027cc049901178760adc41b45612eb0580226c6")
+    if SC in modules:       # tools/build_kyoti.py's placement in KYOTI V1.9 (0.2.5c + SC's KEY RANGE)
+        return (0x400d6d38, "48adfd8680054ed8682c36156ad73d3eede8da80ff8fad73b51b936129da646a")
     return (0x400d7400, "a855615e18d75b6438161eea3b0f5998d64309e13afc3dbcb68af5dce462ae37")
 
 # The PERSONALIZE pointer arrays (16 u32 each in 1.40C) and the code that names them.

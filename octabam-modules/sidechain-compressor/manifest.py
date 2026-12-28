@@ -131,10 +131,10 @@ _SAME = {"@KGNA@": f"${_sc.kgn_smooth_a():x}",
 LINKED = (
     Linked("sc_cf", os.path.join(_TOOLS, "patch_sidechain.s"),
            reference=(0x400d7000,
-                      "8509ef54027ea2ff35f5fc7fccda7989fdf65f570d73297566a03d9bcf5b09c4")),
+                      "7bf9079d081fb6f98d2b23c47ed9c6cc0d5404041d603f89a5a073d4762aacc5")),
     Linked("sc_ui", os.path.join(_TOOLS, "ui_switch.s"),
            reference=(0x400d7300,
-                      "b2c45834b780a1e8b361c1104fca7a875ad25fdcc89a578b6d13d2ec9d2d6978")),
+                      "b207104a9f61d82c633d68f4a1db204e2ff858710235929fee8df19eff336329")),
 )
 
 STORE_ID = "octabam.sidechain-compressor"
