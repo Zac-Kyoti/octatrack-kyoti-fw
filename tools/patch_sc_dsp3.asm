@@ -268,12 +268,12 @@ zz72:
 ; rewrites a stored byte any more), and so does anything else that writes a page or a record.
 ; Unsigned: the asr above sign-extends 128..255 into negatives, which carry no borrow either.
 ; One guard after the declick covers the new KEY and a key in use kept through a MON fade (cold
-; memory, or a 127 taken earlier), so the declick's own range check is gone.
-        move    #0,x0                   ; x0 is written again before it is read (dsp_asm has
-        cmp     #<$9,a                  ; no `tcc b,a`). C = a borrow: a is 0..8
-        tcc     x0,a                    ; no borrow: above 8 -> OFF
+; memory, or a 127 taken earlier), so the declick's own range check is gone. It sits after KEY 0's
+; own test, so a COMPRESSOR with KEY OFF (0) runs exactly as before; 1..8 pay the compare.
         tst     a
         beq     zz20                   ; KEY OFF -> self-detect, skip all
+        cmp     #<$9,a                  ; C = a borrow: a is 1..8
+        bcc     zz20                    ; no borrow: above 8 is OFF too
         sub     #>1,a                   ; KEY 1..8 -> absolute track 0..7, FLAT --
                                         ; @KADJ@ retired (Session 77): widening KEY
                                         ; to reach any of the 8 tracks removed the

@@ -385,7 +385,7 @@ def main(argv):
         rt.run(ms=60)
 
     arm("0")
-    sweep("0. after the project load")
+    # (no sweep here: the export's own COMPRESSORs may hold a real key -- SIDECHAIN_TEST's T1 FX2 keys T2)
 
     # ---- 1. stock COMPRESSORs on the card ----
     print("1. stock COMPRESSOR rows into every Part (working + SAVE PART), SAVE PROJECT ...", flush=True)
