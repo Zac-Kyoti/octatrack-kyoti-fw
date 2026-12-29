@@ -60,7 +60,7 @@ the mnemonic, the chip runs it), and ld's tail merge of `""` is kept as a `.set`
 ## In a remix
 
 The builder places the voice like any effect's code, so the remix gives up stock effects with room for it:
-one run of about 977 P words (974 on payload B), and 216 more for the table unless DJ EQ is given up too
+one run of about 923 P words (920 on payload B), and 216 more for the table unless DJ EQ is given up too
 (then the table goes in DJ EQ's curve bank). SPRING REV alone is not enough while DARK REV stays: octabam keeps
 DARK REV's 35-word helper inside SPRING's words, which leaves runs of 820 and 208. SPRING + PLATE REV gives
 one run of 1,414. Other DSP modules fit beside it when their memory does not meet the voice's (the ledger checks
@@ -91,7 +91,7 @@ seam), nor the bus servers.
   a steadier loudness across CUT, +3 dB into the drive, a click-free VOL crossing. What is Open303's and what
   is new: `reference/BLACKPYRAMIDS_303.md` in Zac-Kyoti/octatrack-kyoti-fw.
 - **Cost:** 281 / 297 cycles a sample (saw / square) in `host_check.py` (the 4× voice: 435 / 572). P: 924 words
-  on payload A and 921 on B. The octabam section, every branch long: 283 / 300, 977 / 974 words.
+  on payload A and 921 on B. The octabam section (one-word branches where they reach): 923 / 920 words.
 - **This section form** (14-18 Dec 2026). On the bench octabam's own assembly path writes the words ours does
   (four orgs, the table in X or P), the voice is BIT-EXACT against the integer twin on both payloads at those
   placements with no SPRING data present, and `octabam_image_check.py` finds our code, table and seam jump in

@@ -40,8 +40,9 @@ source), packed by the builder like any effect's code: a DspHook at the per-trac
 other record returns into the stock source untouched. Its X data (run 1, 216 words: the engine's X block and the
 host's words) is the section's table (bp_sect_data.PTABLE), copied once to X:$7b24 on the first signed record;
 the voice's X (X:$7b04-$7bfb) and Y ($7a5-$feb, streamed from the ColdFire record, never uploaded) are declared
-claims. Decoded, the section is the standalone's instructions, every branch long (octabam's dsp_asm has no short
-form): 977 words on payload A, 974 on B, plus the table.
+claims. Decoded, the section is the standalone's instructions, with one-word branches where they reach
+(short_branches: octabam's dsp_asm -short, the standalone's rule): 923 words on payload A, 920 on B, plus the
+table.
 
 ONE PER CORE, ON EVERY PATH (2026-11-17/18). Two BLKPYRAMD tracks on one DSP core are always refused, with
 the toast ONE 303 PER CORE!: the machine chooser and SRC SETUP (MACHINES' admit question); TRACK PASTE (the wrapper 0x4002b988, refused
@@ -52,7 +53,7 @@ core that has one). A UI-task net at the loop's tail (0x40062d1c; idle pass 54 i
 else that gets there (a project or bank load, an undo): the previous holder, else the lowest track, keeps it,
 the others go back to FLEX with their pre-303 settings.
 
-A REMIX WITH THIS MODULE gives up enough stock effects for one run of about 977 words (P), plus the table's
+A REMIX WITH THIS MODULE gives up enough stock effects for one run of about 923 words (P), plus the table's
 216 when DJ EQ stays: SPRING REV alone is not enough while DARK REV stays (its kept helper cuts SPRING's words
 into 820 + 208); SPRING + PLATE REV is (1,414). Not beside ANALOG BD or OCTA303 SEAM (the same source seam), nor
 a module claiming the voice's X or Y (the bus servers; SIDECHAIN_COMPRESSOR
@@ -158,6 +159,7 @@ MODULE = Module(
         payloads=frozenset({"A", "B"}),
         ptable=tuple(_D.PTABLE),
         subst=_D.SUBST,
+        short_branches=True,
         hooks=(DspHook({"A": 0x39C, "B": 0x1A2}, (0x567000, 0x00020E), "sg_entry",
                        "the per-track source seam: a signed BLKPYRAMD record renders the voice into X:0 and "
                        "continues after the source"),),
