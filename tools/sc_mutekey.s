@@ -10,7 +10,10 @@
 |     `mk_word reg` (remix.brain.read_macro: one load from BRAIN's value table when the setting
 |     is live, else the remix's constant, BRAIN.md section 5). Sam, PR #8, 2026-12-10: octabam
 |     owns the word.
-|  Only exactly 1 stops the key (KYOTI: DUCKS empty; octabam: MUTE STOPS on).
+|  Only exactly 1 stops the key (KYOTI: INACTIVE; octabam: MUTE STOPS on).
+|  A COMPRESSOR with MON ON (only 3) is left alone (the author, 2026-12-28): MON plays the key in
+|  place of the track, so no ducking is heard while it is on, and MON keeps the muted key audible.
+|  Back to MON OFF, the next frame zeroes KGN again.
 | =====================================================================
     .ifdef SC_MUTEKEY_UNIT
     .include "remix.inc"
@@ -36,7 +39,7 @@ sc_mutekey:
     moveq   #1,%d0
     cmp.l   SCKEY_MODE,%d0
     .endif
-    bne.s   mk_out                      | DUCKS ticked: stock
+    bne.w   mk_out                      | ACTIVE: stock
     move.l  MUTE_STATE,%d1
     move.l  %d1,%d2
     andi.l  #0xff,%d2                   | d2 = solo bits
@@ -66,6 +69,9 @@ mk_loop:
     bhi.s   mk_fx2                      | OFF (now -1) or out of range
     btst    %d0,%d1
     beq.s   mk_fx2
+    move.b  (37,%a0),%d0                | its MON
+    cmpi.b  #3,%d0
+    beq.s   mk_fx2                      | MON ON (only 3): the key stays audible in MON
     move.b  #0x80,(39,%a0)              | KGN byte: the zero word
 mk_fx2:
     move.b  (57,%a0),%d0                | FX2 id
@@ -77,6 +83,9 @@ mk_fx2:
     cmp.l   %d2,%d0
     bhi.s   mk_next
     btst    %d0,%d1
+    beq.s   mk_next
+    move.b  (49,%a0),%d0
+    cmpi.b  #3,%d0
     beq.s   mk_next
     move.b  #0x80,(51,%a0)
 mk_next:

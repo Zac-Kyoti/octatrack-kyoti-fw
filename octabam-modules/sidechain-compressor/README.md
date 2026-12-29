@@ -112,15 +112,16 @@ older MON of 0 or 1 reads and plays OFF.
 | setting | what it does |
 |---|---|
 | `MUTE STOPS` off (default) | stock: a muted KEY track keeps driving the compression (the key is tapped before the mute) |
-| `MUTE STOPS` on | a KEY track that is muted, or cut by another track's solo, stops the ducking: its key fades out (−40 dB in about 25 ms) and comes back when the track plays again. A soloed track keeps keying even while muted, as stock keeps it audible |
+| `MUTE STOPS` on | a KEY track that is muted, or cut by another track's solo, stops the ducking: its key fades out (−40 dB in about 25 ms) and comes back when the track plays again. A soloed track keeps keying even while muted, as stock keeps it audible. With `MON` ON you still hear the muted key; the ducking stops again when `MON` goes OFF |
 
 `sc_mk` (`tools/sc_mutekey.s`, a DRAM unit) runs once a frame from a `jmp` at `0x4000d0e4`, after
 the frame builder's voice-record writer. With the setting on it writes KGN = `0x80` into that
-frame's voice record for each COMPRESSOR slot keyed from a silenced track; the DSP's KEY GAIN
+frame's voice record for each COMPRESSOR slot keyed from a silenced track, unless that slot's
+`MON` is ON (MON plays the key in place of the track, so it stays audible); the DSP's KEY GAIN
 index then reads the zero word after the 16 gains. The Part, the lane and the page keep the
 real KGN. The setting is read through BRAIN when the remix carries it (BRAIN > SETTINGS, live),
 else it is the remix's value. KYOTI assembles the same source with a PERSONALIZE row,
-`MUTED SC KEY DUCKS` (ticked = MUTE STOPS off).
+`MUTED SC KEY` (`ACTIVE` = MUTE STOPS off, `INACTIVE` = on).
 A COMPRESSOR saved before 22 Oct 2026: see "Changed on 22 Oct 2026" above.
 
 ## Placement in octabam (PLACE)

@@ -54,16 +54,16 @@ def rec(ping, t):
 
 
 def frame(mode, mute=0, solo=0, ping=0, slots=(), regs=None):
-    """slots: (track, fx 1|2, fx id, key, kgn). Returns (KGN bytes per slot, the record area of both
+    """slots: (track, fx 1|2, fx id, key, kgn[, mon]); mon defaults to 2 (OFF). Returns (KGN bytes per slot, the record area of both
     pings before/after, registers, writer calls, sp)."""
     uc = machine()
     uc.mem_write(MODE, struct.pack(">I", mode & 0xffffffff))
     uc.mem_write(MUTE_STATE, struct.pack(">I", (mute << 8) | solo))
     uc.mem_write(PING, struct.pack(">I", ping))
-    for t, fx, fid, key, kgn in slots:
+    for t, fx, fid, key, kgn, *mon in slots:
         r = rec(ping, t)
         uc.mem_write(r + (55 if fx == 1 else 57), bytes([fid]))
-        uc.mem_write(r + (38 if fx == 1 else 50), bytes([key, kgn]))
+        uc.mem_write(r + (37 if fx == 1 else 49), bytes([mon[0] if mon else 2, key, kgn]))
     before = bytes(uc.mem_read(RECORDS, 0x400))
     regs = regs or {UC_M68K_REG_D0: 0x11111111, UC_M68K_REG_D1: 0x22222222, UC_M68K_REG_D2: 0x33333333,
                     UC_M68K_REG_D3: 0x44444444, UC_M68K_REG_D4: 0x55555555, UC_M68K_REG_A0: 0x66666666,
@@ -128,6 +128,22 @@ r = frame(1, mute=0b1, slots=((1, 2, COMP, 1, 0x7f),))
 check("KGN 127 -> exactly 0x80 (written, not OR'd)", r["kgn"] == [0x80], r["kgn"])
 r = frame(1, mute=0b10000000, slots=((0, 1, COMP, 8, 5), (7, 2, COMP, 8, 6)))
 check("T8 muted: KEY T8 on T1 FX1 and on T8 FX2 (the master) -> 0x80", r["kgn"] == [0x80, 0x80], r["kgn"])
+# MON ON (only 3) keeps the muted key audible in MON: its slot is skipped (the author, 2026-12-28)
+r = frame(1, mute=0b1, slots=((1, 2, COMP, 1, 64, 3), (2, 1, COMP, 1, 100, 3)))
+check("INACTIVE, T1 muted, MON ON on FX2 and FX1: both KGN kept (MON plays the key)",
+      r["after"] == r["before"], r["kgn"])
+r = frame(1, mute=0b1, slots=((1, 2, COMP, 1, 64, 3), (2, 1, COMP, 1, 100, 2), (3, 2, COMP, 1, 50, 2),
+                              (4, 1, COMP, 1, 70, 3)))
+check("INACTIVE, T1 muted, mixed MON: only the MON OFF slots -> 0x80", r["kgn"] == [64, 0x80, 0x80, 70], r["kgn"])
+diff = [i for i in range(0x400) if r["after"][i] != r["before"][i]]
+check("... and only their KGN bytes change", diff == [rec(0, 2) - RECORDS + 39, rec(0, 3) - RECORDS + 51], diff)
+for mon in (0, 1, 2, 4, 0x83, 0xff):
+    r = frame(1, mute=0b1, slots=((1, 2, COMP, 1, 64, mon), (2, 1, COMP, 1, 100, mon)))
+    check(f"INACTIVE, T1 muted, MON byte {mon:#x} (not 3 = OFF): both -> 0x80", r["kgn"] == [0x80, 0x80], r["kgn"])
+r = frame(1, solo=0b100, slots=((1, 2, COMP, 1, 64, 3), (2, 1, COMP, 1, 100, 2)))
+check("INACTIVE, T1 cut by T3's solo: MON ON slot kept, MON OFF slot 0x80", r["kgn"] == [64, 0x80], r["kgn"])
+r = frame(0, mute=0b1, slots=((1, 2, COMP, 1, 64, 2),))
+check("ACTIVE, MON OFF: untouched (as before)", r["after"] == r["before"])
 for mode in (2, 0xff, 0xffffffff, 0x100):
     r = frame(mode, mute=0b1, slots=S)
     check(f"setting {mode:#x} (not exactly 1) = ACTIVE: untouched", r["after"] == r["before"])
@@ -184,6 +200,8 @@ print("\ninstructions (Unicorn count, one call):")
 for mode, mute in ((0, 0b1), (1, 0), (1, 0b1)):
     r = frame(mode, mute=mute, slots=S)
     print(f"  sc_mutekey, {'INACTIVE' if mode == 1 else 'ACTIVE  '} mute {mute:#04x}: {r['n']}")
+r = frame(1, mute=0b1, slots=((1, 2, COMP, 1, 64, 3), (2, 1, COMP, 3, 100)))
+print(f"  sc_mutekey, INACTIVE mute 0x01, the T1-keyed slot MON ON: {r['n']}")
 
 print("\nALL GOOD" if not bad else f"\nFAIL -- {bad}")
 sys.exit(1 if bad else 0)

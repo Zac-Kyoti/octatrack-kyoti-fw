@@ -391,12 +391,14 @@ key_list_fix:
 |  scdet's KEY GAIN index lands on the one zero word after the 16 gains (sc_tables.
 |  key_gain_table), and the applied gain glides to 0 (-40 dB in ~23 ms, 0 in ~49 ms). Only the
 |  record is touched, so the page, the Part and the lane keep the real KGN, and the next
-|  frame's copy brings it back. MUTE MODES reads only the record's KEY byte (+38 / +50), never
+|  frame's copy brings it back. A COMPRESSOR with MON ON (only 3) is skipped (2026-12-28): MON
+|  plays the key in place of the track, so it stays audible there and no ducking is heard.
+|  MUTE MODES reads only the record's KEY byte (+38 / +50), never
 |  KGN, so its behaviour does not change. The record walk is Sam's (sambanks, octabam#1389
 |  scmutekey.s); here the setting is this module's and the byte is written, not OR'd.
 |
 |  Voice record of track t: 0x80000110 + ping*0x200 + t*64 (ping 0x800000e0, as 0x40004bd4
-|  computes it); FX1 id +55, FX2 id +57; FX1's KEY +38, KGN +39; FX2's +50, +51.
+|  computes it); FX1 id +55, FX2 id +57; FX1's MON +37, KEY +38, KGN +39; FX2's +49, +50, +51.
 |  MUTE_STATE 0x80000008: bits 0..7 solo, 8..15 mute.
 |
 |  SETTING: the long at `sc_mutekey_word`, which the host binds (Sam, PR #8, 2026-12-09):
