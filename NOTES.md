@@ -43025,3 +43025,15 @@ runtime depacked from each image's OCTAGKA3 blob and mapped with --runtime): emu
 emu_sc_mutekey ALL GOOD, emu_mm_chains ALL PASS, diag_sc_norm_drop PASS (21/19/19 ok), power-up V1.9BC PASS
 (8 zero-correction calls, applied). BP V1.9BC checks: COMPRESSOR identical to the pre-rebase run; PHASER /
 CHORUS / DARK last-column jitter only, PLATE the known line.
+
+Later 2026-12-28: MUTED SC KEY keeps MON audible. The author (MKI, after V1.9BC 2c79a0a1… and BUILD 86 passed every
+KEY RANGE step): with INACTIVE / MUTE STOPS on, MON on a COMPRESSOR keyed from a muted track was silent, because
+sc_mutekey's KGN 0x80 zeroes the same gained key that MON plays. tools/sc_mutekey.s now skips a slot whose MON byte
+(voice record +37 / +49 = lane 0x80000842+1 / 0x80000848+1, from stock's copy loop 0x4000cb2a) is 3: MON replaces
+the track with the key, so no ducking is heard while it is on. MON OFF -> the next frame zeroes KGN again (the
+glide-to-0 can leave up to ~25 ms of ducking). No DSP change. +22 B (exit branch .w), 115 vs 112 instructions with a
+muted keyed slot. Commits deadebb, 6b2c39e (READMEs). WIP images, NOT flashed: V1.9 097e5881…, V1.9C f33f307d…,
+V1.9BC 5f2ca96b…; octabam BUILD 87 out/OB_SCMK 1ea316a9… (submodules at 6b2c39e). Checks: emu_sc_mutekey ALL GOOD
+on all three (FINAL V1.9BC fails the 5 new MON cases), emu_sc_keyrange ALL GOOD (3 KYOTI + BUILD 87 + test remix),
+emu_mm_chains ALL PASS, emu_sc_mon_cf ALL GOOD (28, BC), diag_sc_norm_drop PASS (19) + power-up PASS (BC), octabam
+verify_sc_mute_key PASS.
