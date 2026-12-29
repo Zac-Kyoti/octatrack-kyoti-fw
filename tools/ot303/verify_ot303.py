@@ -295,7 +295,13 @@ def main():
             ('park', 'return'): (SETUP + DOWN(6) + YES + SETUP + WAVE2 + key(0x32) + SETUP + UP(5) + YES + SETUP + DOWN(6) + YES,),
             ('park', 'pokes'): (SETUP + UP(4) + YES + SETUP + DOWN(4) + YES, custom_pokes()),
             ('park', 'edit'): (SETUP + DOWN(6) + WAVE2 + key(0x32),)}
-    for core in (1, 0):
+    # OT303_UI_ONLY=1: the machine list / SRC SETUP jobs alone (ui, park) -- e.g. on an octabam image whose MACHINES
+    # holds those sites (OT303_MC_CLIENT=1: the BLKPYRAMD there is a MACHINES client, tools/ot303/verify_mc_client.py)
+    UI_ONLY = os.environ.get('OT303_UI_ONLY') == '1'
+    MC = os.environ.get('OT303_MC_CLIENT') == '1'
+    if UI_ONLY:
+        jobs = {k: v for k, v in jobs.items() if k[0] in ('ui', 'park')}
+    for core in () if UI_ONLY else (1, 0):
         jobs[('src-stock', core)] = (STOCK, core, SRC[core])
         jobs[('src-inert', core)] = (IMAGE, core, SRC[core], (), None, None, None, counters)
         jobs[('src-seq', core)] = (IMAGE, core, SRC[core], ot303_pokes((1, 5)) + line_pokes((5,)) + line_pokes((1,), LINE2, LOCKS2, CONDS2), None, None,
@@ -311,16 +317,18 @@ def main():
         res = {k: f.result() for k, f in fut.items()}
     ok = True
     # ---- the DRAM runtime
-    p, hits, pcs, got, blob, lo = res[('dram', '')]
-    data0 = next(int(l.split()[3], 16) for l in subprocess.run(['m68k-elf-objdump', '-h', ELF], capture_output=True, text=True,
-                 check=True).stdout.splitlines() if len(l.split()) > 3 and l.split()[1] == '.data')   # the runtime's own state
-    # OT303_LOADER_WRITERS: PCs a loader's helpers write the reserve from (an octabam image's loader
-    # clears the reserve with stock's zero fill 0x40020984, its store at 0x400209a4, then depacks)
-    allowed = {int(a, 0) for a in os.environ.get('OT303_LOADER_WRITERS', '').split(',') if a}
-    outside = sorted({hex(x) for x in pcs if not lo <= x < lo + len(blob) and x not in allowed})
-    print(f'dram: loader hits {hits}; {len(pcs)} writes into the reserve, writers outside the runtime {outside}; '
-          f'code + constants equal after the run: {got[:data0 - lo] == blob[:data0 - lo]}')
-    ok &= p.returncode == 0 and len(hits) == 1 and not outside and len(got) == len(blob) and got[:data0 - lo] == blob[:data0 - lo]
+    p, hits, pcs, got, blob, lo = res[('dram', '')] if ('dram', '') in res else (None,) * 6
+    if p is not None:
+        data0 = next(int(l.split()[3], 16) for l in subprocess.run(['m68k-elf-objdump', '-h', ELF], capture_output=True, text=True,
+                     check=True).stdout.splitlines() if len(l.split()) > 3 and l.split()[1] == '.data')   # the runtime's own state
+        # OT303_LOADER_WRITERS: PCs a loader's helpers write the reserve from (an octabam image's loader
+        # clears the reserve with stock's zero fill 0x40020984, its store at 0x400209a4, then depacks)
+        allowed = {int(a, 0) for a in os.environ.get('OT303_LOADER_WRITERS', '').split(',') if a}
+        outside = sorted({hex(x) for x in pcs if not lo <= x < lo + len(blob) and x not in allowed})
+        print(f'dram: loader hits {hits}; {len(pcs)} writes into the reserve, writers outside the runtime {outside}; '
+              f'code + constants equal after the run: {got[:data0 - lo] == blob[:data0 - lo]}')
+        ok &= p.returncode == 0 and len(hits) == 1 and not outside and len(got) == len(blob) and got[:data0 - lo] == blob[:data0 - lo]
+
     # ---- ui
     for name, t, want in (('T2', 1, True), ('T3', 2, False), ('T6', 5, True)):  # ('back', 'stock': below)
         p, got = res[('ui', name)]
@@ -370,6 +378,12 @@ def main():
             good = b[0x22 + t] == typ and sig == (typ == 1) and knobs_of(b) == kn and (nbw is None or parked_of(b) == nbw)
             if c == 'part' and name in ('away', 'edit'):     # nothing else of the Part moved
                 good &= all(b[i] == stock_part[i] for i in range(6322) if i not in nb)
+            if MC and name == 'edit':
+                # MACHINES' SETUP editor writes a client's row into its base's (FLEX's) bytes, not the parked ones:
+                # reported, not judged (docs/specs/MACHINES.md "The list and SRC SETUP")
+                print(f'park {name:6} {c:6}: type {b[0x22 + t]} {"OT-303" if sig else "-"} knobs {list(knobs_of(b))} '
+                      f'NEIGHBOR {list(parked_of(b))}: MACHINES\' editor (FLEX\'s bytes), not judged')
+                continue
             print(f'park {name:6} {c:6}: type {b[0x22 + t]} {"OT-303" if sig else "-"} knobs {list(knobs_of(b))} '
                   f'NEIGHBOR {list(parked_of(b))}: {"as wanted" if good else "WRONG"}')
             ok &= good
@@ -380,6 +394,8 @@ def main():
         ok &= v[1] == 0 and bool(v[0])
     if not ok:
         print('FAILED'); return 1
+    if UI_ONLY:
+        print('ALL GOOD (the machine list and SRC SETUP jobs alone)'); return 0
 
     def by_track(v):
         return [v[-24:][i::4] for i in range(4)]
