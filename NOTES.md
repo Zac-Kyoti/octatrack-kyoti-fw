@@ -43058,3 +43058,22 @@ promote. All builds containing SC will need the new final." Rebased on a2e8705.
 - Docs: README SC entry (stock row's page 2 until the first KEY turn; MON with a muted key), FLASHING §4, START_HERE §6
   (replaces the sc_key127 item), octabam SC README sizes (695 w, sc_cf 622 B, sc_ui 624 B).
 - Next: octabam pin PR (sidechain-compressor + mute-modes); Modwerk 0.2.4 after Jannik picks the route (#3216).
+
+## 2026-12-28 (`bp-mc`, BLACKPYRAMIDS_303) — the octabam form as a MACHINES client (backlog item 27, octabam #1492 part B)
+
+The author (via kyoti-m4-a5's hand-off): BP's MACHINES-client PR, stacked on sambanks/octabam#1618 (MACHINES' admit +
+change hooks) and #1487 (the section form). Done locally; nothing pushed.
+- Our side (21dce15, de5013b): `OT303_MC_CLIENT` in machine.s / control.c leaves MACHINES' 17 detours + 7 pokes out
+  and answers bp_mc_page / keep / admit / change; ot_type reads `bp_mc_row` (weak: linked alone, row 5). MACHINES
+  signs ('O','T',1) BEFORE the change hook enters, over the parked mark + PTCH + CUT: bp_admit (always first in that
+  commit) keeps those 3 bytes of both copies; bp_enter puts them back before reading the parked knobs.
+  octabam_module.py proves the switch-less sources = the standalone runtime (3a63aeb8) and writes the client form
+  (2d5d448d, 55,432 B, 5407 = 54455). Standalone rebuilt at its pin (a25b05cc).
+- octabam (clone bp-opt/out/octabam-bpmc, branch blackpyramids-303-machines-client 2508297d on 945c3b44 + 783f48e7):
+  CLIENTS entry, conflict dropped, remixes + MACHINES, docs. MACHINES' editor skipped SETUP field 0 for every
+  no-slot client (meant for ANALOG BD's hidden knob): now by the published page's value count (BP WAVE, WAVE VIBR
+  editable; AB unchanged); gate + AB fixture publish the page.
+- Gates: machines/verify.py 61 PASS (machines and BP remixes), verify_hooks hooks-chrom-bp 130, verify_analog_bassdrum_cf
+  8, octabam_image_check bp-section-fx ALL GOOD, selftest, lint, docs 0 problems; all 5 BP remixes build.
+  tools/ot303/verify_mc_client.py (verify_ot303 ui + park jobs, OT303_UI_ONLY) on test/blackpyramids-303: ALL GOOD
+  (park edit reported only: MACHINES' editor writes FLEX's bytes on another machine's track -- backlog 27 "Open").

@@ -112,6 +112,16 @@ not (the lite voice's cycle savings; an oscillator restart).
     the same bp_admit serves MACHINES' commits, HOOKS' paste guard and mc_admit_part, which Sam OK'd on #1364
     2026-12-18 for the CLYPS session). BP side then: octabam-only client form of the runtime (drop the 23 handlers,
     export bp_mc_defaults / page / tick / keep / admit / change, read bp_mc_row), finals byte-identical.
+    **2026-12-28 BUILT (WIP, local):** octabam form = MACHINES client (OT303_MC_CLIENT; finals byte-identical: standalone
+    a25b05cc / runtime 3a63aeb8; client unit 2d5d448d, 55,432 B). Hooks bp_mc_admit (asm, HOOKS ABI), bp_mc_change
+    (enter: admit snapshots the 3 signature-place bytes MACHINES signs over -- parked mark, PTCH, CUT), bp_mc_keep,
+    bp_mc_page; bp_mc_row weak. octabam branch blackpyramids-303-machines-client (on #1618 + #1487): CLIENTS entry,
+    conflict gone, 5 remixes + MACHINES, MACHINES' editor fix (a hidden knob by the page's count, not "field 0":
+    BP's WAVE / WAVE's VIBR were uneditable). Gates: machines/verify.py 61 PASS, verify_hooks 130, AB cf 8, image
+    check, selftest, docs; tools/ot303/verify_mc_client.py ALL GOOD. Not on a unit yet.
+    **Open (MACHINES, ask Sam):** SRC SETUP on a track that is NOT the client: the client's row previews and edits that
+    track's FLEX SETUP bytes with the client's ranges (BP WAVE turn -> FLEX LOOP 8, range 0-2); the standalone edited
+    BP's parked knobs there. Also FLEX's row on a BP track edits BP's knobs (FLEX bytes); the standalone refused it.
 28. **One message for every machine's limit** (author, 2026-12-04): asked of Sam in octabam#1364 (open)
     (tab letter per machine, double-tap [TRACK] -> machine list as BP's ot_chooser_level, one wording such as "MAX
     MACHINES IN PART" / "AT MACHINE MAX" / "NO MORE MACHINES"). BP's real limit stays one per DSP core; only the
