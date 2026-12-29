@@ -75,11 +75,14 @@ STOCK_SYX = ROOT / "downloads/extracted/OCTATRACK_OS1.40C.syx"
 EFT = ROOT / "vendor/elektron-firmware-tool/elektron-firmware-tool"
 CF = ROOT / "tools/ot303/cf"
 WORK = ROOT / "out/ot303/cf"
-OUT = ROOT / "out/mainos_blackpyramids_303.bin"
-ELEK = ROOT / "out/elek_blackpyramids_303.bin"
-OUT_SYX = ROOT / "out/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303.syx"
-OUT_BIN = ROOT / "out/OCTATRACK_BLACKPYRAMIDS_303.bin"
-VERSTR = "140C_BP303"      # the field takes 10 characters
+# OT303_HEAVY=1: the studio heavy voice (tools/ot303/hwprobe_image.py), its own unit and image (BLACKPYRAMIDS_303_HEAVY)
+HEAVY_ = os.environ.get("OT303_HEAVY") == "1"
+_SUF, _SUFU = ("_heavy", "_HEAVY") if HEAVY_ else ("", "")
+OUT = ROOT / f"out/mainos_blackpyramids_303{_SUF}.bin"
+ELEK = ROOT / f"out/elek_blackpyramids_303{_SUF}.bin"
+OUT_SYX = ROOT / f"out/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303{_SUFU}.syx"
+OUT_BIN = ROOT / f"out/OCTATRACK_BLACKPYRAMIDS_303{_SUFU}.bin"
+VERSTR = "140C_BPHVY" if HEAVY_ else "140C_BP303"      # the field takes 10 characters
 
 # MT4: no ROM cave. The ColdFire code is a DRAM runtime (tools/ot303/dram.py): linked at its arena
 # reserve, appended after the OS image behind tools/ot303/cf/loader.S, copied in at boot.
