@@ -17,7 +17,8 @@
 |    entries 1/3/5, 9:00 / 12:00 / 3:00) behind the same formatter pass-through.
 |
 |      sw9_widget  a descriptor's widget (B) column: (x, y, idx, value, flags, fmt, canvas),
-|                  position = value (0..8)
+|                  position = value (0..8); a value above 8 draws position 0 (SIDECHAIN's KEY:
+|                  above 8 is OFF), the formatter still gets the value itself
 |      sw9_draw    the same arguments on the stack; d0 = position 0..8, d1 = the value the
 |                  formatter a1 prints. A position out of range draws the empty cell.
 |      sw3_draw    the same for positions 0..2
@@ -63,9 +64,14 @@
         .text
         .balign 2
 sw9_widget:
-        move.l  16(%sp),%d0             | position = the value
-        move.l  %d0,%d1
-        movea.l 24(%sp),%a1             | the descriptor's formatter
+        move.l  16(%sp),%d1             | the formatter's value
+        moveq   #8,%d0
+        cmp.l   %d1,%d0
+        bcs.s   1f                      | above 8 (unsigned): position 0, OFF (SIDECHAIN's KEY RANGE)
+        move.l  %d1,%d0                 | else position = the value
+        bra.s   2f
+1:      moveq   #0,%d0
+2:      movea.l 24(%sp),%a1             | the descriptor's formatter
 sw9_draw:
         lea     sw_st(%pc),%a0
         move.l  %d1,(%a0)               | +0 the formatter's value

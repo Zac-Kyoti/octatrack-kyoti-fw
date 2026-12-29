@@ -9,7 +9,7 @@
 ;
 ; New page-2 controls the DSP acts on (packing = octabam PARAM_PAGES;
 ; emu_sc_dsp3.py -params index in parens):
-;   KEY      x:(r6+$d) bits 16-23   0..8    OFF / any of T1..T8, flat  (8)
+;   KEY      x:(r6+$d) bits 16-23   0..8    OFF / any of T1..T8, flat; above 8 = OFF (8)
 ;   KEY FLT  x:(r6+$d) bits  8-15   0..127  64=bypass  <64 LP  >64 HP  (9)
 ;   KEY GAIN x:(r6+$e) bits 16-23   0..127  64=unity  ~+/-24 dB        (10)
 ;   SC LISTN x:(r6+$e) bits  8-15   0..1    OFF / ON  (audition key)   (11)
@@ -238,21 +238,16 @@ scdet:
         move    r0,n6                   ; --- displaced: dry-path anchor ---
         move    x:(r6+$d),b            ; (q1) KEY|KGN word
         asr     #$10,b,b
-        move    b1,a                  ; (q3) a = KEY 0..8, a0 clean
+        move    b1,a                  ; (q3) a = the KEY byte (0..8 = OFF, T1..T8), a0 clean
 ; KEY DECLICK (2026-10-19, major version): r7+$2c = the key in use. While MON is audible
 ; (MON_FADE[my track] != 0) a new KEY waits: the old key keeps running and MON is forced off
 ; this block (r7+$2d = 1), so MON fades out on the live old key; with MON_FADE at 0 the new
 ; key is taken and MON fades back in -- a ~12 ms dip through the track's own sound instead of
-; a hard swap between two keys. A key in use outside 0..8 (cold memory) is replaced at once.
-; scinit sets it to 0. Registers a, b, x0, r1, n1.
+; a hard swap between two keys. scinit sets it to 0. Registers a, b, x0, r1, n1.
         move    x:(r7+$2c),b          ; (q1) b = the key in use
         move    a,x0
         cmp     x0,b
         beq     zz70                  ; unchanged
-        tst     b
-        blt     zz71
-        cmp     #>8,b
-        bgt     zz71                  ; not a key: take the new one
         bsr     zz18
         lua     (r1+1),r1
         move    y:(r1),b              ; MON_FADE[my track]
@@ -268,8 +263,17 @@ zz70:
         clr     b
 zz72:
         move    b,x:(r7+$2d)
+; KEY RANGE (2026-12-28): KEY's range is stock's 128, and any KEY above 8 is OFF -- here, in
+; key_fmt, key_step and the switch. A COMPRESSOR saved on stock firmware keeps its 127 (nothing
+; rewrites a stored byte any more), and so does anything else that writes a page or a record.
+; Unsigned: the asr above sign-extends 128..255 into negatives, which carry no borrow either.
+; One guard after the declick covers the new KEY and a key in use kept through a MON fade (cold
+; memory, or a 127 taken earlier), so the declick's own range check is gone. It sits after KEY 0's
+; own test, so a COMPRESSOR with KEY OFF (0) runs exactly as before; 1..8 pay the compare.
         tst     a
         beq     zz20                   ; KEY OFF -> self-detect, skip all
+        cmp     #<$9,a                  ; C = a borrow: a is 1..8
+        bcc     zz20                    ; no borrow: above 8 is OFF too
         sub     #>1,a                   ; KEY 1..8 -> absolute track 0..7, FLAT --
                                         ; @KADJ@ retired (Session 77): widening KEY
                                         ; to reach any of the 8 tracks removed the
@@ -765,7 +769,7 @@ zz10:
         move    b1,a                 ; (q3)
         and     #>$ff,a                ; MON alone (RMS sits above it)
         cmp     #<$3,a                 ; only 3 is ON: 2 = OFF, and anything else (an older
-        bne     zz17                   ; save's 0/1, garbage) stays OFF even if sc_norm skips it
+        bne     zz17                   ; save's 0/1, garbage) stays OFF
         move    #1,b                   ; (q2) stores $10000, moncommit's exact match
         move    b,y:(r1)               ; MON_ON = armed for this block
         bra     zz27

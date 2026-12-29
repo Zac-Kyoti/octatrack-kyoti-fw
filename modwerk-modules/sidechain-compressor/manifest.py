@@ -7,7 +7,8 @@ key filter.
             MON   ON = hear the processed key instead of the track (audition); slot 7,
                   OFF (left) / ON (right); switching it, or changing KEY while it is on,
                   crossfades over 256 samples instead of clicking
-            KEY   OFF / T1..T8: the track whose audio drives the detector
+            KEY   OFF / T1..T8: the track whose audio drives the detector (stock's 128 values;
+                  every value above 8 is OFF)
             KGN   the key's gain, about -24..+24 dB around 64
             KBAS  the key's high-pass, 18 dB/oct Butterworth: OFF, 20 Hz..19.6 kHz (in Hz)
             KWID  the key's low-pass, 12 dB/oct Butterworth, as a distance above KBAS:
@@ -26,9 +27,10 @@ the KBAS / KWID readouts and ranges, the kick-fundamental case at short attack a
 MON and KEY declick, load with 1 + 7 and 4 + 4 COMPRESSOR / DJ EQ per core) and in the KYOTI
 V1.6 combined image. The KEY switch and KWID's clip (2026-10-23): hardware-confirmed in the
 standalone image. MON 2/3, KEY's step handler and the 256-sample fade (2026-10-25):
-hardware-confirmed in the standalone image (140C_SCKD3). Only-3 MON, the MON label fix, the KEY 8
-reset and sc_norm's cheaper scan (2026-12-09/10, Modwerk #2789): hardware-confirmed in the
-KYOTI V1.8BC / V1.8C images (BC_SCMK5, C_SCMK5) and the octabam form (OB_SCMK1).
+hardware-confirmed in the standalone image (140C_SCKD3). Only-3 MON and the MON label fix
+(2026-12-09/10, Modwerk #2789): hardware-confirmed in the KYOTI V1.8BC / V1.8C images (BC_SCMK5,
+C_SCMK5) and the octabam form (OB_SCMK1). KEY RANGE (2026-12-28, Modwerk #3216):
+hardware-confirmed in KYOTI V1.9BC and the octabam form (OCTABAM86); this form not yet.
 
 MODWERK FORM. The same sources as octabam-modules/sidechain-compressor and the standalone
 (tools/*), copied into this folder, which Modwerk imports as it is. Differences from the octabam
@@ -36,19 +38,27 @@ manifest: every stock expectation is an address/length/SHA-256 guard read from t
 OS file (Modwerk ships no stock bytes); no PLACE setting or Store (Modwerk's remix schema has
 neither, and links the units where its own builder puts them); author and category fields.
 
-COLDFIRE. Two ROM units. sc_ui (ui_switch.s, 616 B; shared with VARISPEED's QUAN): KEY's
-widget, a 9-position rotary switch (stock CHORUS TAPS's switch, as Spectrum's LADR, in 22.5-degree
-steps: stock's five glyphs and four of its own), and KWID's, the stock knob plus the link clip to
-KBAS, which the FX SETUP window does not draw itself. sc_cf (patch_sidechain.s, 682 B): MON's step handler, label and switch, KEY's step handler and
-formatter, KBAS's Hz and KWID's octave formatters, and sc_norm, reached by a
-`jsr` detour at the first instruction of both page-2 copiers (0x4000cae8, its twin
-0x40003d1c). A COMPRESSOR saved on stock firmware holds stock's slot 8..11 defaults
-0x7f/0/0/0, i.e. KEY 127; sc_norm resets any COMPRESSOR whose KEY is above 8 to MON OFF,
-KEY OFF, KGN 64, KBAS OFF, KWID OFF, in the current part's working store and in the live lane,
-each judged by its own FX id. It also resets the exact set a stock-saved COMPRESSOR loads as
-(KEY 8, KGN 0, KBAS OFF, KWID 0: the load clamps stock's 127 to the end of KEY's range). Any other
-KEY of 0..8 is never touched. MON: only 3 is ON (page, switch, step handler and DSP), so a
-stray 0 or 1 never switches it on; mon_widget hands stock's switch FMT_ONOFF for its label.
+COLDFIRE. Two ROM units, no detours. sc_ui (ui_switch.s, 624 B; shared with VARISPEED's QUAN):
+KEY's widget, a 9-position rotary switch (stock CHORUS TAPS's switch, as Spectrum's LADR, in
+22.5-degree steps: stock's five glyphs and four of its own; a KEY above 8 draws the OFF position),
+and KWID's, the stock knob plus the link clip to KBAS, which the FX SETUP window does not draw
+itself. sc_cf (patch_sidechain.s, 590 B): MON's step handler, label and switch, KEY's step handler
+and formatter, KBAS's Hz and KWID's octave formatters.
+
+KEY RANGE. KEY keeps stock's count, 128, and every KEY above 8 is OFF: in key_fmt, the switch,
+key_step and the DSP (scdet). Stock's Part validator (0x40002318) clamps nothing in KEY, and
+nothing rewrites a stored KEY at load or in a frame (sc_norm is gone, and with it the base's
+precheck). A COMPRESSOR saved on stock firmware holds stock's slot 8..11 defaults 0x7f/0/0/0,
+i.e. KEY 127: it loads and plays KEY OFF. key_step keeps a turn on 0..8 and steps a KEY above 8
+from OFF; on that turn it also gives such a row the side-chain's KGN 64 and KWID OFF where they
+still hold stock's 0 (a key picked under KGN -64 and a low-pass half an octave above 20 Hz is
+nearly silent). It writes them where the stock FX1 / FX2 page-2 encoder handler writes KEY (the
+working Part, the battery-SRAM bank copy, the lane), found from the handler's a1 and only when
+its return address is one of the two handlers' (0x4003ac68 / 0x4003aa60); the handler words it
+relies on are kept (`keeps`). The base's sc_mute_keep reads KEY from the same voice record and
+must key only 1..8 too (`bset` takes the bit number modulo 32). MON: only 3 is ON (page, switch,
+step handler and DSP), so a stray 0 or 1 never switches it on; mon_widget hands stock's switch
+FMT_ONOFF for its label.
 MUTED SC KEY (tools/patch_sidechain.s under SC_MUTEKEY, tools/sc_mutekey.s) is left out of this
 copy of patch_sidechain.s (Modwerk refuses `.include`), and the 16-word ptable has no zero word for it.
 
@@ -60,7 +70,8 @@ the filters' bit-exact model) runs from four DspHooks:
     scdet      COMPRESSOR proc+0: the detector reads the KEY track's audio through KGN and
                the key filters (a TPT one-pole HP x a TPT SVF HP at KBAS, a TPT SVF LP KWID
                above it; coefficients from a 49-word table and `div`, recomputed only while
-               a cutoff glides); a KEY change made while MON is audible waits for MON to fade
+               a cutoff glides); a KEY change made while MON is audible waits for MON to fade;
+               a KEY above 8 is OFF
     moncommit  dispatcher, per-track commit: MON's crossfade to the stashed key; MON_ON is
                consumed every block. `scmonbody` uses a, b, x0, x1, y1, r1, n1, r3
     scinit     COMPRESSOR init: the key filters start over (another effect in the slot may
@@ -83,7 +94,7 @@ import os
 
 from remix.stock_guard import stock_dsp_words, stock_guard
 
-from remix.schema import (Category, Claims, Detour, DspHook, DspRange, DspSection, Kind, Linked,
+from remix.schema import (Category, Claims, DspHook, DspRange, DspSection, Keep, Kind, Linked,
                           MenuEntry, Module, Param, YBase)
 
 # This module's own directory, relative to the build's cwd; its sources sit beside it.
@@ -116,10 +127,10 @@ _SAME = {"@KGNA@": f"${_sc.kgn_smooth_a():x}",
 LINKED = (
     Linked("sc_cf", os.path.join(_TOOLS, "patch_sidechain.s"),
            reference=(0x400d7000,
-                      "dd51b777295a0cc92390ea8de4d1a77d545a8a1bf7eacfb8d0cff4045acaa77d")),
+                      "9fcf31562b76ac552e73b9a4741635763066efcd9140462498d1c0a4e2e1f363")),
     Linked("sc_ui", os.path.join(_TOOLS, "ui_switch.s"),
            reference=(0x400d7300,
-                      "b2c45834b780a1e8b361c1104fca7a875ad25fdcc89a578b6d13d2ec9d2d6978")),
+                      "b207104a9f61d82c633d68f4a1db204e2ff858710235929fee8df19eff336329")),
 )
 
 MODULE = Module(
@@ -136,8 +147,8 @@ MODULE = Module(
                    replaces="COMPRESSOR", stock_dsp=True),
     # Slots 0-6 are stock COMPRESSOR's, unchanged: on a stock_dsp clone a Param() keeps the
     # donor's enable nibble and every other field (octabam #571). Page 2 since the major
-    # version: RMS MON KEY KGN KBAS KWID. MON sits in stock's hidden slot 7: 2 = OFF, 3 = ON; sc_norm
-    # turns an older compressor's 0/1 into OFF.
+    # version: RMS MON KEY KGN KBAS KWID. MON sits in stock's hidden slot 7: 2 = OFF, 3 = ON; an
+    # older compressor's 0/1 reads and plays OFF.
     params=tuple(Param(active=None, doc=d) for d in (
         "stock: attack time",
         "stock: release time",
@@ -151,10 +162,11 @@ MODULE = Module(
               word_12a=("sc_cf", "mon_step"),   # 2 = OFF, 3 = ON; 0/1 = saved before, OFF
               labels=("OFF", "ON", "OFF", "ON"),
               doc="ON: this track plays its processed key instead (audition)"),
-        Param(b"KEY", 0, count=9, active=True,
+        # count 128, stock's: every KEY above 8 is OFF (KEY RANGE), so nothing clamps a stock 127
+        Param(b"KEY", 0, count=128, active=True,
               formatter_word=("sc_cf", "key_fmt"), widget_word=("sc_ui", "sw9_widget"),
-              word_12a=("sc_cf", "key_step"),   # a pressed turn steps like a plain one
-              labels=("OFF", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"),
+              word_12a=("sc_cf", "key_step"),   # a turn stays on 0..8; a pressed one steps like a plain one
+              labels=("OFF", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8") + ("OFF",) * 119,
               doc="the track whose audio drives the detector; OFF = stock (self)"),
         Param(b"KGN", 64, count=128, active=True,
               formatter_word=FMT_BIPOLAR, widget_word=0,   # a plain knob, not the donor's widget
@@ -167,15 +179,19 @@ MODULE = Module(
               doc="the key's low-pass, 12 dB/oct: 0.5-9.9 octaves above KBAS (20 Hz if OFF), then OFF"),
     ),
     linked=LINKED,
-    # sc_norm: a COMPRESSOR saved before SIDE-CHAIN existed holds stock's slot 8..11 defaults
-    # 0x7f/0/0/0 and comes up with its side-chain OFF. Both page-2 copiers; sc_norm replays
-    # the displaced `lea 0x80000a50,%a3` and returns.
-    detours=(
-        Detour(0x4000cae8, stock_guard(0x4000cae8, 6, "9a4b68c7876e6a4b172ba77e67b4305494b67444bae1a8e13c5f6e62ac6e7c2c"), "sc_cf", "sc_norm",
-               "frame builder's page-2 copier: a stale KEY (> 8) -> side-chain defaults",
-               kind="jsr"),
-        Detour(0x40003d1c, stock_guard(0x40003d1c, 6, "9a4b68c7876e6a4b172ba77e67b4305494b67444bae1a8e13c5f6e62ac6e7c2c"), "sc_cf", "sc_norm",
-               "the copier's twin: the same check", kind="jsr"),
+    # key_step relies on the two stock page-2 encoder handlers: a1 = this slot's byte in the
+    # working Part when they call the step handler (FX1 `adda.l #0x8f07e,a1`, FX2 #0x8f084), the
+    # call's return address (`jsr (a0)` at 0x4003ac66 / 0x4003aa5e), the SRAM bank copy and the
+    # lane they write after it (tools/build_sidechain_compressor.py asserts the same words).
+    keeps=(
+        Keep(0x4003ac40, stock_guard(0x4003ac40, 6, "06434d8897f691a413bb4d90533ed38dc38da5541b95f8531f67d77e9079d826"), "FX1 page-2 handler: a1 = KEY's byte in the working Part"),
+        Keep(0x4003ac66, stock_guard(0x4003ac66, 2, "6394179f6a118c5882b3d75c31a9fe011a2e8fd637e95802e25d3d782704e068"), "FX1 page-2 handler: the step handler's call (returns to 0x4003ac68)"),
+        Keep(0x4003acb4, stock_guard(0x4003acb4, 6, "149a601e1cf22dab8480ce946e26da37e855c8a2d19df55add2f8a17ad706bd7"), "FX1 page-2 handler: the SRAM bank copy"),
+        Keep(0x4003ad02, stock_guard(0x4003ad02, 6, "f2ab3e6e06fc9b4c71b461a0d2b7533603205b4551401080e2ad2365cc9e1996"), "FX1 page-2 handler: the lane"),
+        Keep(0x4003aa38, stock_guard(0x4003aa38, 6, "4ed4d1bb7a1ab6eb3ba4f89f80fa5da3ee3a4a17dc63e2484d7f706c016b6e38"), "FX2 page-2 handler: a1 = KEY's byte in the working Part"),
+        Keep(0x4003aa5e, stock_guard(0x4003aa5e, 2, "6394179f6a118c5882b3d75c31a9fe011a2e8fd637e95802e25d3d782704e068"), "FX2 page-2 handler: the step handler's call (returns to 0x4003aa60)"),
+        Keep(0x4003aaac, stock_guard(0x4003aaac, 6, "23054d7d80e94893d6019df5b150ae7c12be1bd0a9ea414ebfea072570bec218"), "FX2 page-2 handler: the SRAM bank copy"),
+        Keep(0x4003aafa, stock_guard(0x4003aafa, 6, "701231c00a47b764fa8b9079e46f9e7caba78f8708d2fced83c2d1e5cfc20145"), "FX2 page-2 handler: the lane"),
     ),
     dsp=DspSection(
         asm=os.path.join(_TOOLS, "patch_sc_dsp3.asm"),

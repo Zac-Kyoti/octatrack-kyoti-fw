@@ -35,17 +35,90 @@
 |  (0x4003240c) multiplies a turn by 7 while the encoder is held down; this one asks the
 |  unscaled tally (0x4003249c, as stock's SRC SETUP editor does) for the steps and adds them
 |  to the value, so a pressed turn moves KEY one position per detent, like a plain one.
-|  handler(enc, delta, value) -> new value (the caller clamps it). d0/d1/a0/a1 only.
+|  handler(enc, delta, value) -> new value. d0/d1/a0/a1 only.
+|
+|  KEY RANGE (2026-12-28): KEY's count is stock's 128, so the caller clamps to 0..127 and this
+|  handler keeps a turn on 0..8. A KEY above 8 reads OFF everywhere (key_fmt, the switch, the
+|  DSP); a turn steps from OFF. Such a KEY is what a COMPRESSOR saved on stock firmware holds:
+|  stock's slot 8..11 defaults 127 / 0 / 0 / 0, i.e. KEY 127, KGN 0 (-64), KBAS 0, KWID 0 (0.5
+|  octave), and a key picked under KGN -64 and a low-pass half an octave above 20 Hz is nearly
+|  silent. So on that first turn KGN 0 becomes 64 (unity) and KWID 0 becomes 127 (OFF), the
+|  side-chain's defaults; a KGN or KWID already turned is kept. The row is found from the encoder
+|  handler, which calls this with a1 = this slot's byte in the working Part (FX1 0x4003ac40 /
+|  FX2 0x4003aa38) and writes it there, to the battery-SRAM bank (that byte - bank +
+|  0x1001614e) and to the lane (FX1 0x80000842 / FX2 0x80000848 + track * 72 + slot - 6), then
+|  marks the Part changed. The same three copies are written here, only when the return address
+|  is one of the two handlers' (0x4003ac68 / 0x4003aa60; build_sidechain_compressor.py asserts
+|  them). Nothing rewrites a KEY when a Part loads any more (sc_key127 is gone).
     .equ STEP_TALLY, 0x4003249c
+    .equ DBPTR,      0x46c82456         | -> the bank blob (the working Parts)
+    .equ SRAM_BANK,  0x1001614e         | the battery-SRAM bank copy (0x40025770)
+    .equ CUR_TRACK,  0x80000000
+    .equ RET_FX1,    0x4003ac68         | the FX1 / FX2 page-2 encoder handlers, after the call
+    .equ RET_FX2,    0x4003aa60
+    .equ LANE_FX1,   0x80000842         | + track * 72 + slot - 6: the lane byte
+    .equ LANE_FX2,   0x80000848
 
     .balign 2
     .global key_step
 key_step:
-    move.l  8(%sp),-(%sp)               | delta
-    move.l  8(%sp),-(%sp)               | enc
+    move.l  %a1,-(%sp)                  | the handler's a1: KEY's byte in the working Part
+    move.l  12(%sp),-(%sp)              | delta
+    move.l  12(%sp),-(%sp)              | enc
     jsr     STEP_TALLY
     addq.l  #8,%sp
+    movea.l (%sp)+,%a1
+    moveq   #8,%d1
+    cmp.l   12(%sp),%d1
+    bcc.s   ks_add                      | 0..8: as before (unsigned: a negative is above 8)
+    move.l  (%sp),%d1                   | above 8: OFF, so the turn counts from 0 ...
+    lea     LANE_FX1,%a0
+    cmpi.l  #RET_FX1,%d1
+    beq.s   ks_row
+    lea     LANE_FX2,%a0
+    cmpi.l  #RET_FX2,%d1
+    bne.s   ks_clamp                    | ... and from an unknown caller, nothing more
+ks_row:
+    mvz.b   CUR_TRACK,%d1
+    mulu.w  #72,%d1
+    adda.l  %d1,%a0                     | a0 = the lane's slot 6 (RMS)
+    move.l  %d0,-(%sp)                  | the steps
+    moveq   #1,%d0                      | KGN: slot 9 = KEY + 1
+    moveq   #64,%d1
+    bsr.s   ks_fix
+    moveq   #3,%d0                      | KWID: slot 11 = KEY + 3
+    moveq   #127,%d1
+    bsr.s   ks_fix
+    move.l  (%sp)+,%d0
+    bra.s   ks_clamp
+ks_add:
     add.l   12(%sp),%d0                 | + the current value
+ks_clamp:
+    tst.l   %d0
+    bpl.s   ks_lo
+    moveq   #0,%d0
+ks_lo:
+    moveq   #8,%d1
+    cmp.l   %d1,%d0
+    ble.s   ks_hi
+    move.l  %d1,%d0
+ks_hi:
+    rts
+| ks_fix: slot KEY + d0 still 0 (stock's) -> d1, in the working Part (a1 + d0), the SRAM bank
+| (a1 + d0 - bank + SRAM_BANK) and the lane (a0 + 2 + d0). a0/a1 kept; d0/d1 spent.
+ks_fix:
+    tst.b   (0,%a1,%d0.l)
+    bne.s   ks_kept
+    move.b  %d1,(0,%a1,%d0.l)           | the working Part
+    move.b  %d1,(2,%a0,%d0.l)           | the lane (KEY is the lane's slot 6 + 2)
+    move.l  %a0,-(%sp)
+    movea.l %a1,%a0
+    adda.l  %d0,%a0
+    suba.l  DBPTR,%a0
+    adda.l  #SRAM_BANK,%a0
+    move.b  %d1,(%a0)                   | the battery-SRAM bank
+    movea.l (%sp)+,%a0
+ks_kept:
     rts
 
     .equ FMT_ONOFF, 0x4003c14c          | stock "OFF" / "ON"
@@ -104,11 +177,16 @@ mon_widget:
     .global key_fmt
 key_fmt:
     move.l  4(%sp),%a1             | a1 = buf
-    move.l  8(%sp),%d0             | d0 = value (0..8)
+    move.l  8(%sp),%d0             | d0 = value
+    moveq   #8,%d1
+    cmp.l   %d0,%d1
+    bcs.b   kf_off                 | above 8 (unsigned): OFF, as the DSP plays it (KEY RANGE)
+    tst.l   %d0
     bne.b   kf_track
 
 |  value 0 -> "OFF": rewrite the two stack args in place and tail-jump to
 |  sprintf, exactly as FUN_4003c14c does.
+kf_off:
     move.l  #S_OFF,%d1
     move.l  %d1,8(%sp)             | arg2 := "OFF"
     move.l  %a1,4(%sp)            | arg1 := buf  (unchanged)
@@ -133,11 +211,10 @@ kf_fmt:
 |  Page 2 since the major version (2026-10-19): RMS · MON · KEY · KGN · KBAS · KWID.
 |
 |  MON (slot 7): 2 = OFF (left), 3 = ON (right), default 2. 0 and 1 are what a compressor
-|  saved before holds (stock's hidden 1, or the inverted MON of 2026-10-19..25), so sc_norm
-|  turns them into OFF. The count is 4 (octabam writes min 0); mon_step keeps a turn on 2..3.
-|  Only 3 is ON, everywhere (mon_fmt, mon_widget, the DSP; 2026-12-09, Modwerk #2789): a 0/1
-|  that sc_norm has not reached yet (Modwerk runs it only behind a precheck) reads and plays
-|  OFF, and a turn steps from OFF.
+|  saved before holds (stock's hidden 1, or the inverted MON of 2026-10-19..25). The count is 4
+|  (octabam writes min 0); mon_step keeps a turn on 2..3. Only 3 is ON, everywhere (mon_fmt,
+|  mon_widget, the DSP; 2026-12-09, Modwerk #2789): a 0/1 reads and plays OFF, and a turn steps
+|  from OFF.
 |
 |  hp_fmt: KBAS, the HP's frequency on the DSP's grid f = 20 Hz * 2^(g/16)
 |  (tools/sc_keyfilt.py): 0 = OFF, n = g round((n-1) * 159/126). Shown as "20".."990",
@@ -277,141 +354,6 @@ hz_k1:
 key_list_fix:
     bset    #1,23(%sp)                  | the flags long's bit 1 (its low byte; 8 bytes shorter)
     jmp     LIST_FN
-
-| =====================================================================
-|  sc_norm  --  a COMPRESSOR saved before SIDE-CHAIN existed comes up with
-|  its side-chain OFF (the user's rule, 2026-10-08).
-|
-|  Stock COMPRESSOR uses page-2 slots 6/7 only; its descriptor still gives
-|  slots 8..11 the defaults 0x7f/0/0/0 and selecting the effect writes them.
-|  SIDE-CHAIN reads those four bytes as KEY/KFLT/KGN/MON, so every
-|  compressor made on stock firmware would load keyed from KEY 127 (the DSP
-|  reads unrelated memory as the key), the key filter shut and the key gain
-|  at -24 dB.  A SIDE-CHAIN-era compressor can only hold KEY 0..8 (count 9),
-|  so: KEY > 8 = never set up here -> KEY OFF, KFLT 64 (OFF), KGN 64 (0 dB),
-|  MON OFF.  An in-range KEY is the user's setting and is left alone.
-|
-|  Called (jsr) from both copies of the per-frame page-2 copier, in place of
-|  their first instruction `lea 0x80000a50,%a3`, which is replayed at the
-|  end:  0x4000cae8 (the frame builder, every frame, transport running or
-|  stopped) and 0x40003d1c (its twin, no static caller).  Every register is
-|  preserved; no kernel or UI calls, no private state.
-|
-|  Two copies are checked, EACH ONLY AGAINST ITSELF -- its own FX id and its
-|  own KEY -- so a copy caught mid-update (a Part change refreshes the live
-|  ids and the lane at different moments) is never judged by another copy:
-|    1. the current part's working store, which the page shows and the card
-|       saves:  [0x46c82456] + 0x8ed80 + p*0x18b2  (p = byte 0x80000003),
-|       FX ids at +0 (FX1) / +8 (FX2) + t, page 2 at +0x2f2 + t*30 + 12/18
-|       (stock's editor, 0x4003a5b4);
-|    2. the live lane the copier ships to the DSP right after this returns:
-|       0x80000810 + t*72 + 0x32/0x38, live ids 0x80000ec4 / 0x80000ecc + t.
-|  The saved copy and the battery-SRAM copy are not written: whenever they
-|  come back (Part reload, power-up, the transport start's re-apply) they
-|  land in one of these two and are caught there.  No "edited" flags.
-| =====================================================================
-    .equ LANE,     0x80000810           | live lane, 72 B per track
-    .equ LIVE_IDS, 0x80000ec4           | live FX1 ids [8], FX2 ids at +8
-    .equ CUR_PART, 0x80000003           | current part (byte)
-    .equ DBPTR,    0x46c82456           | -> the current bank's blob
-    .equ COMP_ID,  0x18
-
-    .balign 2
-    .global sc_norm
-sc_norm:
-    lea     (-28,%sp),%sp
-    movem.l %d0-%d3/%a0-%a2,(%sp)
-    moveq   #0,%d1
-    move.b  CUR_PART,%d1
-    mulu.w  #0x18b2,%d1
-    movea.l DBPTR,%a2
-    adda.l  %d1,%a2
-    adda.l  #0x8ed80,%a2                | a2 = the current part's working store
-    moveq   #COMP_ID,%d3                | 2026-12-09 trim: compared straight from memory below
-    lea     LIVE_IDS,%a0
-    lea     LANE,%a1
-    moveq   #0,%d0                      | d0 = track 0..7
-sn_track:
-    cmp.b   (0,%a2,%d0.l),%d3      | store: FX1 id
-    bne.s   sn_s2
-    moveq   #12,%d2
-    bsr.s   sn_store
-sn_s2:
-    cmp.b   (8,%a2,%d0.l),%d3      | store: FX2 id
-    bne.s   sn_l1
-    moveq   #18,%d2
-    bsr.s   sn_store
-sn_l1:
-    cmp.b   (0,%a0,%d0.l),%d3      | lane: live FX1 id
-    bne.s   sn_l2
-    moveq   #0x32,%d2
-    bsr.s   sn_lane
-sn_l2:
-    cmp.b   (8,%a0,%d0.l),%d3      | lane: live FX2 id
-    bne.s   sn_next
-    moveq   #0x38,%d2
-    bsr.s   sn_lane
-sn_next:
-    lea     (72,%a1),%a1                | next track's lane
-    addq.l  #1,%d0
-    cmpi.l  #8,%d0
-    bne.s   sn_track
-    movem.l (%sp),%d0-%d3/%a0-%a2
-    lea     (28,%sp),%sp
-    lea     0x80000a50,%a3              | displaced
-    rts
-
-| store: page 2 at a2 + 0x2f2 + d0*30 + d2.  Uses d1/d2; a1 saved around.
-sn_store:
-    move.l  %a1,-(%sp)
-    move.l  %d0,%d1
-    mulu.w  #30,%d1
-    add.l   %d1,%d2
-    addi.l  #0x2f2,%d2
-    lea     (0,%a2,%d2.l),%a1
-    bsr.s   sn_fix
-    movea.l (%sp)+,%a1
-    rts
-
-| lane: page 2 at a1 (this track's lane) + d2.
-sn_lane:
-    move.l  %a1,-(%sp)
-    adda.l  %d2,%a1
-    bsr.s   sn_fix
-    movea.l (%sp)+,%a1
-    rts
-
-| a1 -> a page-2 block (slot 6).  KEY > 8 -> the major version's defaults: MON OFF (2),
-| KEY OFF, KGN 64, KBAS OFF (0), KWID OFF (127).  KEY 0..8 is the user's own setting; only a
-| MON other than 2/3 (saved before 2026-10-25) is set OFF.
-| 2026-12-09 (Modwerk #2789, the author's MKI): a stock COMPRESSOR's KEY 127 does not reach here.
-| Loading the project pulls it to KEY's last value, 8, before the first frame (factory OT DEMO:
-| Part 2 T1 FX2 stored 1/127/0/0/0, shows KEY T8), so it arrives as KEY 8 + KGN 0 + KBAS OFF +
-| KWID 0: keyed from T8 through a ~28 Hz key at -24 dB. That exact set is reset as KEY > 8 is.
-| KEY, KGN, KBAS and KWID are read as one long, as the base's precheck reads them (2026-12-14,
-| the base's flash slot): 0x08000000 is stock's leftover, 0x09000000 and up a KEY above 8.
-sn_fix:
-    move.l  (2,%a1),%d1
-    cmpi.l  #0x08000000,%d1
-    beq.s   sn_reset                    | KEY 8 with KGN, KBAS and KWID still stock's 0
-    cmpi.l  #0x09000000,%d1
-    bcc.s   sn_reset                    | KEY > 8
-    moveq   #0,%d1                      | KEY 0..8: the user's
-    move.b  (1,%a1),%d1
-    subq.l  #2,%d1
-    lsr.l   #1,%d1
-    beq.s   sn_done                     | 2 or 3: this version's MON
-    move.b  #2,(1,%a1)
-    rts
-sn_reset:
-    move.b  #2,(1,%a1)
-    clr.b   (2,%a1)
-    move.b  #64,(3,%a1)
-    clr.b   (4,%a1)
-    move.b  #127,(5,%a1)
-sn_done:
-    rts
-
 
 | MUTED SC KEY (tools/patch_sidechain.s under SC_MUTEKEY, tools/sc_mutekey.s) is left out of this
 | copy: Modwerk refuses `.include` in a module source, and its setting has no Modwerk host yet.
