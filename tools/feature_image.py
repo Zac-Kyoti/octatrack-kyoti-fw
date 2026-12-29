@@ -116,6 +116,10 @@ FEATURES = {
                       "[TRACK]+[REC] toggles a track's recorder trigs muted; MIDI CC 80; ':' beside the tab letter."),
     "BLACKPYRAMIDS_303": ("build_blackpyramids_303.py", "out/mainos_blackpyramids_303.bin", "140C_BP303",
                           "BLKPYRAMD: a TB-303 voice as a track machine (one per DSP core)."),
+    # the studio heavy voice: the same builder with OT303_HEAVY=1 (run_unit); `OT303_HEAVY=1 python3
+    # tools/build_blackpyramids_303.py` gives this image, the builder alone the one above
+    "BLACKPYRAMIDS_303_HEAVY": ("build_blackpyramids_303.py", "out/mainos_blackpyramids_303_heavy.bin", "140C_BPHVY",
+                                "BLKPYRAMD heavy (studio use only): the 4x voice, about twice the DSP time."),
     "VARISPEED": ("build_varispeed.py", "out/mainos_varispeed.bin", "140C_VARI1",
                   "STATIC/FLEX TSTR VARI: tempo-locked varispeed, QUAN ratios on PTCH."),
     # carries DSP payload changes (the S950 / SP12 kernel in SPRING REVERB's modules, SPRING off
@@ -127,7 +131,7 @@ FEATURES = {
                        "MIDI_PLAYS_FREE_FIX + EMPTY_PATTERN_LED_FIX + PART_CHANGE_CARRYOVER_FIX on stock."),
 }
 # builder -> the image it gives when run on its own
-BUILDERS = {b: n for n, (b, *_r) in FEATURES.items() if b}
+BUILDERS = {b: n for n, (b, *_r) in FEATURES.items() if b and n != "BLACKPYRAMIDS_303_HEAVY"}
 BUILDERS.update({"build_midi_plays_free_fix.py": "BATCH_BUGFIXES", "build_empty_pattern_led_fix.py": "BATCH_BUGFIXES",
                  "build_part_change_carryover_fix.py": "BATCH_BUGFIXES", "build_batch_bugfixes.py": "BATCH_BUGFIXES"})
 # built by another composer: builder -> its command
@@ -378,6 +382,10 @@ def run_unit(name, builder):
     wrapped is deleted -- no image without the bug fixes is left to flash."""
     before = flashables()
     env = dict(os.environ, KYOTI_UNIT="1")
+    if name == "BLACKPYRAMIDS_303_HEAVY":
+        env["OT303_HEAVY"] = "1"
+    elif name == "BLACKPYRAMIDS_303":
+        env.pop("OT303_HEAVY", None)
     r = subprocess.run([sys.executable, f"tools/{builder}"], capture_output=True, text=True, cwd=ROOT, env=env)
     for f, t in flashables().items():
         if before.get(f) != t:
@@ -539,6 +547,8 @@ def standalone(builder):
         r = subprocess.run([sys.executable, *ELSEWHERE[builder]], cwd=ROOT)
         sys.exit(r.returncode)
     name = BUILDERS[builder]
+    if name == "BLACKPYRAMIDS_303" and os.environ.get("OT303_HEAVY") == "1":
+        name = "BLACKPYRAMIDS_303_HEAVY"
     if not STOCK_SECT.exists():
         sys.exit(f"missing {STOCK_SECT} -- run ./fetch-os.sh and ./analyze.sh first")
     WORK.mkdir(parents=True, exist_ok=True)
