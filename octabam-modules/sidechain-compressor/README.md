@@ -181,8 +181,8 @@ buffer stops at; and the last `$202` words of each core's half of the shared win
   `--layout octabam`. All three read this manifest's `subst`; `--manifest PATH` tests another
   copy of it (a moved window) and `--org HEX` puts the code elsewhere in P, refusing a
   placement in the shared window that overlaps either payload's window words.
-- DSP section: 677 words (code 612, the 16-word ptable and the 49-word ptable2); the ColdFire
-  units 566 B (`sc_cf`) and 616 B (`sc_ui`).
+- DSP section: 695 words (code 630, the 16-word ptable and the 49-word ptable2); the ColdFire
+  units 622 B (`sc_cf`) and 624 B (`sc_ui`).
 - `tools/emu_sc_dsp3.py --ftab-lua` replays the broken table load of 24 Oct: every key-filter
   case fails, as heard on hardware.
 - Load, modelled (`ot_emu`, OTDEMO, a keyed COMPRESSOR on every track + DJ EQ): about 2,652

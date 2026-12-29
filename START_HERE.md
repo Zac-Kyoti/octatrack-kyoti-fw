@@ -181,22 +181,20 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
   the name lives in the container). V1.8C / V1.8BC became V1.9C / V1.9BC the same day (above); the V1.8BC release (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
   `ref/blackpyramids-303-2026-12-05`. The Modwerk form (`base_engine.py`) is pinned to the 4× voice. Next: the octabam
   form (regenerated module, test image on the unit, then the pin PR). NOTES 2026-12-11 (`bp-opt`).
-- **2026-12-13: SIDECHAIN_COMPRESSOR's stock reset at the load clamp (`sc_key127`) PROMOTED FINAL** (the author's word,
-  after V1.9BC `bbd8da0b…` passed on the unit). Stock's Part validator (`0x40002318`, every Part load) clamps
-  COMPRESSOR's KEY 127 to 8; two jsr hooks on its KEY clamp stores (FX1 `0x400028ea`, FX2 `0x4000295a`) reset the
-  side-chain there instead, and `sc_norm`'s KEY-8 + KGN 0 + KBAS 0 + KWID 0 rule is gone (it reset a musician's own
-  KEY T8 / KGN -64 / KBAS OFF / KWID 0.5). The effect is told by its FX id (validator sp@72 = Part + track) and the
-  slot index (sp@48 == 2), not its descriptor, which octabam and Modwerk clone; re-promoted after V1.9BC `3bf4c113…` and
-  octabam `OB_K127A` passed on the unit. Re-pinned (mainos): SC unit `fc0c4519…` / image `f80b86ee…`, V1.9 `f3f5c3e1…`,
-  V1.9C `005adee3…`, V1.9BC `19b4cadc…` (BP's 0780c59 included). octabam pin PR sambanks/octabam#1426 (bdea465, OB_K127A evidence; waiting on Sam), and
-  Modwerk (the clamp hook is base work: a base PR after #2963; 0.2.3's `sc_norm` and #2963's precheck drop KEY 8 then).
-  Docs still giving the raw values (`KGN 0`, `KWID 0`) in octabam/Modwerk READMEs: fix with those forms. NOTES
-  2026-12-13 (`sc-mon3`, sc_key127).
+- **2026-12-28: SIDECHAIN_COMPRESSOR KEY RANGE + MUTED SC KEY keeps MON PROMOTED FINAL** (the author's word, after
+  V1.9BC `5f2ca96b…` and octabam BUILD 87 passed on the unit). KEY keeps stock's count 128; above 8 is OFF in key_fmt,
+  sw9_widget, key_step, the DSP (one guard after KEY 0's test, 697 -> 695 w per core) and MUTE_MODES' key mask, so the
+  per-frame `sc_norm` scan and the validator hook `sc_key127` are gone. key_step's first turn from a stock row sets KGN 64
+  / KWID 127 (working Part, SRAM bank copy, lane). `sc_mutekey` skips a slot whose MON is ON. Re-pinned (mainos): SC unit
+  `b38e3904…` / image `2c78dd2f…`, V1.9 `00038e4f…`, V1.9C `cb612c1d…`, V1.9BC `067b34de…`, and VARISPEED unit `e760186b…`
+  / image `26d2d744…`, VARISPEED_EMUS unit `55bf5d7c…` / image `b870bccc…` (their `ui_switch.s` copy shifted 10 B; their
+  octabam references updated). Next: octabam pin PR (sidechain-compressor + mute-modes; varispeed's references ride the
+  next varispeed pin); Modwerk 0.2.4 waits on Jannik's route (#3216 reply posted 2026-12-28: KEY RANGE recommended,
+  base PRs offered). NOTES 2026-12-27/28 (`sc-norm-drop`); scope record reference/handoffs/SC_KEY_RANGE_SCOPE.md.
 - **2026-12-13: KYOTI's MUTED SC KEY row back to ACTIVE / INACTIVE, PROMOTED FINAL** (the author's word after V1.9BC
   passed on the unit). Re-pinned (mainos): V1.9 `59ddd752…`, V1.9C `3d027d92…`, V1.9BC `30e497c4…` (V1.9BC is re-pinned
   with it, the BP lite voice included). Standalone SC (`33117ec6…`), VARISPEED_EMUS and MUTE_MODES rebuilt = their
-  finals. octabam's `tools/sc_mutekey.s` comment and its README's cross-reference still say `DUCKS`: fix at the next
-  octabam change. NOTES 2026-12-12 (`sc-mon3`).
+  finals. NOTES 2026-12-12 (`sc-mon3`).
 - **2026-12-10: SIDECHAIN_COMPRESSOR idle gate + MON only-3 + sc_norm KEY-8 reset + MUTED SC KEY DUCKS PROMOTED FINAL**
   (the author's word, after `BC_SCMK5` and `C_SCMK5` passed on the unit). Re-pinned (mainos): SC unit `cb6ab51a…` /
   image `33117ec6…`, V1.9 `ca522069…`, V1.9C `429093f2…`. **V1.9BC NOT re-pinned** (the author: it goes with the next

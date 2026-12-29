@@ -1,8 +1,8 @@
 # SIDECHAIN_COMPRESSOR: KEY RANGE (scope 2026-12-27, built 2026-12-28)
 
-Status: BUILT 2026-12-28 in worktree `sc-norm-drop`, on top of the sc_norm drop, WIP (not flashed,
-not promoted). The author: no reason to wait, one hardware round for both (2026-12-28). What was
-built and measured: NOTES 2026-12-28. Modwerk is not done: Jannik picks the route (#3216).
+Status: PROMOTED FINAL 2026-12-28 (the author's word, after V1.9BC and octabam BUILD 87 passed on the
+unit), with the sc_norm drop and MUTED SC KEY's MON skip. What was built and measured: NOTES 2026-12-28.
+Modwerk is not done: Jannik picks the route (#3216, reply posted 2026-12-28).
 
 ## The idea
 
@@ -77,5 +77,4 @@ base/octatrack-next on his word.
 
 ## Left
 
-- Hardware (one round with the sc_norm drop).
 - Modwerk after Jannik picks a route.

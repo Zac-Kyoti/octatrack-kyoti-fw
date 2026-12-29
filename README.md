@@ -134,7 +134,8 @@ In the KYOTI images, **PERSONALIZE → MUTED SC KEY** decides what a muted `KEY`
 cut by another track's solo, stops the ducking: the key fades out within about 50 ms and comes
 back when you unmute. With `MON` ON you still hear the muted key. This image has no such setting: a muted `KEY` track always ducks.
 
-A COMPRESSOR set up on stock firmware comes up with the side-chain off (`KEY` `OFF`).
+A COMPRESSOR set up on stock firmware comes up with the side-chain off (`KEY` `OFF`). Its other page-2
+knobs show stock's values until you first turn `KEY`, which sets `KGN` to unity and `KWID` to `OFF`.
 
 The DSP space comes from **SPRING REVERB**, which leaves the FX2 list; a project that
 still uses it loads it as NONE.
@@ -153,7 +154,7 @@ still uses it loads it as NONE.
 > [`tools/build_sidechain_compressor_light.py`](tools/build_sidechain_compressor_light.py)
 > builds it behind the WIP gate (`KYOTI_ALLOW_WIP=1`, see above); OS VERSION reads `140C_SCLT`.
 
-**Hardware:** the feature confirmed, this version in the KYOTI V1.9BC image (13 Dec 2026); this image not
+**Hardware:** the feature confirmed, this version in the KYOTI V1.9BC image (28 Dec 2026); this image not
 flashed as such.\
 **Final build:** [`tools/build_sidechain_compressor.py`](tools/build_sidechain_compressor.py) →
 `out/SIDECHAIN_COMPRESSOR/OCTATRACK_OS1.40C_SIDECHAIN_COMPRESSOR`
@@ -431,8 +432,8 @@ no longer fits when it is due is cancelled, with `T2 LOAD CANCELLED`. ERASE_EMPT
 BLKPYRAMD track's trigless locks alone (there they are ties). Clyps and the voice keep about 10 MB of
 sample memory.
 
-**Hardware:** this image confirmed: flashed December 28, 2026 as a test image with its own name (the same main
-OS), all checks passed. Its BLACKPYRAMIDS_303 ColdFire runtime also flashed December 15, 2026 in the standalone image (no issues). An
+**Hardware:** this image confirmed: flashed December 28, 2026, all checks passed (its VARISPEED round also as a
+test image with its own name earlier that day). Its BLACKPYRAMIDS_303 ColdFire runtime also flashed December 15, 2026 in the standalone image (no issues). An
 earlier build flashed December 11, 2026 as a
 test image with its own name: all checks passed. An earlier KYOTI V1.9BC build, with the earlier voice, flashed December 5, 2026: all tests passed
 (the one-per-core card refusal, a cancelled waiting load, Multi re-entry among them). With its earlier release

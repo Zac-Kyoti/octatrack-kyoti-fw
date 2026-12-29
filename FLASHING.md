@@ -142,6 +142,17 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-28, SIDECHAIN_COMPRESSOR KEY RANGE + MUTED SC KEY keeps MON (the author's word, after KYOTI
+  V1.9BC `5f2ca96b…` and octabam `BUILD 87` passed on the unit; V1.9, V1.9C and the standalone not flashed):**
+  SIDECHAIN_COMPRESSOR, KYOTI V1.9, V1.9C and V1.9BC, and VARISPEED / VARISPEED_EMUS (they assemble SC's switch code,
+  which moved). KEY keeps stock's 128 values: OFF, T1..T8, and anything above 8 reads and plays OFF; nothing rewrites
+  a stored KEY any more. A stock-made COMPRESSOR shows KEY OFF, KGN -64, KBAS OFF, KWID 0.5; the first turn of KEY
+  sets KGN 0 and KWID OFF where they still hold stock's values. With MUTED SC KEY = INACTIVE (octabam: MUTE STOPS),
+  MON ON still plays a muted key. What was confirmed on the unit (an MKI): OT DEMO Part 2 T1 FX2 page 2 as above;
+  KEY's first turn, its OFF..T8 stops and the switch drawing; a hand-set T8 / KGN -64 / KBAS OFF / KWID 0.5 kept through
+  SAVE, reload and power-cycle; RELOAD PART and a CLYPS full load come back KEY OFF; ducking with MON OFF and ON;
+  20-30 Part changes while playing; MUTE MODES with a key track; the KWID clip and VARISPEED's QUAN / EMUS switches;
+  a muted key heard through MON ON, ducking stopped again at MON OFF, back on unmute; ACTIVE unchanged.
 - **PROMOTED FINAL 2026-12-13, SIDECHAIN_COMPRESSOR's stock reset at the load clamp (the author's word, after the
   V1.9BC image `bbd8da0b…` passed on the unit; re-promoted the same night with the effect told by its FX id, after
   V1.9BC `3bf4c113…` and the octabam test image `OB_K127A` passed; V1.9 and V1.9C not flashed):** SIDECHAIN_COMPRESSOR,

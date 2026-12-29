@@ -43,7 +43,7 @@ ALLOW_ENV = "KYOTI_ALLOW_WIP"
 FINAL = {
     "build_mute_modes.py":                 "2ab1d82c7454d07d86b6156c63e91e31bb9a855b159cc817d319a2d51a63ce4f",
     "build_direct_jump_kyoti.py":          "7b48fdd6b6144f78e4f4966c8e6ef8c6912b3d83f0fd5f1f01730c1a9f4cd093",
-    "build_sidechain_compressor.py":       "fc0c4519cc69a718d2022013259550fef05222ed7dbb414d15332157ed63e947",   # sc_key127 (by FX id): stock KEY 127 resets at the Part validator clamp, the author 2026-12-13
+    "build_sidechain_compressor.py":       "b38e3904919012dcb30d6ce9fbb7a6e89cc76495f1281ce828479833cef9be52",   # KEY RANGE (count 128, KEY > 8 = OFF; sc_norm + sc_key127 gone), the author 2026-12-28 (V1.9BC + octabam BUILD 87 flashed OK)
     "build_reload_from_project.py":        "0c799ca6dab99a6fedec26ea61ae3edb99bc610f75d2f22b2502555b0954c9c2",
     "build_quantize_live_rec_toggle.py":   "2012abd83f75336ddc73925f0a3ebb8de16ed3ea24b4c28d226e35ef99c2a6f4",
     "build_erase_empty_trigless_locks.py": "3d60c73153771bbab8920bc0be0a31bbd72286eca5e7293c2859d1436fc4b740",
@@ -53,26 +53,26 @@ FINAL = {
     "feature_image.py": {                         # each feature + the three bug fixes (out/<FEATURE>/)
         "mainos_mute_modes.bin":                             "a37072c6b0feef0d50312b3267470ad493cf96d1b374900082f38b6f50dcb7e5",
         "mainos_quantize_live_rec_toggle.bin":               "9b51ad03846acd3f3be2d286ce6f33eea948b2e37dd6c037dbe3bdda6466fa57",
-        "mainos_sidechain_compressor.bin":                   "f80b86ee9471d0eb5ba5409fdc138573595fa651b803ef2ec6634f477862add2",   # + sc_key127, the author 2026-12-13
+        "mainos_sidechain_compressor.bin":                   "2c78dd2f7712339c594c85d3253c399a6e1108830b4471f0a436520623b43394",   # KEY RANGE, the author 2026-12-28
         "mainos_erase_empty_trigless_locks.bin":               "0f9f1f6f1b34b87ecf7f5fba74c23af2b734932540d968b1095554dc8eb61d4a",
         "mainos_reload_from_project.bin":                    "086c7ee9e16ba454e231a89cba40560f905cb626d1543a321bf1ba380963c369",
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
         "mainos_rec_trig_mute.bin":                          "f8ee2d55ac6d253699b5c4bc2a35a02c587badc3fb43353d17bfc605f47d1c10",
         "mainos_blackpyramids_303.bin":                      "a25b05cca93b5683ef1f11d26ac4c52440c7109f37dbaa8903a1ec796a4b113c",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; a trig takes the note queued for the playing step, flashed OK by the author 2026-12-15
-        "mainos_varispeed.bin":                              "7e5eadbbb301dfe5d9abc5bf5946e6bbfde8e7bb44df952b151a707e70bce620",   # vf_adopt poll (#9) + octabam #1509 + per-voice trims, the author 2026-12-28 (BC_VARI1 flashed OK)
-        "mainos_varispeed_emus.bin":                         "a324d2aa382f58105ba685c36b07b606c6ba89271ba2cbf91f97956cd517d356",   # the same round, the author 2026-12-28
+        "mainos_varispeed.bin":                              "26d2d744f07a36d63fe2d730ceb38ba87bcab4080e283409bb4caf80ad5dfbfb",   # vf_adopt poll (#9) + octabam #1509 + per-voice trims, the author 2026-12-28 (BC_VARI1 flashed OK); ui_switch.s +10 B (SC KEY RANGE sw9_widget) shifts sw9_draw/sw3_draw, 2026-12-28
+        "mainos_varispeed_emus.bin":                         "b870bccc2e77ad2318846bebcb25a7a645f57ffb505bb47d501953f1c5b68880",   # the same round, the author 2026-12-28; ui_switch.s shift (SC KEY RANGE)
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
     },
     "build_kyoti.py": {                           # CLYPS 2 (C2-AE) + PURGE SAMPLES fix + VARISPEED #1337 + rp_bpm (#7) + MUTE_MODES 0.2.5c (2026-12-02) + CLYPS C2-AG..AI (2026-12-03) + machine limits / refused loads / Multi re-entry, the author 2026-12-05 + SIDECHAIN idle gate / MON only-3 / MUTED SC KEY DUCKS in V1.8 + V1.8C, the author 2026-12-10 (V1.8BC pin left for the BLACKPYRAMIDS_303 promotion)
-        "mainos_kyoti_v1.9.bin":                             "1f1970afa51545341a5c9f1850f94549a4cf4e407720bebb24af035a64598b94",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK
-        "mainos_kyoti_v1.9c.bin":                            "e2afc457db0f5fb8796f141909fd59eda7d3d321edcfda6b3dfea016543b80a8",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK
+        "mainos_kyoti_v1.9.bin":                             "00038e4ff2d815a4b40011eb334aef5a2f5bf3f2989adbfe3a342392f9076325",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK; + SC KEY RANGE + MUTED SC KEY keeps MON: the author 2026-12-28 (V1.9BC flashed OK)
+        "mainos_kyoti_v1.9c.bin":                            "cb612c1dfb0d0e6aa256cb235f9c2991a3ea7bb17de745004793ac4027d894cb",   # + MUTED SC KEY = ACTIVE/INACTIVE + sc_key127, the author 2026-12-13 (V1.9BC flashed OK); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK; + SC KEY RANGE + MUTED SC KEY keeps MON: the author 2026-12-28 (V1.9BC flashed OK)
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
-        "mainos_kyoti_v1.9bc.bin":                           "8c98d92c5bc86f553231857a82cfe341dac86369670a4906ca9fec4ecc2f474c",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group + sc_key127: flashed OK by the author, 2026-12-13; + BP's trig pairing by the playing step (the author 2026-12-15, flashed in the standalone); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK
+        "mainos_kyoti_v1.9bc.bin":                           "067b34dec6bfe6c53353a840d3b551945e6524f1190708ae0d526310b97907ec",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group + sc_key127: flashed OK by the author, 2026-12-13; + BP's trig pairing by the playing step (the author 2026-12-15, flashed in the standalone); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK; + SC KEY RANGE + MUTED SC KEY keeps MON: the author 2026-12-28 (V1.9BC flashed OK)
     },
     "build_blackpyramids_303.py":          "33bb34c4f34f1a7aaa973bf90d400b57181e7938550633d67c442a0b252c83bf",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; trig pairing by the playing step 2026-12-15
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
-    "build_varispeed.py":                  "582db4a5b98671f28a1eedd6a63c66510627bccc1cebf60dcc93e0f2a13a4b13",   # the 2026-12-28 round (vf_adopt, #1509, trims)
-    "build_varispeed_emus.py":             "4b4570b68d3bac5bf66df987873e776cc8faec5027b94d34629617ac4719eb3f",   # the 2026-12-28 round
+    "build_varispeed.py":                  "e760186b5439d6b9878487a3e766180499ac5eb56ffcaa70285bb76db4ffdf7b",   # the 2026-12-28 round (vf_adopt, #1509, trims); + the ui_switch.s shift (SC KEY RANGE)
+    "build_varispeed_emus.py":             "55bf5d7c88102a4395d5bd364ef8ec2dd5adf47392e42be7b1873cdc4c0af8e9",   # the 2026-12-28 round; + the ui_switch.s shift (SC KEY RANGE)
 }
 
 _RULE = "  " + "-" * 72

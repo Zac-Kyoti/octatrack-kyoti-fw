@@ -43037,3 +43037,24 @@ V1.9BC 5f2ca96b…; octabam BUILD 87 out/OB_SCMK 1ea316a9… (submodules at 6b2c
 on all three (FINAL V1.9BC fails the 5 new MON cases), emu_sc_keyrange ALL GOOD (3 KYOTI + BUILD 87 + test remix),
 emu_mm_chains ALL PASS, emu_sc_mon_cf ALL GOOD (28, BC), diag_sc_norm_drop PASS (19) + power-up PASS (BC), octabam
 verify_sc_mute_key PASS.
+
+## 2026-12-28 (`sc-norm-drop`, SIDECHAIN_COMPRESSOR) — KEY RANGE + MUTED SC KEY's MON skip PROMOTED FINAL
+
+The author: V1.9BC `5f2ca96b…` and octabam BUILD 87 flashed on the MKI, all steps passed (FLASHING §4), "push and
+promote. All builds containing SC will need the new final." Rebased on a2e8705.
+- **Also re-pinned: VARISPEED and VARISPEED_EMUS.** varispeed_emus.s `.include`s tools/ui_switch.s; KEY RANGE's
+  sw9_widget is 10 B longer, so sw9_draw / sw3_draw shift (code unchanged). With origin/main's ui_switch.s both rebuild
+  to their FINALs, so the shift is the whole change. octabam references updated in the varispeed / varispeed-emus
+  manifests (plain 1fb67d0a…, vem_bp d80fcee4…, vem 9fc85be9…). VARISPEED session (kyoti-m4-06) had ended; told here.
+- **Pins (mainos):** SC unit b38e3904… / image 2c78dd2f…; V1.9 00038e4f…, V1.9C cb612c1d…, V1.9BC 067b34de… (.bin =
+  the flashed 097e5881… / f33f307d… / 5f2ca96b…); VARISPEED unit e760186b… / image 26d2d744…; VARISPEED_EMUS unit
+  55bf5d7c… / image b870bccc…. Every other FINAL builder rebuilds = its pin (MUTE_MODES, CLYPS standalone included).
+- **Checks on the final images:** BP's onepercore + erase ALL GOOD (V1.9BC, kyoti-m4-22 told). VARISPEED suites, with
+  vari-next's patched ot_emu (VEM_EMU) and card copies in out/vem/img: varispeed_test 11/11 (KYOTI_UNIT=1);
+  varispeed_emus_test 45/45 (VEM_STUB_AT=0x47fd8000: the unit's end 0x400d7b0c leaves no room for the path stub behind
+  it; ref_fx_alone after --build-variants lowbudget); varispeed_emus_switch_test ALL GATES PASS (base = the FINAL unit
+  4b4570b6 / image a324d2aa); varispeed_quan_entry_test 27/27 on VARISPEED, VARISPEED_EMUS and V1.9BC (out/emu/octabam
+  linked to vari-next's for lcd_view).
+- Docs: README SC entry (stock row's page 2 until the first KEY turn; MON with a muted key), FLASHING §4, START_HERE §6
+  (replaces the sc_key127 item), octabam SC README sizes (695 w, sc_cf 622 B, sc_ui 624 B).
+- Next: octabam pin PR (sidechain-compressor + mute-modes); Modwerk 0.2.4 after Jannik picks the route (#3216).
