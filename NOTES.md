@@ -43133,3 +43133,12 @@ runtime 681864af…), left as they are.
   heavy build's, T5-T8 = the lite final's over 20,000 frames, payload A = the lite final's words, B = heavy's.
   HEAVY1 (heavy on both cores, the studio form; OS VERSION BP_HEAVY1) OCTATRACK_BLACKPYRAMIDS_303_HEAVY1.bin 8ef29202…,
   syx 32de566c…. Not for core 0 beside eight DJ EQs (square ~571 cycles a sample against lite's ~297).
+
+## 2026-12-29 (`bp-opt`, BLACKPYRAMIDS_303) — the heavy voice on the unit
+
+The author flashed OCTATRACK_BLACKPYRAMIDS_303_HEAVY.bin (276ed96d…, mainos 3814a6cc…, 140C_BPHVY) on the MKI. One voice
+per core, the same effect in every FX slot: core 1 (T1-4) takes eight DJ EQs; core 0 (T5-8) takes seven, and eight of
+any other effect type. An eighth DJ EQ on core 0 stops the audio with loud static; the UI keeps working, and stopping and
+starting the transport (after removing it) recovers. Everything else fine. (The earlier 4x standalone: eight on core 1
+clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promoted; README draft warning updated
+(out/BP_HEAVY2/readme_heavy_draft.md).
