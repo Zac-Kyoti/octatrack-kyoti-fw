@@ -61,10 +61,19 @@ unsigned ot_admit_track(const volatile uint8_t *part, unsigned track) {
         if (t != track && signed_track(part, t)) return 0;
     return 1;
 }
+/* The machine list's row of a signed track: 5 (the standalone's sixth row); octabam's MACHINES client form
+ * (OT303_MC_CLIENT) reads its row from MACHINES' word bp_mc_row (weak: linked alone, as octabam's reference check
+ * links it, the word is absent and the row is 5). */
+#ifdef OT303_MC_CLIENT
+extern const uint32_t bp_mc_row __attribute__((weak));
+#define OT_ROWV (&bp_mc_row ? (unsigned)bp_mc_row : 5u)
+#else
+#define OT_ROWV 5
+#endif
 unsigned ot_type(unsigned type, const volatile uint8_t *ptr) {
     volatile uint8_t *part = part_base();
     uintptr_t t = (uintptr_t)ptr - (uintptr_t)(part + 0x22);
-    return type == 1 && t < 8 && signed_track(part, (unsigned)t) ? 5 : type;
+    return type == 1 && t < 8 && signed_track(part, (unsigned)t) ? OT_ROWV : type;
 }
 static void put32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
@@ -596,6 +605,7 @@ void bp_net(void) {                                     /* machine.s bp_uitail's
  * Every other Part byte is checked by stock's real validator (machine.s skips our own detour). A Part with two
  * BLKPYRAMD tracks on a core, or a stale signature, is only noted here (bp_pend: this runs inside the load; the net
  * repairs it on the UI task). */
+#ifndef OT303_MC_CLIENT                                   /* the client form: MACHINES' validator (bp_mc_keep below) */
 extern int ot_stock_validate(void *part);
 int ot_validate_part(uint8_t *part) {
     uint8_t saved[8][12]; unsigned mask = 0;
@@ -619,6 +629,7 @@ int ot_validate_part(uint8_t *part) {
         }
     return result;
 }
+#endif
 /* The sequencer: the step handler 0x4009d1e8 schedules a track's next step right after the step
  * before it fires -- about a step ahead (ot_emu trace; MT5 on the unit: our renderer saw that next
  * step's call before or after the current trig, in either order). Two hooks:
@@ -1300,3 +1311,84 @@ int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) 
     U32(0x80001c80u) = (uint32_t)(uintptr_t)(cursor + 4 + 2 * n);
     return 0;
 }
+
+#ifdef OT303_MC_CLIENT
+/* ---- octabam: BLKPYRAMD as a MACHINES client (docs/specs/MACHINES.md) ----------------------------------------------
+ * MACHINES holds the machine list, SRC SETUP, their commits, the Part validator, the page resolver and the UI tick for
+ * every client; this form answers its hooks instead of patching those sites. MACHINES signs the track ('O','T',1 is
+ * this client's signature) and asks:
+ *   admit   before a track of another machine becomes a BLKPYRAMD (and HOOKS' paste guard / mc_admit_part): one per
+ *           DSP core, ONE 303 PER CORE! otherwise (machine.s bp_mc_admit, in HOOKS' admit ABI)
+ *   change  the switch to and from a BLKPYRAMD, in place of MACHINES' defaults and new-track init: FLEX's values
+ *           stashed while the track is one, its own knobs parked while it is not, AMP and LFO left alone, as ot_assign
+ *   keep    the Part validator, per signed track: a load (the net's next pass is a full one; a Part with two on a
+ *           core or a stale signature is noted for it, as ot_validate_part did)
+ *   page    the PLAYBACK descriptor
+ * MACHINES writes the signature before the change hook enters, over the parked knobs' mark and their first two
+ * bytes (PTCH, CUT live at the signature's place while the track is another machine); admit, which always runs
+ * first in that commit, keeps those three bytes of both Part copies for it. */
+extern const uint8_t bp_mc_defaults[12] __attribute__((alias("ot_defaults")));
+uint32_t bp_mc_page(const volatile uint8_t *type_ptr) {
+    (void)type_ptr;
+    return page();
+}
+static const volatile uint8_t *pre_part = 0;              /* the Part admit last saw, its track, and the three */
+static uint32_t pre_t = 0xffu;                            /* signature-place bytes of it and its SRAM copy */
+static uint8_t pre[2][3] = {{0, 0, 0}, {0, 0, 0}};
+/* the Part at p is one of the current bank's four */
+static unsigned bank_part(const volatile uint8_t *p) {
+    uintptr_t off = (uintptr_t)p - (U32(BANK) + PART_OFF);
+    return U32(BANK) && off < 4u * PART_STRIDE && off % PART_STRIDE == 0;
+}
+uint32_t bp_admit(const volatile uint8_t *part, unsigned t, const volatile uint8_t *sig) {
+    if (!(sig[0] == 'O' && sig[1] == 'T' && sig[2] == 1) || t >= 8) return 0;
+    pre_t = 0xffu;
+    if (bank_part(part)) {
+        const volatile uint8_t *copies[2] = {part, part - (U32(BANK) + PART_OFF) + SRAM_PART};
+        for (unsigned c = 0; c < 2; ++c)
+            for (unsigned i = 0; i < 3; ++i) pre[c][i] = copies[c][SIG + 30 * t + i];
+        pre_part = part; pre_t = t;
+    }
+    if (ot_admit_track(part, t)) return 0;
+    ++bp_refusals;
+    return (uint32_t)(uintptr_t)ot_reject_name;
+}
+void bp_mc_keep(uint8_t *part, unsigned track, int restore) {
+    (void)track;
+    if (restore) return;
+    bp_wake = 1;                                          /* a load: the net's next pass is a full one */
+    unsigned mask = 0;
+    for (unsigned t = 0; t < 8; ++t) {
+        if (has_sig(part, t) && part[0x22 + t] != 1) bp_pend = 1;
+        if (signed_track(part, t)) mask |= 1u << t;
+    }
+    if (two(mask & 0x0fu) || two(mask & 0xf0u)) bp_pend = 1;
+}
+/* entering: MACHINES has signed both copies; the parked knobs (or the defaults) become the track's, FLEX's stashed */
+static void bp_enter(volatile uint8_t *part, unsigned t) {
+    volatile uint8_t *copies[2] = {part, part - (U32(BANK) + PART_OFF) + SRAM_PART};
+    unsigned have = pre_part == part && pre_t == t;
+    for (unsigned c = 0; c < 2; ++c) {
+        volatile uint8_t *p = copies[c], *s = p + SIG + 30 * t;
+        uint8_t v[12];
+        for (unsigned i = 0; i < 3; ++i) s[i] = have ? pre[c][i] : 0;   /* the bytes before the signature */
+        VARI_TAKE(p, t);
+        for (unsigned k = 0; k < 12; ++k) v[k] = (uint8_t)parked_value(p, t, k);
+        flex_stash(p, t);
+        for (unsigned k = 0; k < 12; ++k) *knob(p, t, k) = v[k];
+        s[0] = 'O'; s[1] = 'T'; s[2] = 1;
+    }
+    pre_t = 0xffu;
+    /* the track's live bytes, as ot_assign's tail */
+    if (part != part_base() || play_part(t) != part_base()) return;
+    if (part[0x22 + t] == 1) ((void (*)(unsigned, unsigned, unsigned))TRK_SEED)(U8(0x100b14ceu), U8(PART_IDX), t);
+    U8(0x8000182au + t) = 0xff; U8(0x80001832u + t) = 0xff;
+}
+void bp_mc_change(volatile uint8_t *part, volatile uint8_t *copy, unsigned t, int entering) {
+    (void)copy;                                           /* = part's SRAM copy: both are written here */
+    if (!bank_part(part) || t >= 8) return;
+    if (entering) bp_enter(part, t);
+    else ot_assign(part, t, 0);                           /* still signed: FLEX back, the knobs parked */
+    bp_wake = 1;
+}
+#endif

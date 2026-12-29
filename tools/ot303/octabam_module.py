@@ -215,6 +215,8 @@ def runtime_source(defines=()):
         mul_align = sections_of(mo)[".text"]
     mach = (CF / "machine.s").read_text()
     assert not re.search(r"^\s*\.(data|section|bss)\b", mach, re.M), "machine.s: .text only"
+    if "OT303_MC_CLIENT" in defines:                  # machine.s's .ifdef sees the client form too
+        mach = "        .set    OT303_MC_CLIENT, 1\n" + mach
 
     chunks = {("machine", "text"): mach.splitlines()}
     for u in C_UNITS:
@@ -492,8 +494,17 @@ def main():
         got = link_alone(src, dram.RESERVE, cpu)
         if got != ref:
             n = next((i for i in range(min(len(got), len(ref))) if got[i] != ref[i]), min(len(got), len(ref)))
-            sys.exit(f"bp_runtime.s (-mcpu={cpu}) is not the standalone runtime: {len(got)} vs {len(ref)} B, "
+            sys.exit(f"the runtime unit (-mcpu={cpu}) is not the standalone runtime: {len(got)} vs {len(ref)} B, "
                      f"first difference at +0x{n:x}")
+    print(f"  the runtime unit: {len(ref)} B linked alone at 0x{dram.RESERVE:08x} (5407 and 54455) = the standalone "
+          f"runtime, sha256 {hashlib.sha256(ref).hexdigest()}")
+    # octabam's form is the MACHINES client (OT303_MC_CLIENT: the same sources, MACHINES' sites left to MACHINES);
+    # its pin is its own bytes, linked alone at the same address for either CPU
+    src = runtime_source(("OT303_MC_CLIENT",))
+    rb = {cpu: link_alone(src, dram.RESERVE, cpu) for cpu in ("5407", "54455")}
+    if rb["5407"] != rb["54455"]:
+        sys.exit("bp_runtime.s (the client form) links differently for 5407 and 54455")
+    ref = rb["5407"]
     sha = hashlib.sha256(ref).hexdigest()
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "bp_runtime.s").write_text(src)
@@ -507,8 +518,8 @@ def main():
     if m2 != m:
         man.write_text(m2)
         print(f"  manifest.py: RUNTIME_SHA256 pinned to {sha[:16]}...")
-    print(f"  bp_runtime.s: {len(ref)} B linked alone at 0x{dram.RESERVE:08x} (5407 and 54455) = the standalone "
-          f"runtime, sha256 {sha}")
+    print(f"  bp_runtime.s (the MACHINES client form): {len(ref)} B linked alone at 0x{dram.RESERVE:08x} (5407 and "
+          f"54455), sha256 {sha}")
 
     write_section()
 
