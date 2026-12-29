@@ -43077,3 +43077,31 @@ change hooks) and #1487 (the section form). Done locally; nothing pushed.
   8, octabam_image_check bp-section-fx ALL GOOD, selftest, lint, docs 0 problems; all 5 BP remixes build.
   tools/ot303/verify_mc_client.py (verify_ot303 ui + park jobs, OT303_UI_ONLY) on test/blackpyramids-303: ALL GOOD
   (park edit reported only: MACHINES' editor writes FLEX's bytes on another machine's track -- backlog 27 "Open").
+
+## 2026-12-29 (`bp-mc`, BLACKPYRAMIDS_303) — the octabam section with one-word branches (octabam #1621 merged)
+
+Hand-off from kyoti-m4-b7 (octabam#1490 item 3): b7's dsp_asm PR sambanks/octabam#1621 (backward label branches,
+`dsp_asm -short` / `DspSection(short_branches=True)`) MERGED ad86f844; BP's side is ours. Also: #1487 and #1618
+merged, so #1620 rebased onto main d668d08e (74ae07c1; THIRD_PARTY conflict only).
+- c29f317 (pushed): section_source leaves every branch a branch to its label (no `>$xxxxxx ; label` / @BACKn@:
+  with -short those literals go stale, b7 saw a bra 5 instructions off), refuses label branches outside STOCK_SHORT;
+  section_build assembles with STOCK_SHORT; manifest short_branches=True; octabam_section_check runs octabam's
+  assemble_syms through its real registry with this tree's flag.
+- Words: 977 / 974 -> 923 / 920 (A / B; the card 924 / 921, RELOC's copy one shorter). The new source assembled long
+  = the old section word for word. octabam_section_check (octabam main + #1621's dsp_asm, built fresh in the clone's
+  own vendor/ copy -- the old one was a symlink into bp-sect's clone): 2 payloads x 4 orgs x X/P = ours, ALL GOOD.
+- host_check: BIT-EXACT at card, X, P, X:800, P:c3a, X:1700, both payloads (12 runs); saw 280.7 / square 296.6
+  cycles a sample, non-BP record 47.8 (long form 283.3 / 300.2 / 51.5) = the card build's. ColdFire unit unchanged
+  (bp_runtime 2d5d448d); finals untouched (octabam form only).
+- octabam: pin c29f317, Evidence EMULATOR entry, changelog sentence; test/blackpyramids-303 builds 923 / 920,
+  octabam_image_check ALL GOOD, verify_mc_client ALL GOOD on it.
+- Rebased again onto main a3265d17 (#1631: up to eight MACHINES clients, mc_pb_table in DRAM past three; OCTA303 and
+  SAWWW clients). #1620 now 38a56d9f (client) + 9b1083bf (short branches), pushed, MARKED READY. Fixed on the way:
+  yesterday's mc_setup_edit6 change was made in the GENERATED machines_unit.s only (generate.py --check would have
+  failed); now in machines.s, reading mc_pb_table (stock PB_TABLE past three clients is not the table), regenerated;
+  verify.py editor case + AB cf fixture publish into mc_pb_table. Took main's real_clients. OCTA303 / SAWWW / WAVE CF
+  conflict reasons with BP rewritten: the FLEX renderer 0x400d6438 (BP's SymbolRef vs HOOKS' flex_render), not row 5.
+- Gates on a3265d17: machines/verify.py PASS on blackpyramids-303, machines, wavecf-machines, drummer, clyps-machines,
+  hooks-machines-all (each built first: the installed step reads the last image built); verify_hooks hooks-chrom-bp 138;
+  AB cf 8; generate --check; c_units; docs/verify-docs 0 problems; lint; selftest; changelog. octabam_image_check ALL
+  GOOD on all five BP images (923 / 920); verify_mc_client ALL GOOD. Octabam form not flashed.
