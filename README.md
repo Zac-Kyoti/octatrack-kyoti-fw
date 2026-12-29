@@ -132,7 +132,7 @@ smooth at short attack and release settings. The two knobs cannot cross.
 In the KYOTI images, **PERSONALIZE → MUTED SC KEY** decides what a muted `KEY` track does.
 `ACTIVE` (the default), it keeps driving the compression. `INACTIVE`, a `KEY` track you mute, or one
 cut by another track's solo, stops the ducking: the key fades out within about 50 ms and comes
-back when you unmute. This image has no such setting: a muted `KEY` track always ducks.
+back when you unmute. With `MON` ON you still hear the muted key. This image has no such setting: a muted `KEY` track always ducks.
 
 A COMPRESSOR set up on stock firmware comes up with the side-chain off (`KEY` `OFF`).
 
