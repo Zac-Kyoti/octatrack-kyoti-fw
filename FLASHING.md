@@ -144,10 +144,11 @@ PERSONALIZE is reset by every flash, so features are off until you re-enable the
 quick check for each:
 
 - **PROMOTED FINAL 2026-12-29, BLACKPYRAMIDS_303's heavy voice (the author's word, after `140C_BPHVY`, `.bin`
-  `276ed96d…`, passed on the unit):** the studio build, `OT303_HEAVY=1`, standalone only. A voice on each core, the
-  same effect in every FX slot: tracks 1–4 take eight DJ EQs, tracks 5–8 seven; an eighth DJ EQ on tracks 5–8 stops
-  the audio with loud static (the screen keeps working; remove it, then stop and start the transport). Eight of any
-  other effect: clean. Check: OS VERSION `140C_BPHVY`; a BLKPYRAMD on T1 and T5, a second on T2 refused; saw and
+  `276ed96d…`, passed on the unit):** the studio build, `OT303_HEAVY=1`, standalone only. A voice on each core:
+  tracks 1–4 clean with eight effects of any kind at any WAVE; tracks 5–8 take seven at any WAVE, and an eighth effect
+  (DJ EQ, FILTER, DARK REV, LO-FI among those tried) stops the audio with loud static as soon as WAVE leaves pure saw
+  (0); at saw eight play, except eight DJ EQs. The screen keeps working; remove the effect, then stop and start the
+  transport. Check: OS VERSION `140C_BPHVY`; a BLKPYRAMD on T1 and T5, a second on T2 refused; saw and
   square with RES high; C0–C6; ties, slides, accents; Part and pattern changes. Pins (mainos): unit `2b495c1f…`,
   image `3814a6cc…`.
 - **PROMOTED FINAL 2026-12-28, SIDECHAIN_COMPRESSOR KEY RANGE + MUTED SC KEY keeps MON (the author's word, after KYOTI

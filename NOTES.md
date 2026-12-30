@@ -43154,3 +43154,8 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   a held note's last step and ends at the next N (step length from the audio's own repeat). On the lite final:
   N...N... and NTTT all releases, 0 drops; NGGG 15 drops of 2 ms just before the last trigless trig of each tie, on
   heavy identically -> backlog 48 (not checked on the unit). `--audio RUN_DIR` re-judges a saved run.
+- **Correction (the author, 2026-12-29, same day):** core 0 (T5-T8) is limited by WAVE too: an eighth effect of any
+  kind tried (FILTER, DARK REV, LO-FI, DJ EQ) gives the same loud static as soon as core 0's WAVE leaves pure saw (0);
+  at saw eight play except eight DJ EQs. Core 1 (T1-T4) is clean in every case. So core 0's limit is seven effects at
+  any WAVE. README warning, FLASHING §4, BLACKPYRAMIDS_303.md §7 and the FINAL comment corrected; the image and pins
+  are unchanged.

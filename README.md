@@ -233,10 +233,10 @@ December 15, 2026: ties and slides held through long hands-off runs, no issues.\
 
 > ⚠️ **Studio use only.** The heavy voice uses about twice the DSP time of the standard voice: up to about
 > 570 DSP cycles a sample with the square wave, against about 300. With heavier projects and FX setups the DSP
-> can run out of time. On the author's MKI, with a voice on each core and the same effect in every FX slot: tracks
-> 1–4 take eight DJ EQs and tracks 5–8 take seven; an eighth DJ EQ on tracks 5–8 stops the audio with loud static
-> (the screen keeps working; stop and start the transport after removing it). Eight of any other effect played
-> clean. Save often, and use the standard build for live sets.
+> can run out of time. On the author's MKI, with a voice on each core: tracks 1–4 play clean with eight effects of
+> any kind at any WAVE. Tracks 5–8 take seven at any WAVE; an eighth effect there plays only with WAVE at pure saw (0)
+> and never as eight DJ EQs. Past that the audio stops with loud static (the screen keeps working: remove the effect,
+> then stop and start the transport). Save often, and use the standard build for live sets.
 
 The same machine with the earlier 4× voice instead of the 2× one: the filter 4× oversampled at 176.4 kHz,
 the square's shaper and the envelopes worked every sample. It keeps the standard voice's later improvements:
@@ -244,8 +244,8 @@ the soft attack following the note, no resonance easing, the cleaner square on h
 as loud as saw, the top-note tamer, the C0–C6 range and the minimum note length. Everything else (knobs,
 notes, accents, slides, ties, limits) is as above. Only this standalone build has it.
 
-**Hardware:** this image flashed December 29, 2026: plays as above; one voice per core with eight effects on
-each core, except eight DJ EQs on tracks 5–8 (seven are fine).\
+**Hardware:** this image flashed December 29, 2026: plays as above; one voice per core, eight effects of any kind
+on tracks 1–4, seven on tracks 5–8 (eight there only at pure saw, and not eight DJ EQs).\
 **Final build:** `OT303_HEAVY=1` [`tools/build_blackpyramids_303.py`](tools/build_blackpyramids_303.py) →
 `out/BLACKPYRAMIDS_303_HEAVY/OCTATRACK_OS1.40C_BLACKPYRAMIDS_303_HEAVY`
 

@@ -72,7 +72,7 @@ FINAL = {
     },
     "build_blackpyramids_303.py": {               # the lite voice (default) and the studio heavy voice (OT303_HEAVY=1)
         "mainos_blackpyramids_303.bin":                      "33bb34c4f34f1a7aaa973bf90d400b57181e7938550633d67c442a0b252c83bf",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; trig pairing by the playing step 2026-12-15
-        "mainos_blackpyramids_303_heavy.bin":                "2b495c1fa82075473fd1a9c008272a94d222f38a14ba10178067b79a4164548a",   # the heavy voice, the author 2026-12-29 (flashed: 8 DJ EQs on core 1, 7 on core 0)
+        "mainos_blackpyramids_303_heavy.bin":                "2b495c1fa82075473fd1a9c008272a94d222f38a14ba10178067b79a4164548a",   # the heavy voice, the author 2026-12-29 (flashed: core 1 any 8 effects; core 0 7, 8 only at pure saw and not 8 DJ EQs)
     },
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
     "build_varispeed.py":                  "e760186b5439d6b9878487a3e766180499ac5eb56ffcaa70285bb76db4ffdf7b",   # the 2026-12-28 round (vf_adopt, #1509, trims); + the ui_switch.s shift (SC KEY RANGE)

@@ -635,8 +635,9 @@ never octabam, Modwerk or KYOTI) is this 4× engine with `OT303_BEST` (the C6 ra
 the soft attack by note at the per-sample rate), `OT303_ATK05`, `OT303_NO_RESGUARD` and `OT303_R4F` (the square's
 falling edge after the shaper, the blends' level, the top-note tamer): the lite voice's sound and range changes,
 none of its savings. `OT303_BEST=0` still builds the earlier 4× voice. About 435 (saw) / 572 (square) cycles a
-sample. On the author's MKI one voice per core takes eight effects on each core except eight DJ EQs on core 0
-(T5–T8): seven there.
+sample. On the author's MKI, one voice per core: core 1 (T1–T4) plays clean with eight effects of any kind at any
+WAVE; core 0 (T5–T8) takes seven at any WAVE, and eight only with WAVE at pure saw (0) and not eight DJ EQs (past
+that, loud static until the transport restarts).
 
 Never in the heavy voice, whatever a later change proposes:
 - **The lite voice's savings**, each a cost to the sound: the 2× ladder with refitted coefficients; the control
