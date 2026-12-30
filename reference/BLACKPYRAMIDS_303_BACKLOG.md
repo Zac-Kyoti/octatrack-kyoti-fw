@@ -106,10 +106,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
     (octabam's pressure render does not run a hook-only voice).
 ## Modwerk port
 
-23. **T5 / medium pattern ~105-114 % (CPU FULL)** even with A and the bit-exact trims: BP's own share (~11 %) has to
-    drop further; any non-bit-exact trim is a sound change.
-24. **Housekeeping**: BP's Y claim vs Output Matrix core 0 (Y $c00+$c1) unchecked; BP's Y range not claimed on the
-    agent board; board claims expire 2026-12-13; controller trust rows tie module updates to base releases.
+23. **Modwerk base part = repeat98/modwerk#3299** (draft, 2026-12-30, into base/octatrack-next): feature 16 (first to land
+    keeps it vs Master Thru #3191), LISTED_LATER, recipes recaptured. Asked Jannik there: the CPU (~105 % on the medium
+    pattern with one BP: waiver, or more savings?), Output Matrix's Y $c00-$cc0 inside BP's Y block on core 0, the
+    4x-era price file. Left: this exact base on the MKI, CI, his answers, then the module PR on main.
 25. **MKI session still owed**: Jannik's NONE-everywhere T5 stall test, soak (needs mido + python-rtmidi),
     listening, power cycle, modules:compat to post on BP's own PR; the re-imported twin (twin-ri) measured on T1.
     (device:price done 2026-12-28 for the narrow-B lease PR, repeat98/modwerk#3275.)
