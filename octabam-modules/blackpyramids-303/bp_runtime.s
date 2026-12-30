@@ -26,6 +26,7 @@
         .global ot_tick_hook, ot_pmtr_pb
         .else
         .global bp_mc_admit
+        .global ot_row_type             | HOOKS' machine_ui asks it at the [TRACK] double-tap (d0 the type -> the row)
         .endif
         .global ot_glyph, ot_step_hook, ot_note_hook, ot_chooser_level, ot_setup_value_hook
         .global ot_slic_a, ot_slic_b, ot_slic_c

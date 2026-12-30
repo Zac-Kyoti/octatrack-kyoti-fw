@@ -380,10 +380,13 @@ def main():
             if c == 'part' and name in ('away', 'edit'):     # nothing else of the Part moved
                 good &= all(b[i] == stock_part[i] for i in range(6322) if i not in nb)
             if MC and name == 'edit':
-                # MACHINES' SETUP editor writes a client's row into its base's (FLEX's) bytes, not the parked ones:
-                # reported, not judged (docs/specs/MACHINES.md "The list and SRC SETUP")
+                # MACHINES' SETUP editor (octabam #1635): on a track that is not the client, the client's row edits
+                # nothing, so browsing the list can't change the sound -- the whole Part stays as stock left it
+                good = (b[0x22 + t] == 0 and not sig and knobs_of(b) == knobs_of(stock_part)
+                        and (c != 'part' or bytes(b) == bytes(stock_part)))
                 print(f'park {name:6} {c:6}: type {b[0x22 + t]} {"OT-303" if sig else "-"} knobs {list(knobs_of(b))} '
-                      f'NEIGHBOR {list(parked_of(b))}: MACHINES\' editor (FLEX\'s bytes), not judged')
+                      f'NEIGHBOR {list(parked_of(b))}: {"nothing edited, as wanted" if good else "WRONG (edited)"}')
+                ok &= good
                 continue
             print(f'park {name:6} {c:6}: type {b[0x22 + t]} {"OT-303" if sig else "-"} knobs {list(knobs_of(b))} '
                   f'NEIGHBOR {list(parked_of(b))}: {"as wanted" if good else "WRONG"}')
