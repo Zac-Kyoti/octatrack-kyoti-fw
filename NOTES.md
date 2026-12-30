@@ -43184,3 +43184,12 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   Test image OCTABAM89 (bp-machines, BUILD 89): .bin 99c4af1f…, syx 5f765bab…, mainos 5b426beb…
   (bp-opt/out/octabam-bprend/out/OB_BPMACH1/), NOT flashed.
 - Modwerk: repeat98/modwerk#3275 (narrow B, the PR promised on #2495) MERGED by Jannik 2026-12-29 07:55Z.
+- **2026-12-30: OCTABAM89 on the unit (the author):** the PR's checks all work (three machines together, own letters,
+  double-tap rows, Flex unchanged), but with two of each machine: sluggish UI and sound, timing drift against an
+  external master clock, crackles, crashes; an OCTA303 added to T5-T8 beside seven DJ EQs + BP crashed the unit
+  (overload, expected). Cause: with MACHINES each client counts only its own kind; HOOKS' MC_LIMIT = 2 (all kinds,
+  Sam's CF measurement) is not kept. Draft issue for Sam (per-Part limit + every machine keeping its own knobs like
+  BP's change hook) in the session scratchpad, NOT posted.
+- **MACHINE LIMIT** (the author): the octabam form's refusal reads MACHINE LIMIT (beb3eaa, client unit ca71da62…;
+  standalone / V1.9BC unchanged). #1638 re-pinned + rebased onto c434b670 (8c95886f), all gates pass again, comment
+  posted (issuecomment-8207436135).
