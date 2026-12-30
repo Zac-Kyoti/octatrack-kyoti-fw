@@ -43169,3 +43169,18 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   save + reload, Part / pattern changes, ties, slides).
 - Sam on #1620's two questions: the knobs edit only the row of the machine the track is on; other rows sharing those
   bytes do nothing (separate MACHINES PR, every client) = backlog 44. The author: start 44 and 40 together.
+- **Backlog 44 done by Sam himself:** sambanks/octabam#1635 (merged 2026-12-30 00:44Z): SRC SETUP's knobs edit only the
+  track's own machine row, for every client (MACHINES' mc_setup_edit6 + a HOOKS setup_edit bridge). Checked on BP:
+  verify_ot303's park edit job now judges it (f91563f): nothing edited on c23b4ca4, edited (LOOP 8) on OCTABAM88.
+- **Backlog 40: octabam PR sambanks/octabam#1638** (fork branch blackpyramids-303-flex-render 5613eb23 on c23b4ca4):
+  BP last on HOOKS' flex_render (ot_render already hands other tracks to stock: no byte change), machine_ui draws BP's
+  3 and asks ot_row_type (exported in the client form, f91563f, unit bytes unchanged 2d5d448d…) and overrides BP's
+  own two detours; OCTA303 / WAVE CF conflicts with BP removed, SAWWW's reason = the DSP seam; remix test/bp-machines;
+  verify_hooks: an installed-image Unicorn case (BP's 3 + row 7; mutation without the type call fails: row 1).
+  verify_ot303 reads BP's row from bp_mc_row (24f31c1; it assumed 5, failed at row 7). Gates: verify_hooks all passed
+  on bp-machines, hooks-chrom-bp, hooks-machines-all, clyps-machines; machines gate 94 PASS on bp-machines and
+  blackpyramids-303; image check ALL GOOD on all six BP remixes; verify_mc_client ALL GOOD (rows 7 and 5);
+  diag_tie_trigless on bp-machines T2 (OCTA303 heading the chain): 17 notes, 0 drops; docs / lint / selftest pass.
+  Test image OCTABAM89 (bp-machines, BUILD 89): .bin 99c4af1f…, syx 5f765bab…, mainos 5b426beb…
+  (bp-opt/out/octabam-bprend/out/OB_BPMACH1/), NOT flashed.
+- Modwerk: repeat98/modwerk#3275 (narrow B, the PR promised on #2495) MERGED by Jannik 2026-12-29 07:55Z.

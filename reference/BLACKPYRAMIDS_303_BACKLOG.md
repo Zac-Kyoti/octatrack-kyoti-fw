@@ -91,16 +91,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
     never stick, because BP's net (bp_uitail) repairs a landed clash itself (CLYPS port NOTES 2026-12-04, "waiting
     loads asked again"). CLYPS adds cl_mcwait in V1.9BC so such a load is refused with the toast instead of the net
     quietly reverting a track (WIP, BC_WAIT1). A list that refuses the pick itself would be tidier; low priority.
-40. **BP on HOOKS' FLEX renderer chain** (the author, 2026-12-29: a follow-up octabam PR; #1620 merged, STARTED 2026-12-29). Today
-    BP's renderer takes the FLEX renderer entry 0x400d6438 alone (SymbolRef -> ot_render) and sends a non-BP track
-    straight to stock 0x40004008; OCTA303, WAVE CF, SAWWW, CX OSC, USB MIDI TRACKS, GRANULAR and ANALOG BD share the
-    entry through HOOKS' `flex_render` bridge (modules/hooks/manifest.py FLEX_RENDER), each handing a track not its
-    own to the next. Do: BP joins FLEX_RENDER, and the client form's ot_render (OT303_MC_CLIENT only; finals
-    byte-identical) jumps to the next renderer instead of stock. Also HOOKS' `machine_ui` (on beside OCTA303, WAVE CF,
-    SAWWW or CX OSC): it takes the tab letter 0x4004012c and the [TRACK] double-tap 0x400788c4, where BP has its own
-    detours, so BP joins it too (its glyph and signature in MACHINE_GLYPHS, its two detours dropped in the client
-    form). Then BP sits beside OCTA303 and WAVE CF (drop their conflict rows). Cost: one jump per non-BP FLEX track:
-    bench both CPUs.
+40. **BP beside OCTA303 and WAVE CF: octabam PR sambanks/octabam#1638 OPEN** (2026-12-29, ready, CI pending): BP last on
+    HOOKS' flex_render, machine_ui draws its 3 and asks ot_row_type, OCTA303 / WAVE CF conflicts dropped (SAWWW's kept:
+    the DSP seam), test remix bp-machines; pin 24f31c1. Test image OCTABAM89 (bp-machines) built, not flashed. Left:
+    the unit, then Sam's merge.
 41. **BP's DSP source seam chained** (larger; after 40). BP's DspHook (A P:$39C / B P:$1A2) returns a non-BP record
     to stock; SAWWW (DspOverride into OCTA303 SEAM), OCTA303 SEAM and ANALOG BD hook the same seam. BP's section would
     hand a non-BP record on to the next seam owner. Then BP beside SAWWW, ANALOG BD and OCTA303 SEAM, DSP time per
@@ -110,11 +104,6 @@ author decides by ear (A/B pack, at most 10 comparisons).
     NEIGHBOR LINK 0x40005030 (live request); MACHINE ARP 0x4004fc84; SCALE QUANTIZER HOOKS' chromatic sites
     (declared conflict). A HOOKS bridge or a moved site would fix each. Pricing: BP keeps `pressure_blocker`
     (octabam's pressure render does not run a hook-only voice).
-44. **SRC SETUP edits only the track's own machine row** (Sam on #1620, 2026-12-29: a separate MACHINES PR, for every
-    client; STARTED 2026-12-29 with 40, the author's word). The knobs edit only the row of the machine the track is on; on any other row sharing those bytes (FLEX's
-    row on a client's track, a client's row on a FLEX / STATIC / other client's track) they do nothing, so browsing
-    the list can't change the sound. Today mc_setup_edit6 edits FLEX's bytes from any of those rows.
-
 ## Modwerk port
 
 23. **T5 / medium pattern ~105-114 % (CPU FULL)** even with A and the bit-exact trims: BP's own share (~11 %) has to
