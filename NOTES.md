@@ -43193,3 +43193,17 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
 - **MACHINE LIMIT** (the author): the octabam form's refusal reads MACHINE LIMIT (beb3eaa, client unit ca71da62…;
   standalone / V1.9BC unchanged). #1638 re-pinned + rebased onto c434b670 (8c95886f), all gates pass again, comment
   posted (issuecomment-8207436135).
+
+## 2026-12-30 (`bp-mc`, BLACKPYRAMIDS_303) — Modwerk base part #3299: MKI runs, Y clear of Output Matrix
+
+- **MKI, twin of #3299's first head (857e3a868 + BP module, base 00743c5e):** two price runs, first BP 106.1 / 109.1 %
+  (T5), second 114.3 / 115.7 %, admission medium mean frame 66.3 % both runs, 0 dropped. Control (28 Dec twin-0811b,
+  same evening): 104.6 %, mean 65.4 %. Envelope-tempo-off twin: mean 65.8 %. So the newer base costs ~0.9 points of
+  mean frame with BP on the medium pattern, ~half of it the envelope tempo. Peaks scatter 3-5 points. A first try of the
+  envelope-off twin crashed the unit: an `rts` added to `mw_envelope_sent`, which is reached by a jmp detour.
+- **Review on #3299:** BP's Y claim $7a5-$feb covered Output Matrix's Y $c00-$cc0 on core 0. Stock-free Y has no room
+  for TH + LT + state beside it (1,953 against 1,946). The base form (base_engine.py, c1e6a2a) now keeps LT in X at
+  $7cfc-$7fef; its two reads are X moves; Y claims TH $7a5-$ba6 and state $f40-$feb; bp_base_data.py has Y_CLAIMS.
+  host_check OT303_BASE=1 BIT-EXACT, cycles unchanged. Card forms untouched.
+- **Modwerk:** #3299 head 578bedd9d (regions, claims, three resident-engine tests that only run with the DSP toolchain);
+  Fix PR repeat98/modwerk#3302 (ledger refuses cross-feature overlaps unless implied). twin-3299b built, not on a unit yet.
