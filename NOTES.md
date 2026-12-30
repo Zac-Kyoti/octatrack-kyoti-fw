@@ -43142,3 +43142,15 @@ any other effect type. An eighth DJ EQ on core 0 stops the audio with loud stati
 starting the transport (after removing it) recovers. Everything else fine. (The earlier 4x standalone: eight on core 1
 clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promoted; README draft warning updated
 (out/BP_HEAVY2/readme_heavy_draft.md).
+- **PROMOTED FINAL (the author's word, 2026-12-29):** the heavy voice, `OT303_HEAVY=1`, rebased onto main 4c814cf and
+  rebuilt byte-identical to the flashed image (.bin 276ed96d…, mainos image 3814a6cc…, unit 2b495c1f…). FINAL:
+  build_blackpyramids_303.py is now a dict (lite unit 33bb34c4…, heavy unit 2b495c1f…), feature_image.py +
+  mainos_blackpyramids_303_heavy.bin 3814a6cc…; lite final (a25b05cc…) and V1.9BC (067b34de…) rebuilt at their pins.
+  README entry (studio-only warning with the unit's DJ EQ limits), BUILD_KYOTI, FLASHING §4, START_HERE §6. The roadmap
+  is retired: its "never in the heavy voice" list now in reference/BLACKPYRAMIDS_303.md §7, its open points in the
+  backlog (45-47).
+- **diag_tie_trigless's verdict fixed** (it failed every line with an untied note, and T5-T8 read "never sounded"):
+  the capture holds tracks 1-4 only, so T5-T8 are refused with that reason; a gap counts as a release when it starts in
+  a held note's last step and ends at the next N (step length from the audio's own repeat). On the lite final:
+  N...N... and NTTT all releases, 0 drops; NGGG 15 drops of 2 ms just before the last trigless trig of each tie, on
+  heavy identically -> backlog 48 (not checked on the unit). `--audio RUN_DIR` re-judges a saved run.

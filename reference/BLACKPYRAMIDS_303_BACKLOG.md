@@ -6,11 +6,6 @@ parks a BlackPyramids idea adds it here (one line + where the detail lives); any
 (NOTES.md keeps the history). Nothing here is scheduled until the author says so. **Sound** = changes how BP sounds: the
 author decides by ear (A/B pack, at most 10 comparisons).
 
-**The heavy (4x) voice as a studio build**: BUILT 2026-12-28 with the lite voice's carry-overs (worktree bp-opt,
-OCTATRACK_BLACKPYRAMIDS_303_HEAVY, `OT303_HEAVY=1`, standalone only, on the author's GitHub only). Waiting for the author's flash;
-on promotion: FINAL pins, the README entry with its studio-only DSP warning (out/BP_HEAVY2/readme_heavy_draft.md),
-BUILD_KYOTI / FLASHING, START_HERE §6's heavy line; then retire reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md.
-
 ## Sound / voice (all need the author's ear)
 
 1. **Clean-VOL knee**: linear to about -3 / -1 dBFS, then tanh. Clean VOL still reaches full scale on accented
@@ -24,6 +19,13 @@ BUILD_KYOTI / FLASHING, START_HERE §6's heavy line; then retire reference/BLACK
 5. **More than +3 dB of drive without clipping**: needs a DSP input-stage change. Idea only. Calibration §7.
 6. **Low-CUT resonance vs OCTA303**: the 350 Hz loop high-pass finding predates the 2026-10-21 recalibration (loop
    now 55 Hz); re-measure before acting. (OCTA303's fs/4 whistle is its own fault.) Memory octa303 comparison.
+
+45. **Heavy voice: a little ladder clipping held A5-C6** at RES 127, CUT ~80 (mostly square): the top-note tamer is
+   only at 1/6-1/3 strength there; the 4x voice clips 2-3x more than lite at the same settings. Never reported by
+   ear. Lever: start the tamer's ramp lower (check with item 6's +4 dB re-measure of the tamer). From the retired heavy
+   roadmap.
+46. **Heavy voice: Din Sync re-score** with the carry-overs in (the earlier 4x voice scored 2.362, LITE5 2.359, the
+   303 against itself 1.07): measurement only.
 
 33. **Blends at RES 0 sit 0.3-0.7 phon above the saw** (twin, ISO 532-1): round 4's blend gain only raises the quiet
    side (RES 32+). Not asked for. NOTES "round 4".
@@ -53,12 +55,19 @@ BUILD_KYOTI / FLASHING, START_HERE §6's heavy line; then retire reference/BLACK
     keeps the old PTCH; an all-zero parked-knob block reads as a VARISPEED park; a BP slice arriving by TRACK PASTE,
     Clyps FULL load or project load bypasses ot_assign. NOTES 2026-11-19.
 17. **Emulator gap**: ot_emu renders no BLKPYRAMD audio.
+48. **A 2 ms dip before the last trigless trig of a tie** (ot_emu, found 2026-12-29, the lite final and the heavy
+    voice alike): line N G G G (trigless trigs as ties, then an untied note), every bar-quarter the voice is silent
+    (below -50 dB) for 2 ms about 3 ms before step 3's trigless trig; with trigless locks (N T T T) none. Not checked on
+    the unit (a faint tick there, if real). tools/ot303/diag_tie_trigless.py T2 (OT303_LINE=NGGGNGGGNGGGNGGG) flags it.
 39. **Why the queue held one note too many at the pattern wrap** (2026-12-15): on the unit only, now and then; the trig
     pairing by the playing step (control.c take()) drops it harmlessly (BP_TIEDIAG3 marked it), but its source is
     unknown and ot_emu never makes it (tools/ot303/diag_tie_trigless.py, 218 bars). NOTES 2026-12-15.
 
 ## CPU / memory
 
+47. **Heavy bench and A/B tooling**: host_probe.cpp (the heavy bench) does not yet take the note words and gate from
+    the record as host_probe_lite.cpp does (needed since the minimum gate is in heavy); verify_ot303 holds both cores
+    to one voice, so an A/B image with two voices fails its Y-image / RC1W lines for that alone.
 20. **The one-per-core net's repair-pass cost and the unit's real UI message rate**: never measured. NOTES 2026-11-18.
 21. **SC word reclaim** (612 -> 566 words, pinned) and the **remaining ColdFire hot-path trims** (VARISPEED,
     MUTE_MODES, SIDE-CHAIN; BP's own non-BP-track check is done): memory ot-sc-word-reclaim-pin, ot-cf-hotpath-audit.
@@ -101,10 +110,12 @@ BUILD_KYOTI / FLASHING, START_HERE §6's heavy line; then retire reference/BLACK
     NEIGHBOR LINK 0x40005030 (live request); MACHINE ARP 0x4004fc84; SCALE QUANTIZER HOOKS' chromatic sites
     (declared conflict). A HOOKS bridge or a moved site would fix each. Pricing: BP keeps `pressure_blocker`
     (octabam's pressure render does not run a hook-only voice).
-43. **#1620 follow-ups**: Sam's answers to its two SRC SETUP questions (a client's row on another machine's track
-    edits that track's FLEX SETUP bytes with the client's ranges, where the standalone edited BP's parked knobs; FLEX's
-    row on a BP track edits BP's knobs, where the standalone refused); the client form + one-word section on the
-    unit (an octabam test image of test/blackpyramids-303).
+43. **The octabam client form on the unit**: #1620 merged 2026-12-29 (the client + one-word section), not yet
+    flashed: an octabam test image of test/blackpyramids-303.
+44. **SRC SETUP edits only the track's own machine row** (Sam on #1620, 2026-12-29: a separate MACHINES PR, for every
+    client). The knobs edit only the row of the machine the track is on; on any other row sharing those bytes (FLEX's
+    row on a client's track, a client's row on a FLEX / STATIC / other client's track) they do nothing, so browsing
+    the list can't change the sound. Today mc_setup_edit6 edits FLEX's bytes from any of those rows.
 
 ## Modwerk port
 

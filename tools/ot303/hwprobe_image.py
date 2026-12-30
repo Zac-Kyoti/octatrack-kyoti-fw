@@ -103,7 +103,7 @@ GLDW = q23f(1.0 - math.exp(-1.0 / 44.1))   # MT15: the glide's gain a sample (ta
 # The voice (FINAL 2026-12-11, the author): the lite voice (tools/ot303/lite/: the 2x ladder, the control path every 8
 # samples, the block oscillator; twin tools/ot303/lite/twin_lite.h) with its settled options: the soft attack 0.5 ms
 # following the note (OT303_ATK05), no resonance guard (OT303_NO_RESGUARD), the control path every 8 (OT303_LITE_N=8).
-# OT303_HEAVY=1 builds the studio "heavy" voice instead (WIP, reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md): the
+# OT303_HEAVY=1 builds the studio "heavy" voice instead (FINAL, reference/BLACKPYRAMIDS_303.md §7): the
 # 4x voice (the 4x ladder, the tanh square, every sample) with the best of the lite work, OT303_BEST: the soft attack
 # following the note (ATK05), no resonance guard, the square's falling edge after the shaper and the round-4 words
 # (R4F: the blends' level, the top-note tamer), the C6 range and the minimum gate (cf/). OT303_BEST=0 leaves the earlier

@@ -5,9 +5,8 @@ DSP56300 in 24-bit fixed point. This document describes the voice as it ships si
 **lite voice**: oscillator and filter 2× oversampled (88.2 kHz), light enough for one voice per DSP core
 beside the heaviest FX setup. Where the earlier **4× voice** (oversampled at 176.4 kHz, the final voice
 from 2026-10-14 to 2026-12-11) differs, the text says so, and [§7](#7-the-4-voice-heavy--what-differs-and-its-record)
-collects everything that applies to it alone. The 4× voice still builds with `OT303_HEAVY=1`; it is the
-starting point of a studio "heavy" voice for KYOTI builds:
-[`BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md`](BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md).
+collects everything that applies to it alone. `OT303_HEAVY=1` builds the studio **heavy voice**: the 4× voice
+with the lite voice's carry-overs, a standalone build only ([§7](#7-the-4-voice-heavy--what-differs-and-its-record)).
 
 Development records:
 - **The machine** (test images MT1–MT35, listening rounds 1–17, hardware diagnostics):
@@ -628,10 +627,26 @@ merged with the first form (sambanks/octabam#779, 16 Oct 2026).
 ## 7. The 4× voice (heavy) — what differs, and its record
 
 The final voice from 2026-10-14 to 2026-12-11 (KYOTI V1.8BC and the standalone image until then; the
-octabam and Modwerk forms still run it). It builds with `OT303_HEAVY=1`. Rebuild the shipped finals from the
-tags `ref/blackpyramids-303-2026-12-05` and `ref/kyoti-v1.8bc-2026-12-05`. Everything in §1–§6 applies to it
-except what is listed here. What the studio "heavy" voice should take over from the lite work is planned in
-[`BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md`](BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md).
+Modwerk form still runs it). Rebuild the shipped finals from the tags `ref/blackpyramids-303-2026-12-05` and
+`ref/kyoti-v1.8bc-2026-12-05`. Everything in §1–§6 applies to it except what is listed here.
+
+**The studio heavy voice** (FINAL 2026-12-29, `OT303_HEAVY=1`, the image BLACKPYRAMIDS_303_HEAVY; standalone only,
+never octabam, Modwerk or KYOTI) is this 4× engine with `OT303_BEST` (the C6 range and its folds, the minimum gate,
+the soft attack by note at the per-sample rate), `OT303_ATK05`, `OT303_NO_RESGUARD` and `OT303_R4F` (the square's
+falling edge after the shaper, the blends' level, the top-note tamer): the lite voice's sound and range changes,
+none of its savings. `OT303_BEST=0` still builds the earlier 4× voice. About 435 (saw) / 572 (square) cycles a
+sample. On the author's MKI one voice per core takes eight effects on each core except eight DJ EQs on core 0
+(T5–T8): seven there.
+
+Never in the heavy voice, whatever a later change proposes:
+- **The lite voice's savings**, each a cost to the sound: the 2× ladder with refitted coefficients; the control
+  path at 1/8 rate; the block oscillator (and its zcls top-note fix); the square as a hard clip instead of the tanh;
+  the notch as two one-poles and no 0.7 Hz pre-high-pass; the lite number-format scalings.
+- **Tried for lite and rejected as audible:** removing the 7.5 Hz notch or the 14 Hz allpass, a 31-tap second
+  half-band, glide per block, the square tanh without interpolation, envelopes / cutoff every 2nd sample.
+- **For any voice:** an oscillator restart at the trig (the author chose the free-running oscillator by ear, as
+  Open303 and the real 303 run; the minimum gate is the answer to low-note swings), and a margin on top of the
+  minimum gate's one cycle (measured worse).
 
 **Engine** ([`ot303_engine.asm`](../tools/ot303/ot303_engine.asm), twin [`twin.h`](../tools/ot303/twin.h)):
 - **Rates:** oscillator and ladder at 4× (176.4 kHz). The control path (envelopes, glides, cutoff,

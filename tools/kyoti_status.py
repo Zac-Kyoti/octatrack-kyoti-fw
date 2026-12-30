@@ -59,6 +59,7 @@ FINAL = {
         "mainos_direct_jump_kyoti.bin":                      "79b422fdb3bcf62c42395c7fab775d95e81113bd64fb6c65ff0ea44e3475f872",
         "mainos_rec_trig_mute.bin":                          "f8ee2d55ac6d253699b5c4bc2a35a02c587badc3fb43353d17bfc605f47d1c10",
         "mainos_blackpyramids_303.bin":                      "a25b05cca93b5683ef1f11d26ac4c52440c7109f37dbaa8903a1ec796a4b113c",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; a trig takes the note queued for the playing step, flashed OK by the author 2026-12-15
+        "mainos_blackpyramids_303_heavy.bin":                "3814a6cc8644eaf1eb57caa7c27cf4a98050727d6e9e9b33d5165c172176a8a1",   # the studio heavy voice (OT303_HEAVY=1), the author 2026-12-29: flashed OK (.bin 276ed96d...)
         "mainos_varispeed.bin":                              "26d2d744f07a36d63fe2d730ceb38ba87bcab4080e283409bb4caf80ad5dfbfb",   # vf_adopt poll (#9) + octabam #1509 + per-voice trims, the author 2026-12-28 (BC_VARI1 flashed OK); ui_switch.s +10 B (SC KEY RANGE sw9_widget) shifts sw9_draw/sw3_draw, 2026-12-28
         "mainos_varispeed_emus.bin":                         "b870bccc2e77ad2318846bebcb25a7a645f57ffb505bb47d501953f1c5b68880",   # the same round, the author 2026-12-28; ui_switch.s shift (SC KEY RANGE)
         "mainos_batch_bugfixes.bin":                         "fa374dd80125aea37d2f2ab858b94af7f618e75b080718dfb4f9f23d9c95c1ca",
@@ -69,7 +70,10 @@ FINAL = {
         "mainos_clyps.bin":                                  "590c59cc1efea7da3774ca5122a383b2ebc95357f4e7383b5cee16284a96464c",
         "mainos_kyoti_v1.9bc.bin":                           "067b34dec6bfe6c53353a840d3b551945e6524f1190708ae0d526310b97907ec",   # + MUTED SC KEY = ACTIVE/INACTIVE + BP's ColdFire words per knob group + sc_key127: flashed OK by the author, 2026-12-13; + BP's trig pairing by the playing step (the author 2026-12-15, flashed in the standalone); + VARISPEED 2026-12-28 round (vf_adopt, #1509, trims; ui_switch in DRAM): the author 2026-12-28, BC_VARI1 (= this V1.9BC) flashed OK; + SC KEY RANGE + MUTED SC KEY keeps MON: the author 2026-12-28 (V1.9BC flashed OK)
     },
-    "build_blackpyramids_303.py":          "33bb34c4f34f1a7aaa973bf90d400b57181e7938550633d67c442a0b252c83bf",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; trig pairing by the playing step 2026-12-15
+    "build_blackpyramids_303.py": {               # the lite voice (default) and the studio heavy voice (OT303_HEAVY=1)
+        "mainos_blackpyramids_303.bin":                      "33bb34c4f34f1a7aaa973bf90d400b57181e7938550633d67c442a0b252c83bf",   # the lite voice, the author 2026-12-11; ColdFire words per knob group 2026-12-13; trig pairing by the playing step 2026-12-15
+        "mainos_blackpyramids_303_heavy.bin":                "2b495c1fa82075473fd1a9c008272a94d222f38a14ba10178067b79a4164548a",   # the heavy voice, the author 2026-12-29 (flashed: 8 DJ EQs on core 1, 7 on core 0)
+    },
     "build_part_change_carryover_fix.py":  "dd2a7e2ba3328364caa560e431195fd248cbb5d83dce1759de1e7e3effc5febd",
     "build_varispeed.py":                  "e760186b5439d6b9878487a3e766180499ac5eb56ffcaa70285bb76db4ffdf7b",   # the 2026-12-28 round (vf_adopt, #1509, trims); + the ui_switch.s shift (SC KEY RANGE)
     "build_varispeed_emus.py":             "55bf5d7c88102a4395d5bd364ef8ec2dd5adf47392e42be7b1873cdc4c0af8e9",   # the 2026-12-28 round; + the ui_switch.s shift (SC KEY RANGE)
