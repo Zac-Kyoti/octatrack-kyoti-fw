@@ -66,7 +66,12 @@ void ot_params_lite_pitch_memo(const uint8_t k[12], unsigned res_knob, struct ot
  * user's choice); a larger value (a CC, an old project) plays C8.
  * The lite voice (2026-12-11, the author): the knob ends at C6 (0..72, still a semitone a value), and a larger value
  * (a CC, an LFO, an old project's knob or lock, a live note transposed up) folds down by octaves, as record.c plays it */
-#if defined(OT303_LITE) || defined(OT303_MIXED)
+/* OT303_BEST (the heavy voice, FINAL 2026-12-29): the 4x voice with the best of the lite work, C6 included (the
+ * author, 2026-12-11; reference/BLACKPYRAMIDS_303.md §7) */
+#if defined(OT303_LITE) || defined(OT303_MIXED) || defined(OT303_BEST)
+#define OT303_C6 1
+#endif
+#ifdef OT303_C6
 #define OT_PTCH_MAX 72u
 static inline unsigned ot_ptch_top(unsigned p) { while (p > OT_PTCH_MAX) p -= 12u; return p; }
 #else

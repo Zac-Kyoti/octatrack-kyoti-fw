@@ -158,6 +158,11 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 
 > Check this against the tree before trusting it; it has gone stale before.
 
+- **2026-12-29: BLACKPYRAMIDS_303's heavy voice PROMOTED FINAL** (the author's word, after `140C_BPHVY` passed on the
+  unit): `OT303_HEAVY=1 python3 tools/build_blackpyramids_303.py` -> `out/BLACKPYRAMIDS_303_HEAVY/` (feature image
+  BLACKPYRAMIDS_303_HEAVY). The 4× voice with the lite voice's carry-overs; standalone only, on the author's GitHub only
+  (never octabam, Modwerk or KYOTI). The lite voice stays the default and the KYOTI voice. Pins (mainos): unit
+  `2b495c1f…`, image `3814a6cc…`; README entry with its studio-only warning. NOTES 2026-12-29 (`bp-opt`).
 - **2026-12-28: VARISPEED round PROMOTED FINAL** (the author's word, after `BC_VARI1` = this V1.9BC main OS passed on
   the unit): `vf_adopt` is the frame poll in every form (Sam's PR #9, EMUS-safe), octabam #1509 (the light Part apply
   forgets only on a bank / Part change; sambanks 851082a merged), the V1.8BC mark repair dropped, per-voice trims;
@@ -176,7 +181,7 @@ are lowercase-hyphen, because octabam requires a module's name to equal its fold
 - **2026-12-11: BLACKPYRAMIDS_303's lite voice PROMOTED FINAL; KYOTI V1.8 renamed V1.9** (the author's word, after
   BC_LITE9 passed on the unit). The builders' default is now the lite voice (2× ladder, control path every 8 samples,
   ATK05, NO_RESGUARD, range C0–C6, minimum gate, Trig Count, PTCH knob fixes); `OT303_HEAVY=1` builds the earlier 4×
-  voice, the start of the studio "heavy" voice (`reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md`; KYOTI main only,
+  voice, the start of the studio "heavy" voice (FINAL 2026-12-29, above; KYOTI main only,
   never octabam or Modwerk). Pinned (mainos): BP unit `87873f99…` / image `4e03fdd7…`; V1.9 `ca522069…` (= the V1.8 release's,
   the name lives in the container). V1.8C / V1.8BC became V1.9C / V1.9BC the same day (above); the V1.8BC release (old voice) builds from tag `ref/kyoti-v1.8bc-2026-12-05`, the old standalone BP from
   `ref/blackpyramids-303-2026-12-05`. The Modwerk form (`base_engine.py`) is pinned to the 4× voice. Next: the octabam

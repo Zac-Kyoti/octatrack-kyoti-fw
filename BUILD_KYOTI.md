@@ -45,6 +45,7 @@ image of a feature without them. Each writes its image to `out/<FEATURE>/`:
 | ERASE_EMPTY_TRIGLESS_LOCKS | `python3 tools/build_erase_empty_trigless_locks.py` | `140C_TL` |
 | REC_TRIG_MUTE | `python3 tools/build_rec_trig_mute.py` | `140C_RTM` |
 | BLACKPYRAMIDS_303 | `python3 tools/build_blackpyramids_303.py` | `140C_BP303` |
+| BLACKPYRAMIDS_303, heavy voice (studio only) | `OT303_HEAVY=1 python3 tools/build_blackpyramids_303.py` | `140C_BPHVY` |
 | VARISPEED | `python3 tools/build_varispeed.py` | `140C_VARI1` |
 | VARISPEED_EMUS | `python3 tools/build_varispeed_emus.py` | `140C_VEM11` |
 | BATCH_BUGFIXES (the three fixes alone) | `python3 tools/build_batch_bugfixes.py` | `140C_FIXES` |

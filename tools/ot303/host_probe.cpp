@@ -373,7 +373,15 @@ int main(int argc, char** argv) {
             // (the new voice's accent sweep capacitor moves it; else c.l0_16)
             e.RC1 = c.rc1;                                                  // MT10: from RES and VOL, every frame
             { uint32_t u = rec[2 + 11]; e.GD8 = sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); }
-            ot_note n{}; if (ev & 1) ot_params_note(k, &n);
+            // the note's words and gate as the record carries them (the DSP's): record.c may change both (the C6 fold and
+            // the one-cycle minimum gate, OT303_BEST), so they are not made again from the host's knobs here
+            auto rw = [&](int i) { uint32_t u = rec[i]; return sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); };
+            ot_note n{}; long recGl = 0;
+            if (ev & 1) {
+                n.c_meg = rw(16); n.ag8 = rw(17); n.agf = rw(18); n.k8_on = rw(19); n.m_amp_off = rw(20);
+                recGl = long(uint32_t(rw(21)) & 0xffffff); n.m_amp_on = rw(22); n.inc_t = rw(23); n.m48h = rw(24); n.m48l = rw(25); n.amp2 = rw(26);
+            }
+            (void)gl;
             long trg = (ev & 1) ? off : BIG;
             if (ev & OT_EV_OFF) { evc = 0; releases++; }
             bool gateEnded = false;
@@ -385,7 +393,7 @@ int main(int argc, char** argv) {
                 }
                 if (trg == 0) {
                     trg = BIG; notesHeard++;
-                    e.C_MEG = n.c_meg; e.AG8 = n.ag8; e.AGF = n.agf != 0; e.K8 = n.k8_on; moff = n.m_amp_off; evc = long(gl);
+                    e.C_MEG = n.c_meg; e.AG8 = n.ag8; e.AGF = n.agf != 0; e.K8 = n.k8_on; moff = n.m_amp_off; evc = recGl;
                     e.INC_T = n.inc_t;
                     if ((ev & 2) && half) slidesHeard++;
                     else {

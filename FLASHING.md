@@ -123,6 +123,7 @@ unit that boots; if it doesn't, use §3b.
 | DIRECT_JUMP_KYOTI | `140C_KDJ7` |
 | REC_TRIG_MUTE | `140C_RTM` |
 | BLACKPYRAMIDS_303 | `140C_BP303` |
+| BLACKPYRAMIDS_303, heavy voice (studio only) | `140C_BPHVY` |
 | VARISPEED | `140C_VARI1` |
 | VARISPEED_EMUS | `140C_VEM10` |
 | VARISPEED_EMUS VEM11 (WIP, the Part-switch guard) | `140C_VEMG2` |
@@ -142,6 +143,14 @@ unit that boots; if it doesn't, use §3b.
 PERSONALIZE is reset by every flash, so features are off until you re-enable them. A
 quick check for each:
 
+- **PROMOTED FINAL 2026-12-29, BLACKPYRAMIDS_303's heavy voice (the author's word, after `140C_BPHVY`, `.bin`
+  `276ed96d…`, passed on the unit):** the studio build, `OT303_HEAVY=1`, standalone only. A voice on each core:
+  tracks 1–4 clean with eight effects of any kind at any WAVE; tracks 5–8 take seven at any WAVE, and an eighth effect
+  (DJ EQ, FILTER, DARK REV, LO-FI among those tried) stops the audio with loud static as soon as WAVE leaves pure saw
+  (0); at saw eight play, except eight DJ EQs. The screen keeps working; remove the effect, then stop and start the
+  transport. Check: OS VERSION `140C_BPHVY`; a BLKPYRAMD on T1 and T5, a second on T2 refused; saw and
+  square with RES high; C0–C6; ties, slides, accents; Part and pattern changes. Pins (mainos): unit `2b495c1f…`,
+  image `3814a6cc…`.
 - **PROMOTED FINAL 2026-12-28, SIDECHAIN_COMPRESSOR KEY RANGE + MUTED SC KEY keeps MON (the author's word, after KYOTI
   V1.9BC `5f2ca96b…` and octabam `BUILD 87` passed on the unit; V1.9, V1.9C and the standalone not flashed):**
   SIDECHAIN_COMPRESSOR, KYOTI V1.9, V1.9C and V1.9BC, and VARISPEED / VARISPEED_EMUS (they assemble SC's switch code,

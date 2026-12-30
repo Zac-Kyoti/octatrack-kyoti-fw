@@ -140,7 +140,7 @@ static int64_t cont_ringd(uint32_t rq8) {
 static void cont_rc1(unsigned res, ot_w *rc1b, ot_w *rc1) {
     ot_w r = res >= 115 ? 0 : OT_RC1[res > 100 ? res - 100 : 0];
     *rc1b = r;                                       /* (the soft attack before the switches: ot_params_lite_pitch) */
-#ifdef OT303_ATK05
+#if defined(OT303_ATK05) && (defined(OT303_LITE) || defined(OT303_MIXED))
     if (LITE_ON) r = (ot_w)(((int64_t)r * r + (1 << 22)) >> 23);     /* listening switch: tau halved (1 -> 0.5 ms) */
 #endif
 #if defined(OT303_LITE) || defined(OT303_MIXED)
@@ -255,14 +255,23 @@ static void pitch_words(const uint8_t k[12], unsigned res_knob, const struct ot_
     m->b = 16384 + ((((int64_t)OT_LITE_RBOOST[r] - 16384) * OT_LITE_WSHAPE[w] + 128) >> 8);
     m->tpost = OT_LITE_TPOST[ti];
     m->sq = w ? 1 : 0;                          /* (the 4x voice: OT303_R4F) */
-#if defined(OT303_ATK05) && (defined(OT303_LITE) || defined(OT303_MIXED))
+#if defined(OT303_ATK05) && (defined(OT303_LITE) || defined(OT303_MIXED) || defined(OT303_BEST))
     /* round 5: the lite voice's soft attack follows the note, 0.5 ms to F#5, 1 ms at C7, 1.5 ms at C8 (OT_LITE_RC1);
      * only the plain 1 ms case (MT10's RES fade reads the tapered RES and never leaves it: backlog 37) */
+#if defined(OT303_LITE) || defined(OT303_MIXED)
     if (lite) {                                 /* one per note, made at its first use (0: not yet) */
         static ot_w rc1p[97] = {0};
         if (!rc1p[p]) rc1p[p] = lite_pow4(OT_LITE_RC1[p]);
         m->rc1p = rc1p[p];
-    } else m->rc1p = 0;
+    } else
+#endif
+#ifdef OT303_BEST
+    /* the heavy voice: the same attack by note; its engine steps the envelopes every sample, so the table's per-sample
+     * coefficient as it is */
+    m->rc1p = OT_LITE_RC1[p];
+#else
+    m->rc1p = 0;
+#endif
 #endif
     if (lite && w) {
         uint32_t i2 = 2u * (uint32_t)inc_memo(k, m), q = 0xffffffffu / (i2 ? i2 : 1u);
@@ -275,7 +284,10 @@ static void pitch_apply(struct ot_cont *c, unsigned lite, const struct ot_memo *
     c->w1 = m->pw1; c->w2 = m->pw2; c->w3 = m->pw3;
     c->sc = clamp24(((((int64_t)c->scb * m->tpost + 8192) >> 14) * m->b + 8192) >> 14);
     c->sq = m->sq;
-#if defined(OT303_ATK05) && (defined(OT303_LITE) || defined(OT303_MIXED))
+#if defined(OT303_ATK05) && defined(OT303_BEST)
+    if (c->rc1b == OT_RC1[0]) c->rc1 = m->rc1p;          /* (lite: its own word; heavy: OT_LITE_RC1 as it is) */
+    (void)lite;
+#elif defined(OT303_ATK05) && (defined(OT303_LITE) || defined(OT303_MIXED))
     if (lite && c->rc1b == OT_RC1[0]) c->rc1 = m->rc1p;
 #else
     (void)lite;

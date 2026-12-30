@@ -43058,3 +43058,138 @@ promote. All builds containing SC will need the new final." Rebased on a2e8705.
 - Docs: README SC entry (stock row's page 2 until the first KEY turn; MON with a muted key), FLASHING §4, START_HERE §6
   (replaces the sc_key127 item), octabam SC README sizes (695 w, sc_cf 622 B, sc_ui 624 B).
 - Next: octabam pin PR (sidechain-compressor + mute-modes); Modwerk 0.2.4 after Jannik picks the route (#3216).
+
+## 2026-12-28 (`bp-mc`, BLACKPYRAMIDS_303) — the octabam form as a MACHINES client (backlog item 27, octabam #1492 part B)
+
+The author (via kyoti-m4-a5's hand-off): BP's MACHINES-client PR, stacked on sambanks/octabam#1618 (MACHINES' admit +
+change hooks) and #1487 (the section form). Done locally; nothing pushed.
+- Our side (21dce15, de5013b): `OT303_MC_CLIENT` in machine.s / control.c leaves MACHINES' 17 detours + 7 pokes out
+  and answers bp_mc_page / keep / admit / change; ot_type reads `bp_mc_row` (weak: linked alone, row 5). MACHINES
+  signs ('O','T',1) BEFORE the change hook enters, over the parked mark + PTCH + CUT: bp_admit (always first in that
+  commit) keeps those 3 bytes of both copies; bp_enter puts them back before reading the parked knobs.
+  octabam_module.py proves the switch-less sources = the standalone runtime (3a63aeb8) and writes the client form
+  (2d5d448d, 55,432 B, 5407 = 54455). Standalone rebuilt at its pin (a25b05cc).
+- octabam (clone bp-opt/out/octabam-bpmc, branch blackpyramids-303-machines-client 2508297d on 945c3b44 + 783f48e7):
+  CLIENTS entry, conflict dropped, remixes + MACHINES, docs. MACHINES' editor skipped SETUP field 0 for every
+  no-slot client (meant for ANALOG BD's hidden knob): now by the published page's value count (BP WAVE, WAVE VIBR
+  editable; AB unchanged); gate + AB fixture publish the page.
+- Gates: machines/verify.py 61 PASS (machines and BP remixes), verify_hooks hooks-chrom-bp 130, verify_analog_bassdrum_cf
+  8, octabam_image_check bp-section-fx ALL GOOD, selftest, lint, docs 0 problems; all 5 BP remixes build.
+  tools/ot303/verify_mc_client.py (verify_ot303 ui + park jobs, OT303_UI_ONLY) on test/blackpyramids-303: ALL GOOD
+  (park edit reported only: MACHINES' editor writes FLEX's bytes on another machine's track -- backlog 27 "Open").
+
+## 2026-12-29 (`bp-mc`, BLACKPYRAMIDS_303) — the octabam section with one-word branches (octabam #1621 merged)
+
+Hand-off from kyoti-m4-b7 (octabam#1490 item 3): b7's dsp_asm PR sambanks/octabam#1621 (backward label branches,
+`dsp_asm -short` / `DspSection(short_branches=True)`) MERGED ad86f844; BP's side is ours. Also: #1487 and #1618
+merged, so #1620 rebased onto main d668d08e (74ae07c1; THIRD_PARTY conflict only).
+- c29f317 (pushed): section_source leaves every branch a branch to its label (no `>$xxxxxx ; label` / @BACKn@:
+  with -short those literals go stale, b7 saw a bra 5 instructions off), refuses label branches outside STOCK_SHORT;
+  section_build assembles with STOCK_SHORT; manifest short_branches=True; octabam_section_check runs octabam's
+  assemble_syms through its real registry with this tree's flag.
+- Words: 977 / 974 -> 923 / 920 (A / B; the card 924 / 921, RELOC's copy one shorter). The new source assembled long
+  = the old section word for word. octabam_section_check (octabam main + #1621's dsp_asm, built fresh in the clone's
+  own vendor/ copy -- the old one was a symlink into bp-sect's clone): 2 payloads x 4 orgs x X/P = ours, ALL GOOD.
+- host_check: BIT-EXACT at card, X, P, X:800, P:c3a, X:1700, both payloads (12 runs); saw 280.7 / square 296.6
+  cycles a sample, non-BP record 47.8 (long form 283.3 / 300.2 / 51.5) = the card build's. ColdFire unit unchanged
+  (bp_runtime 2d5d448d); finals untouched (octabam form only).
+- octabam: pin c29f317, Evidence EMULATOR entry, changelog sentence; test/blackpyramids-303 builds 923 / 920,
+  octabam_image_check ALL GOOD, verify_mc_client ALL GOOD on it.
+- Rebased again onto main a3265d17 (#1631: up to eight MACHINES clients, mc_pb_table in DRAM past three; OCTA303 and
+  SAWWW clients). #1620 now 38a56d9f (client) + 9b1083bf (short branches), pushed, MARKED READY. Fixed on the way:
+  yesterday's mc_setup_edit6 change was made in the GENERATED machines_unit.s only (generate.py --check would have
+  failed); now in machines.s, reading mc_pb_table (stock PB_TABLE past three clients is not the table), regenerated;
+  verify.py editor case + AB cf fixture publish into mc_pb_table. Took main's real_clients. OCTA303 / SAWWW / WAVE CF
+  conflict reasons with BP rewritten: the FLEX renderer 0x400d6438 (BP's SymbolRef vs HOOKS' flex_render), not row 5.
+- Gates on a3265d17: machines/verify.py PASS on blackpyramids-303, machines, wavecf-machines, drummer, clyps-machines,
+  hooks-machines-all (each built first: the installed step reads the last image built); verify_hooks hooks-chrom-bp 138;
+  AB cf 8; generate --check; c_units; docs/verify-docs 0 problems; lint; selftest; changelog. octabam_image_check ALL
+  GOOD on all five BP images (923 / 920); verify_mc_client ALL GOOD. Octabam form not flashed.
+### 2026-12-11 (`bp-opt`): the heavy voice built (WIP, NOT flashed; the author: "go ahead with building the heavy voice")
+
+Per reference/BLACKPYRAMIDS_303_HEAVY_VOICE_ROADMAP.md §D, evolved from this repo's own card-form 4x voice (the author:
+nothing from the unfinished Modwerk port). `OT303_HEAVY=1` = the 4x voice + `OT303_BEST` (cf/: params.h OT303_C6 for the
+range and every fold site in control.c; record.c C6_REC for the fold and the one-cycle minimum gate; params.c the soft
+attack by note, OT_LITE_RC1[PTCH] as the per-sample word (the 4x engine steps its envelopes every sample), only in the
+plain 1 ms case as on lite) + `OT303_ATK05`, `OT303_NO_RESGUARD`, `OT303_R4F` by default (hwprobe_image). `OT303_BEST=0`
+= the earlier 4x voice (comparisons only; goes at the promotion, the author: no way to build it afterwards). Lite builds
+never see OT303_BEST: standalone final rebuilt 34b399d1… (its pin). base_engine.py (Modwerk form) untouched; its
+committed bp_base_* files were already stale against HEAD (regenerating at HEAD and with these edits gives the same
+runtime 681864af…), left as they are.
+- **Bench** (host_check, host_probe.cpp now takes the note words and gate from the record, as the lite probe):
+  BIT-EXACT both payloads; saw 434.2 (worst plain 453.4, note 473.3), square 570.8 (599.8 / 621.5). The earlier 4x
+  (OT303_BEST=0) still 435.0 / 572.2 bit-exact. Words A 918 / B 915.
+- **Twin re-measures (scratch clipfin/):** tamer +4 dB on heavy: A5 +0.18, C6 -0.10, F5-C6 line +0.32 phon against no
+  tamer (lite: +0.17 / -0.10 / +0.32), +3 -0.33 at C6; C6 internal clipping without the tamer 28,982 samples in 4 of 24
+  settings, with it none. Left: held F5-C6 at RES 127 CUT 40-80, 6 of 24 settings, 6,244 4x-rate samples (lite 3,012
+  2x-rate in 6): about the lite rate per sample; output peak <= -0.7 dBFS. WAVE loudness (ISO 532-1, 39 settings): blends
+  at RES 64+ -0.06..-0.20 phon against the saw (the earlier 4x -0.27..-1.06), all RES +0.17..-0.16.
+- **Din Sync** (realref2, 400 C2 notes): heavy 2.367 dB, tone 1.903 (the earlier 4x today 2.362 / 1.911 = its record;
+  lite 2.359 / 1.894).
+- **Emulator** (HEAVY1): verify_trig_count, verify_tie_xfer, verify_first_gate ALL GOOD. verify_ot303 taught the heavy
+  voice's per-note attack word (was expecting the flat 1 ms); DARK REV's core-1 sample (backlog 36) as on every final.
+- **Images (WIP, NOT flashed), out/BP_HEAVY/:** AB_H1 (OT303_MIXED: T1-T4 the heavy voice, T5-T8 the lite final; OS
+  VERSION BP_AB_H1) OCTATRACK_BLACKPYRAMIDS_303_AB_H1.bin c594c2c8…, syx 2d42e4c5…; native check: T1-T4 records = the
+  heavy build's, T5-T8 = the lite final's over 20,000 frames, payload A = the lite final's words, B = heavy's.
+  HEAVY1 (heavy on both cores, the studio form; OS VERSION BP_HEAVY1) OCTATRACK_BLACKPYRAMIDS_303_HEAVY1.bin 8ef29202…,
+  syx 32de566c…. Not for core 0 beside eight DJ EQs (square ~571 cycles a sample against lite's ~297).
+
+## 2026-12-29 (`bp-opt`, BLACKPYRAMIDS_303) — the heavy voice on the unit
+
+The author flashed OCTATRACK_BLACKPYRAMIDS_303_HEAVY.bin (276ed96d…, mainos 3814a6cc…, 140C_BPHVY) on the MKI. One voice
+per core, the same effect in every FX slot: core 1 (T1-4) takes eight DJ EQs; core 0 (T5-8) takes seven, and eight of
+any other effect type. An eighth DJ EQ on core 0 stops the audio with loud static; the UI keeps working, and stopping and
+starting the transport (after removing it) recovers. Everything else fine. (The earlier 4x standalone: eight on core 1
+clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promoted; README draft warning updated
+(out/BP_HEAVY2/readme_heavy_draft.md).
+- **PROMOTED FINAL (the author's word, 2026-12-29):** the heavy voice, `OT303_HEAVY=1`, rebased onto main 4c814cf and
+  rebuilt byte-identical to the flashed image (.bin 276ed96d…, mainos image 3814a6cc…, unit 2b495c1f…). FINAL:
+  build_blackpyramids_303.py is now a dict (lite unit 33bb34c4…, heavy unit 2b495c1f…), feature_image.py +
+  mainos_blackpyramids_303_heavy.bin 3814a6cc…; lite final (a25b05cc…) and V1.9BC (067b34de…) rebuilt at their pins.
+  README entry (studio-only warning with the unit's DJ EQ limits), BUILD_KYOTI, FLASHING §4, START_HERE §6. The roadmap
+  is retired: its "never in the heavy voice" list now in reference/BLACKPYRAMIDS_303.md §7, its open points in the
+  backlog (45-47).
+- **diag_tie_trigless's verdict fixed** (it failed every line with an untied note, and T5-T8 read "never sounded"):
+  the capture holds tracks 1-4 only, so T5-T8 are refused with that reason; a gap counts as a release when it starts in
+  a held note's last step and ends at the next N (step length from the audio's own repeat). On the lite final:
+  N...N... and NTTT all releases, 0 drops; NGGG 15 drops of 2 ms just before the last trigless trig of each tie, on
+  heavy identically -> backlog 48 (not checked on the unit). `--audio RUN_DIR` re-judges a saved run.
+- **Correction (the author, 2026-12-29, same day):** core 0 (T5-T8) is limited by WAVE too: an eighth effect of any
+  kind tried (FILTER, DARK REV, LO-FI, DJ EQ) gives the same loud static as soon as core 0's WAVE leaves pure saw (0);
+  at saw eight play except eight DJ EQs. Core 1 (T1-T4) is clean in every case. So core 0's limit is seven effects at
+  any WAVE. README warning, FLASHING §4, BLACKPYRAMIDS_303.md §7 and the FINAL comment corrected; the image and pins
+  are unchanged.
+
+## 2026-12-29 (`bp-mc`, BLACKPYRAMIDS_303) — the MACHINES client form on the unit; backlog 44 + 40 started
+
+- octabam #1620 MERGED (Sam, 2026-12-29). Test image OB_BPMC1 = octabam main 6fd08338 (#1620 + #1634), remix
+  test/blackpyramids-303, BUILD 88: OCTATRACK_OCTABAM88.bin 84e9bdf6…, syx 0fb16d07…, mainos ad3bbac7…
+  (bp-opt/out/octabam-bpmc/out/OB_BPMC1/). Flashed on the author's MKI: all good (the checklist: both cores, ONE 303
+  PER CORE! from the list and a paste, knobs back after FLEX and back, AMP / LFO kept, WAVE in SRC SETUP, project
+  save + reload, Part / pattern changes, ties, slides).
+- Sam on #1620's two questions: the knobs edit only the row of the machine the track is on; other rows sharing those
+  bytes do nothing (separate MACHINES PR, every client) = backlog 44. The author: start 44 and 40 together.
+- **Backlog 44 done by Sam himself:** sambanks/octabam#1635 (merged 2026-12-30 00:44Z): SRC SETUP's knobs edit only the
+  track's own machine row, for every client (MACHINES' mc_setup_edit6 + a HOOKS setup_edit bridge). Checked on BP:
+  verify_ot303's park edit job now judges it (f91563f): nothing edited on c23b4ca4, edited (LOOP 8) on OCTABAM88.
+- **Backlog 40: octabam PR sambanks/octabam#1638** (fork branch blackpyramids-303-flex-render 5613eb23 on c23b4ca4):
+  BP last on HOOKS' flex_render (ot_render already hands other tracks to stock: no byte change), machine_ui draws BP's
+  3 and asks ot_row_type (exported in the client form, f91563f, unit bytes unchanged 2d5d448d…) and overrides BP's
+  own two detours; OCTA303 / WAVE CF conflicts with BP removed, SAWWW's reason = the DSP seam; remix test/bp-machines;
+  verify_hooks: an installed-image Unicorn case (BP's 3 + row 7; mutation without the type call fails: row 1).
+  verify_ot303 reads BP's row from bp_mc_row (24f31c1; it assumed 5, failed at row 7). Gates: verify_hooks all passed
+  on bp-machines, hooks-chrom-bp, hooks-machines-all, clyps-machines; machines gate 94 PASS on bp-machines and
+  blackpyramids-303; image check ALL GOOD on all six BP remixes; verify_mc_client ALL GOOD (rows 7 and 5);
+  diag_tie_trigless on bp-machines T2 (OCTA303 heading the chain): 17 notes, 0 drops; docs / lint / selftest pass.
+  Test image OCTABAM89 (bp-machines, BUILD 89): .bin 99c4af1f…, syx 5f765bab…, mainos 5b426beb…
+  (bp-opt/out/octabam-bprend/out/OB_BPMACH1/), NOT flashed.
+- Modwerk: repeat98/modwerk#3275 (narrow B, the PR promised on #2495) MERGED by Jannik 2026-12-29 07:55Z.
+- **2026-12-30: OCTABAM89 on the unit (the author):** the PR's checks all work (three machines together, own letters,
+  double-tap rows, Flex unchanged), but with two of each machine: sluggish UI and sound, timing drift against an
+  external master clock, crackles, crashes; an OCTA303 added to T5-T8 beside seven DJ EQs + BP crashed the unit
+  (overload, expected). Cause: with MACHINES each client counts only its own kind; HOOKS' MC_LIMIT = 2 (all kinds,
+  Sam's CF measurement) is not kept. Draft issue for Sam (per-Part limit + every machine keeping its own knobs like
+  BP's change hook) in the session scratchpad, NOT posted.
+- **MACHINE LIMIT** (the author): the octabam form's refusal reads MACHINE LIMIT (beb3eaa, client unit ca71da62…;
+  standalone / V1.9BC unchanged). #1638 re-pinned + rebased onto c434b670 (8c95886f), all gates pass again, comment
+  posted (issuecomment-8207436135).

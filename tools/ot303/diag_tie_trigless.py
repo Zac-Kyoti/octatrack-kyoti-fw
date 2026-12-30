@@ -8,7 +8,10 @@ core B), every other track silent, playing a 16-step line. Reads
   * the ColdFire's side: every note's event and gate as sent (ot_evlog, dumped every EVERY frames), the queue counters,
     the pairing's own (stale notes dropped, wrap trigs rescued);
   * the mains (--audio-out): any stretch quieter than OT303_SIL_DB (-50) for OT303_GAP_MS or more after the first note.
-    python3 tools/ot303/diag_tie_trigless.py IMAGE TRACK [FRAMES]     (the runtime's symbols: out/ot303/cf's ELF)
+    python3 tools/ot303/diag_tie_trigless.py IMAGE TRACK [FRAMES]     (the runtime's symbols: out/ot303/cf's ELF; T1-T4)
+    python3 tools/ot303/diag_tie_trigless.py --audio RUN_DIR          (judge a run's capture again, with its OT303_LINE)
+A gap is a release (expected) when it starts in a held note's last step and ends at the next untied note (N); any
+other gap is a drop, and the exit status is 1.
 Switches: OT303_LINE (N note, S note + slide trig, G trigless trig, T trigless lock, . empty), OT303_BPM, OT303_GATE,
 OT303_SEQ=1 (print every event), OT303_TRACE=1 (the step handler / trig flag trace), OT303_POKE_AT='FRAME:addr=v;..|..'
 (mid-run pokes: e.g. 0x800065b8 = 0 at a wrap trig forces a stray), OT_EMU_EXTRA (more ot_emu options), OT_EMU (the
@@ -47,9 +50,13 @@ def bp(t):
 
 
 def main():
+    if sys.argv[1:2] == ['--audio']:                       # judge an earlier run's capture again (its dir; OT303_LINE)
+        return audio_verdict(sys.argv[2], open(os.path.join(sys.argv[2], 'emu.log')).read())
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     image, t = os.path.abspath(sys.argv[1]), int(sys.argv[2]) - 1
+    if t >= 4:                                             # audio_core0.wav's mains carry tracks 1-4 only
+        sys.exit('diag_tie_trigless: T5-T8 are not in the capture this reads (audio_core0.wav, tracks 1-4 only); use T1-T4')
     frames = int(sys.argv[3]) if len(sys.argv) > 3 else 30000
     S = V.syms()
     out = os.path.join(ROOT, 'out', 'ot303', 'ties', f'{os.path.basename(image)}_T{t + 1}_{LINE.replace(".", "_")}_g{os.environ.get("OT303_GATE", "")}' + os.environ.get('OT_EMU_EXTRA', '').replace(' ', '').replace('-', '_'))
@@ -113,8 +120,12 @@ def main():
                                          f'trig flag: took step {a if a < 0xfd else {0xff: "none (stray)", 0xfe: "none (seq not stepping)", 0xfd: "Trig Count hit"}[a]}, queue {b & 255}'))
     if os.environ.get('OT303_SEQ'):
         print('  ' + ' '.join(f'{e}:{g}' for _, e, g in seq))
-    # the mains, as tools/emu_mm_dtt_renders.py reads them
-    m = re.search(r'transport start at frame (\d+)', p.stdout + p.stderr)
+    return audio_verdict(out, p.stdout + p.stderr)
+
+
+def audio_verdict(out, log):
+    """the mains, as tools/emu_mm_dtt_renders.py reads them: out/audio_core0.wav after the transport start"""
+    m = re.search(r'transport start at frame (\d+)', log)
     wv = wave.open(os.path.join(out, 'audio_core0.wav'))
     n, ch, sw = wv.getnframes(), wv.getnchannels(), wv.getsampwidth()
     b = np.frombuffer(wv.readframes(n), dtype=np.uint8).reshape(n, ch, sw)
@@ -139,9 +150,42 @@ def main():
     tail = len(lev) - first
     runs = [r for r in runs if r[1] < tail - 1]                # not the run that reaches the capture's end
     runs = [r for r in runs if (r[1] - r[0] + 1) * 2 >= float(os.environ.get('OT303_GAP_MS', '0'))]
-    print(f'  audio: first sound {(start + first * win) / 44100:.3f} s; {len(runs)} gap(s) after it'
-          + ''.join(f'\n    gap at {(start + (first + a) * win) / 44100:.3f} s, {(c - a + 1) * 2} ms' for a, c in runs[:20]))
-    return 1 if runs else 0
+    # Which gaps are faults: a note held by ties / slides (its span, up to the next N) sounds until its LAST step,
+    # then releases with that step's gate; the release may stay silent until the next N. A gap that starts before
+    # the span's last step, or one that ends before the next note, is a drop. The step length comes from the audio:
+    # the level pattern repeats every p steps, p the line's own period (no tempo is read from the emulator).
+    drops, releases = list(runs), []
+    starts = [i for i, c in enumerate(LINE) if c == 'N']
+    if runs and starts:
+        p = next(k for k in range(1, 17) if 16 % k == 0 and LINE == (LINE[:k] * (16 // k))[:16])
+        on = (lev[first:] > 10 ** (-30 / 20)).astype(np.float64)
+        on -= on.mean()
+        lags = range(int(0.05 * p * 500), min(len(on) // 2, int(1.0 * p * 500) + 1))   # 2 ms windows: 50..1000 ms a step
+        best = max(lags, key=lambda L: float(np.dot(on[:-L], on[L:])))
+        step = best / p                                            # windows a step
+        n0 = starts[0]                                             # the first sound is the line's first N
+        spans = []                                                 # (first step, last held step, next N) per N
+        for k in range(len(on) // max(1, int(16 * step)) + 2):
+            for j, s in enumerate(starts):
+                nxt = starts[j + 1] if j + 1 < len(starts) else starts[0] + 16
+                last = s
+                for q in range(s + 1, nxt):
+                    if LINE[q % 16] in 'TGS':
+                        last = q
+                    else:
+                        break
+                spans.append((16 * k + s - n0, 16 * k + last - n0, 16 * k + nxt - n0))
+        tol = 2                                                    # windows (4 ms)
+        drops = []
+        for a, c in runs:
+            sp = next((x for x in spans if x[0] * step - tol <= a < x[2] * step - tol), None)
+            ok = sp is not None and a >= sp[1] * step - tol and abs((c + 1) - sp[2] * step) <= tol + 1
+            (releases if ok else drops).append((a, c))
+        print(f'  audio: step {step * 2:.1f} ms (the level repeats every {p} steps)')
+    print(f'  audio: first sound {(start + first * win) / 44100:.3f} s; {len(runs)} gap(s) after it: '
+          f'{len(releases)} release(s) before an untied note (expected), {len(drops)} drop(s)'
+          + ''.join(f'\n    DROP at {(start + (first + a) * win) / 44100:.3f} s, {(c - a + 1) * 2} ms' for a, c in drops[:20]))
+    return 1 if drops else 0
 
 
 if __name__ == '__main__':

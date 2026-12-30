@@ -110,6 +110,8 @@ def ui(S, track, pre, back=False, image=None):
         dumps = {'part': (PART, 6322), 'shadow': (SHADOW, 6322)}
         if image is None:
             dumps.update(page=(0x400d5f4c, 4), desc=(S['desc'], 458))
+            if 'bp_mc_row' in S:            # a MACHINES client: its row (MACHINES' word) and the page table (grown or stock)
+                dumps.update(row=(S['bp_mc_row'], 4), pbt=(S.get('mc_pb_table', 0x400d5f38), 4 * 16))
         spans = ';'.join(f'{a:#x},{n}={os.path.join(td, k)}.bin' for k, (a, n) in dumps.items())
         pokes = [f'0x100b14cc={track:#x}', f'0x80000000={track:#x}'] + ot303_pokes(pre)
         p = emu(image or IMAGE, ['--mem-dump', spans, '--step', '-:poke:' + ';'.join(pokes), '--live-script', evf], td)
@@ -282,11 +284,12 @@ def main():
     tab = lambda n: [int(v) for v in re.search(rf'{n}\[\d+\] = \{{([^}}]*)\}}', pc).group(1).replace('\n', ' ').split(',')]
     want_rc1 = 0 if DEFAULTS[2] >= 115 else tab('OT_RC1')[max(0, DEFAULTS[2] - 100)]
     want_gd8 = tab('OT_GD8')[DEFAULTS[10] - 65] if DEFAULTS[10] > 64 else 0
-    if hwprobe_image.LITE and hwprobe_image.ATK05 and want_rc1 == tab('OT_RC1')[0]:
+    if (hwprobe_image.LITE or hwprobe_image.BEST) and hwprobe_image.ATK05 and want_rc1 == tab('OT_RC1')[0]:
         # the lite voice's soft attack follows the note (params.c ot_params_lite_pitch): any PTCH's word
         lt = open(os.path.join(ROOT, 'tools', 'ot303', 'cf', 'lite_tune.h')).read()
         rc1p = [int(v) for v in re.search(r'OT_LITE_RC1\[\d+\] = \{([^}]*)\}', lt).group(1).replace('\n', ' ').split(',') if v.strip()]
-        want_rc1 = {hwprobe_image.lite_pow4(v) & 0xffffff for v in rc1p}
+        # (the lite engine takes it raised to its control step's power; the heavy voice, OT303_BEST, per sample as it is)
+        want_rc1 = {(hwprobe_image.lite_pow4(v) if hwprobe_image.LITE else v) & 0xffffff for v in rc1p}
     else:
         want_rc1 = {want_rc1}
     jobs = {('ui', 'T2'): (1, ()), ('ui', 'T3'): (2, (1,)), ('ui', 'T6'): (5, (1,)),
@@ -295,7 +298,13 @@ def main():
             ('park', 'return'): (SETUP + DOWN(6) + YES + SETUP + WAVE2 + key(0x32) + SETUP + UP(5) + YES + SETUP + DOWN(6) + YES,),
             ('park', 'pokes'): (SETUP + UP(4) + YES + SETUP + DOWN(4) + YES, custom_pokes()),
             ('park', 'edit'): (SETUP + DOWN(6) + WAVE2 + key(0x32),)}
-    for core in (1, 0):
+    # OT303_UI_ONLY=1: the machine list / SRC SETUP jobs alone (ui, park) -- e.g. on an octabam image whose MACHINES
+    # holds those sites (OT303_MC_CLIENT=1: the BLKPYRAMD there is a MACHINES client, tools/ot303/verify_mc_client.py)
+    UI_ONLY = os.environ.get('OT303_UI_ONLY') == '1'
+    MC = os.environ.get('OT303_MC_CLIENT') == '1'
+    if UI_ONLY:
+        jobs = {k: v for k, v in jobs.items() if k[0] in ('ui', 'park')}
+    for core in () if UI_ONLY else (1, 0):
         jobs[('src-stock', core)] = (STOCK, core, SRC[core])
         jobs[('src-inert', core)] = (IMAGE, core, SRC[core], (), None, None, None, counters)
         jobs[('src-seq', core)] = (IMAGE, core, SRC[core], ot303_pokes((1, 5)) + line_pokes((5,)) + line_pokes((1,), LINE2, LOCKS2, CONDS2), None, None,
@@ -311,16 +320,18 @@ def main():
         res = {k: f.result() for k, f in fut.items()}
     ok = True
     # ---- the DRAM runtime
-    p, hits, pcs, got, blob, lo = res[('dram', '')]
-    data0 = next(int(l.split()[3], 16) for l in subprocess.run(['m68k-elf-objdump', '-h', ELF], capture_output=True, text=True,
-                 check=True).stdout.splitlines() if len(l.split()) > 3 and l.split()[1] == '.data')   # the runtime's own state
-    # OT303_LOADER_WRITERS: PCs a loader's helpers write the reserve from (an octabam image's loader
-    # clears the reserve with stock's zero fill 0x40020984, its store at 0x400209a4, then depacks)
-    allowed = {int(a, 0) for a in os.environ.get('OT303_LOADER_WRITERS', '').split(',') if a}
-    outside = sorted({hex(x) for x in pcs if not lo <= x < lo + len(blob) and x not in allowed})
-    print(f'dram: loader hits {hits}; {len(pcs)} writes into the reserve, writers outside the runtime {outside}; '
-          f'code + constants equal after the run: {got[:data0 - lo] == blob[:data0 - lo]}')
-    ok &= p.returncode == 0 and len(hits) == 1 and not outside and len(got) == len(blob) and got[:data0 - lo] == blob[:data0 - lo]
+    p, hits, pcs, got, blob, lo = res[('dram', '')] if ('dram', '') in res else (None,) * 6
+    if p is not None:
+        data0 = next(int(l.split()[3], 16) for l in subprocess.run(['m68k-elf-objdump', '-h', ELF], capture_output=True, text=True,
+                     check=True).stdout.splitlines() if len(l.split()) > 3 and l.split()[1] == '.data')   # the runtime's own state
+        # OT303_LOADER_WRITERS: PCs a loader's helpers write the reserve from (an octabam image's loader
+        # clears the reserve with stock's zero fill 0x40020984, its store at 0x400209a4, then depacks)
+        allowed = {int(a, 0) for a in os.environ.get('OT303_LOADER_WRITERS', '').split(',') if a}
+        outside = sorted({hex(x) for x in pcs if not lo <= x < lo + len(blob) and x not in allowed})
+        print(f'dram: loader hits {hits}; {len(pcs)} writes into the reserve, writers outside the runtime {outside}; '
+              f'code + constants equal after the run: {got[:data0 - lo] == blob[:data0 - lo]}')
+        ok &= p.returncode == 0 and len(hits) == 1 and not outside and len(got) == len(blob) and got[:data0 - lo] == blob[:data0 - lo]
+
     # ---- ui
     for name, t, want in (('T2', 1, True), ('T3', 2, False), ('T6', 5, True)):  # ('back', 'stock': below)
         p, got = res[('ui', name)]
@@ -336,9 +347,13 @@ def main():
         ok &= p.returncode == 0 and 'ILLEGAL' not in p.stdout and 'ended on quit' in p.stdout
         if name == 'T2':
             page = int.from_bytes(got.get('page', b'\0' * 4), 'big')
+            row = 5
+            if 'row' in got:                # its row as MACHINES gave it, its page from that row of the table
+                row = int.from_bytes(got['row'], 'big')
+                page = int.from_bytes(got['pbt'][4 * row:4 * row + 4], 'big') if row < 16 else 0
             desc = got.get('desc', b'')
             names = [desc[0x4e + 6 * i:0x4e + 6 * i + 6].split(b'\0')[0].decode() for i in range(12)]
-            print(f'   page row 5 0x{page:08x} (desc+0x38 0x{S["desc"] + 0x38:08x}); name {desc[0x41:0x48]!r}; knobs {names}')
+            print(f'   page row {row} 0x{page:08x} (desc+0x38 0x{S["desc"] + 0x38:08x}); name {desc[0x41:0x48]!r}; knobs {names}')
             print(f'   page label fields {desc[0x3c:0x3e]!r} / {desc[0x41:0x49]!r} (stock PB / PLAYBACK: PLAYBACK>BLKPYRAMD)')
             ok &= page == S['desc'] + 0x38 and desc[0x3c:0x3f] == b'PB\0' and desc[0x41:0x4a] == b'PLAYBACK\0' \
                 and names[:6] == ['PTCH', 'CUT', 'RES', 'ENV', 'DEC', 'ACC']
@@ -370,6 +385,15 @@ def main():
             good = b[0x22 + t] == typ and sig == (typ == 1) and knobs_of(b) == kn and (nbw is None or parked_of(b) == nbw)
             if c == 'part' and name in ('away', 'edit'):     # nothing else of the Part moved
                 good &= all(b[i] == stock_part[i] for i in range(6322) if i not in nb)
+            if MC and name == 'edit':
+                # MACHINES' SETUP editor (octabam #1635): on a track that is not the client, the client's row edits
+                # nothing, so browsing the list can't change the sound -- the whole Part stays as stock left it
+                good = (b[0x22 + t] == 0 and not sig and knobs_of(b) == knobs_of(stock_part)
+                        and (c != 'part' or bytes(b) == bytes(stock_part)))
+                print(f'park {name:6} {c:6}: type {b[0x22 + t]} {"OT-303" if sig else "-"} knobs {list(knobs_of(b))} '
+                      f'NEIGHBOR {list(parked_of(b))}: {"nothing edited, as wanted" if good else "WRONG (edited)"}')
+                ok &= good
+                continue
             print(f'park {name:6} {c:6}: type {b[0x22 + t]} {"OT-303" if sig else "-"} knobs {list(knobs_of(b))} '
                   f'NEIGHBOR {list(parked_of(b))}: {"as wanted" if good else "WRONG"}')
             ok &= good
@@ -380,6 +404,8 @@ def main():
         ok &= v[1] == 0 and bool(v[0])
     if not ok:
         print('FAILED'); return 1
+    if UI_ONLY:
+        print('ALL GOOD (the machine list and SRC SETUP jobs alone)'); return 0
 
     def by_track(v):
         return [v[-24:][i::4] for i in range(4)]
