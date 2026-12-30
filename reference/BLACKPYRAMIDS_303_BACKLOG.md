@@ -91,7 +91,7 @@ author decides by ear (A/B pack, at most 10 comparisons).
     never stick, because BP's net (bp_uitail) repairs a landed clash itself (CLYPS port NOTES 2026-12-04, "waiting
     loads asked again"). CLYPS adds cl_mcwait in V1.9BC so such a load is refused with the toast instead of the net
     quietly reverting a track (WIP, BC_WAIT1). A list that refuses the pick itself would be tidier; low priority.
-40. **BP on HOOKS' FLEX renderer chain** (the author, 2026-12-29: a follow-up octabam PR once #1620 merges). Today
+40. **BP on HOOKS' FLEX renderer chain** (the author, 2026-12-29: a follow-up octabam PR; #1620 merged, STARTED 2026-12-29). Today
     BP's renderer takes the FLEX renderer entry 0x400d6438 alone (SymbolRef -> ot_render) and sends a non-BP track
     straight to stock 0x40004008; OCTA303, WAVE CF, SAWWW, CX OSC, USB MIDI TRACKS, GRANULAR and ANALOG BD share the
     entry through HOOKS' `flex_render` bridge (modules/hooks/manifest.py FLEX_RENDER), each handing a track not its
@@ -110,10 +110,8 @@ author decides by ear (A/B pack, at most 10 comparisons).
     NEIGHBOR LINK 0x40005030 (live request); MACHINE ARP 0x4004fc84; SCALE QUANTIZER HOOKS' chromatic sites
     (declared conflict). A HOOKS bridge or a moved site would fix each. Pricing: BP keeps `pressure_blocker`
     (octabam's pressure render does not run a hook-only voice).
-43. **The octabam client form on the unit**: #1620 merged 2026-12-29 (the client + one-word section), not yet
-    flashed: an octabam test image of test/blackpyramids-303.
 44. **SRC SETUP edits only the track's own machine row** (Sam on #1620, 2026-12-29: a separate MACHINES PR, for every
-    client). The knobs edit only the row of the machine the track is on; on any other row sharing those bytes (FLEX's
+    client; STARTED 2026-12-29 with 40, the author's word). The knobs edit only the row of the machine the track is on; on any other row sharing those bytes (FLEX's
     row on a client's track, a client's row on a FLEX / STATIC / other client's track) they do nothing, so browsing
     the list can't change the sound. Today mc_setup_edit6 edits FLEX's bytes from any of those rows.
 

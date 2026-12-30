@@ -43159,3 +43159,13 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   at saw eight play except eight DJ EQs. Core 1 (T1-T4) is clean in every case. So core 0's limit is seven effects at
   any WAVE. README warning, FLASHING §4, BLACKPYRAMIDS_303.md §7 and the FINAL comment corrected; the image and pins
   are unchanged.
+
+## 2026-12-29 (`bp-mc`, BLACKPYRAMIDS_303) — the MACHINES client form on the unit; backlog 44 + 40 started
+
+- octabam #1620 MERGED (Sam, 2026-12-29). Test image OB_BPMC1 = octabam main 6fd08338 (#1620 + #1634), remix
+  test/blackpyramids-303, BUILD 88: OCTATRACK_OCTABAM88.bin 84e9bdf6…, syx 0fb16d07…, mainos ad3bbac7…
+  (bp-opt/out/octabam-bpmc/out/OB_BPMC1/). Flashed on the author's MKI: all good (the checklist: both cores, ONE 303
+  PER CORE! from the list and a paste, knobs back after FLEX and back, AMP / LFO kept, WAVE in SRC SETUP, project
+  save + reload, Part / pattern changes, ties, slides).
+- Sam on #1620's two questions: the knobs edit only the row of the machine the track is on; other rows sharing those
+  bytes do nothing (separate MACHINES PR, every client) = backlog 44. The author: start 44 and 40 together.
