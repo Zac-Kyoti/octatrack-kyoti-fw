@@ -54,8 +54,9 @@ from OFF; on that turn it also gives such a row the side-chain's KGN 64 and KWID
 still hold stock's 0 (a key picked under KGN -64 and a low-pass half an octave above 20 Hz is
 nearly silent). It writes them where the stock FX1 / FX2 page-2 encoder handler writes KEY (the
 working Part, the battery-SRAM bank copy, the lane), found from the handler's a1 and only when
-its return address is one of the two handlers' (0x4003ac68 / 0x4003aa60); the handler words it
-relies on are kept (`keeps`). The base's sc_mute_keep reads KEY from the same voice record and
+its return address is one of the two handlers' (0x4003ac68 / 0x4003aa60). A Modwerk package
+carries no `keeps`, so the eight handler words it relies on are guard notes in Modwerk's import
+record; tools/build_sidechain_compressor.py asserts the same words. The base's sc_mute_keep reads KEY from the same voice record and
 must key only 1..8 too (`bset` takes the bit number modulo 32). MON: only 3 is ON (page, switch,
 step handler and DSP), so a stray 0 or 1 never switches it on; mon_widget hands stock's switch
 FMT_ONOFF for its label.
@@ -94,7 +95,7 @@ import os
 
 from remix.stock_guard import stock_dsp_words, stock_guard
 
-from remix.schema import (Category, Claims, DspHook, DspRange, DspSection, Keep, Kind, Linked,
+from remix.schema import (Category, Claims, DspHook, DspRange, DspSection, Kind, Linked,
                           MenuEntry, Module, Param, YBase)
 
 # This module's own directory, relative to the build's cwd; its sources sit beside it.
@@ -179,20 +180,6 @@ MODULE = Module(
               doc="the key's low-pass, 12 dB/oct: 0.5-9.9 octaves above KBAS (20 Hz if OFF), then OFF"),
     ),
     linked=LINKED,
-    # key_step relies on the two stock page-2 encoder handlers: a1 = this slot's byte in the
-    # working Part when they call the step handler (FX1 `adda.l #0x8f07e,a1`, FX2 #0x8f084), the
-    # call's return address (`jsr (a0)` at 0x4003ac66 / 0x4003aa5e), the SRAM bank copy and the
-    # lane they write after it (tools/build_sidechain_compressor.py asserts the same words).
-    keeps=(
-        Keep(0x4003ac40, stock_guard(0x4003ac40, 6, "06434d8897f691a413bb4d90533ed38dc38da5541b95f8531f67d77e9079d826"), "FX1 page-2 handler: a1 = KEY's byte in the working Part"),
-        Keep(0x4003ac66, stock_guard(0x4003ac66, 2, "6394179f6a118c5882b3d75c31a9fe011a2e8fd637e95802e25d3d782704e068"), "FX1 page-2 handler: the step handler's call (returns to 0x4003ac68)"),
-        Keep(0x4003acb4, stock_guard(0x4003acb4, 6, "149a601e1cf22dab8480ce946e26da37e855c8a2d19df55add2f8a17ad706bd7"), "FX1 page-2 handler: the SRAM bank copy"),
-        Keep(0x4003ad02, stock_guard(0x4003ad02, 6, "f2ab3e6e06fc9b4c71b461a0d2b7533603205b4551401080e2ad2365cc9e1996"), "FX1 page-2 handler: the lane"),
-        Keep(0x4003aa38, stock_guard(0x4003aa38, 6, "4ed4d1bb7a1ab6eb3ba4f89f80fa5da3ee3a4a17dc63e2484d7f706c016b6e38"), "FX2 page-2 handler: a1 = KEY's byte in the working Part"),
-        Keep(0x4003aa5e, stock_guard(0x4003aa5e, 2, "6394179f6a118c5882b3d75c31a9fe011a2e8fd637e95802e25d3d782704e068"), "FX2 page-2 handler: the step handler's call (returns to 0x4003aa60)"),
-        Keep(0x4003aaac, stock_guard(0x4003aaac, 6, "23054d7d80e94893d6019df5b150ae7c12be1bd0a9ea414ebfea072570bec218"), "FX2 page-2 handler: the SRAM bank copy"),
-        Keep(0x4003aafa, stock_guard(0x4003aafa, 6, "701231c00a47b764fa8b9079e46f9e7caba78f8708d2fced83c2d1e5cfc20145"), "FX2 page-2 handler: the lane"),
-    ),
     dsp=DspSection(
         asm=os.path.join(_TOOLS, "patch_sc_dsp3.asm"),
         priority=30,
