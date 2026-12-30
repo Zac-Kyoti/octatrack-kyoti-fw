@@ -110,6 +110,8 @@ def ui(S, track, pre, back=False, image=None):
         dumps = {'part': (PART, 6322), 'shadow': (SHADOW, 6322)}
         if image is None:
             dumps.update(page=(0x400d5f4c, 4), desc=(S['desc'], 458))
+            if 'bp_mc_row' in S:            # a MACHINES client: its row (MACHINES' word) and the page table (grown or stock)
+                dumps.update(row=(S['bp_mc_row'], 4), pbt=(S.get('mc_pb_table', 0x400d5f38), 4 * 16))
         spans = ';'.join(f'{a:#x},{n}={os.path.join(td, k)}.bin' for k, (a, n) in dumps.items())
         pokes = [f'0x100b14cc={track:#x}', f'0x80000000={track:#x}'] + ot303_pokes(pre)
         p = emu(image or IMAGE, ['--mem-dump', spans, '--step', '-:poke:' + ';'.join(pokes), '--live-script', evf], td)
@@ -345,9 +347,13 @@ def main():
         ok &= p.returncode == 0 and 'ILLEGAL' not in p.stdout and 'ended on quit' in p.stdout
         if name == 'T2':
             page = int.from_bytes(got.get('page', b'\0' * 4), 'big')
+            row = 5
+            if 'row' in got:                # its row as MACHINES gave it, its page from that row of the table
+                row = int.from_bytes(got['row'], 'big')
+                page = int.from_bytes(got['pbt'][4 * row:4 * row + 4], 'big') if row < 16 else 0
             desc = got.get('desc', b'')
             names = [desc[0x4e + 6 * i:0x4e + 6 * i + 6].split(b'\0')[0].decode() for i in range(12)]
-            print(f'   page row 5 0x{page:08x} (desc+0x38 0x{S["desc"] + 0x38:08x}); name {desc[0x41:0x48]!r}; knobs {names}')
+            print(f'   page row {row} 0x{page:08x} (desc+0x38 0x{S["desc"] + 0x38:08x}); name {desc[0x41:0x48]!r}; knobs {names}')
             print(f'   page label fields {desc[0x3c:0x3e]!r} / {desc[0x41:0x49]!r} (stock PB / PLAYBACK: PLAYBACK>BLKPYRAMD)')
             ok &= page == S['desc'] + 0x38 and desc[0x3c:0x3f] == b'PB\0' and desc[0x41:0x4a] == b'PLAYBACK\0' \
                 and names[:6] == ['PTCH', 'CUT', 'RES', 'ENV', 'DEC', 'ACC']

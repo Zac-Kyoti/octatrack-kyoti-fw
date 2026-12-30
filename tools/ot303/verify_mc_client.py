@@ -7,13 +7,14 @@ BLACKPYRAMIDS_303 as a MACHINES client in a built octabam image: verify_ot303's 
 question, then BLKPYRAMD's change hook) and its page publishing. The image and its platform runtime's symbols come
 from the octabam clone that built it (`make bus REMIX=test/blackpyramids-303`).
 
-  ui T2 / T6    STATIC -> BLKPYRAMD on either core: signed in both Part copies, the defaults, the page as row 5's
+  ui T2 / T6    STATIC -> BLKPYRAMD on either core: signed in both Part copies, the defaults, the page as its
+                row's (bp_mc_row, as MACHINES gives it, in mc_pb_table)
   ui T3         a second one on T2's core: refused (bp_mc_admit, ONE 303 PER CORE!), nothing changed
   flex round trip   BLKPYRAMD -> FLEX: the Part as stock left it, outside NEIGHBOR's twelve bytes (MACHINES' new-track
                 init skipped: the change hook owns the switch), the defaults parked
   park away / return / pokes   its knobs kept while the track is another machine and back when it returns -- the
                 parked mark and PTCH / CUT, which MACHINES signs over before the change hook enters, included
-  park edit     reported only: MACHINES' SETUP editor writes a client's row into FLEX's bytes
+  park edit     the client's SRC SETUP row on a FLEX track edits nothing (octabam #1635): the Part as stock left it
 
     python3 tools/ot303/verify_mc_client.py OCTABAM_CLONE [IMAGE]      (IMAGE: the clone's out/mainos_bus.bin)
 """
