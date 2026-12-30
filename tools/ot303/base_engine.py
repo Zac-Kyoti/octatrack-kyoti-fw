@@ -16,8 +16,10 @@
 #   * the raw-path test (payload A's RAWCHK, folded out of payload B at build time) reads RAWF, X:$7c05, at run time:
 #     the claim starts it at 1 on core 0 (payload A) and 0 on core 1 (B);
 #   * the exit is a long BRA at bp_exit with a zero displacement: the base writes each core's (dsp-sites.json's exit);
-#   * the Y image ($7a5-$feb, the tables and the state block) is the Y claim's initial words, and the X claim's say the
-#     tables are complete (D_STG 2): the base writes both claims at every placement, so no chunk is streamed;
+#   * the lite table is in X, above run 1 (LTX, X:$7cfc-$7fef; its two reads are X moves, LTBASE starts at LTX), so the
+#     Y claims are TH ($7a5-$ba6) and the state block ($f40-$feb), clear of Output Matrix's Y $c00-$cc0 on core 0. The
+#     claims' initial words are the card form's image, and the X claim's say the tables are complete (D_STG 2): the base
+#     writes every claim at every placement, so no chunk is streamed;
 #   * its first word branches to the seam's entry (sg_entry): a chain member is entered at its word 0.
 # And its own ColdFire runtime, bp_base_runtime.s: octabam_module.py's unit with OT303_BASE_RUNTIME (cf/record.c: the
 # accent sweep's 64-bit products without __muldi3 and skipped while idle, bit-exact; no table chunks, so no copy of the
@@ -41,11 +43,22 @@ import hwprobe_image as H  # noqa: E402
 
 OUT = ROOT / 'octabam-modules' / 'blackpyramids-303'
 XSHIFT = 0x100                      # the base form's X block, above the card form's (the header)
-X_LO, X_N = 0x7b04 + XSHIFT, 0xf8   # the X claim: SIGA .. run 1's end ($7c04-$7cfb)
-Y_LO, Y_N = 0x7a5, 0x847            # the Y claim: TH .. the state block's end ($7a5-$feb)
+RUN1_N = 0xf8                       # SIGA .. run 1's end ($7c04-$7cfb)
+LT_N = 54 * 14                      # the lite table (H.LITE): 54 entries of 14 words
+X_LO = 0x7b04 + XSHIFT
+LTX = X_LO + RUN1_N                 # the lite table in X, right above run 1 ($7cfc-$7fef)
+X_N = RUN1_N + LT_N                 # the X claim: run 1 and the lite table ($7c04-$7fef)
+# the Y claims: TH ($7a5-$ba6) and the state block ($f40-$feb). The card form's lite table (Y $ba7-$e9a) is in X here:
+# Output Matrix owns Y $c00-$cc0 on core 0, and stock-free Y ($795-$fef, below the MON words) has no room for the voice's
+# three Y blocks beside it (1,026 + 756 + 172 words, $7a5-$feb, against 1,946 free)
+TH_LO, TH_N = 0x7a5, 1026
+YS_LO, YS_N = 0xf40, 0xac
+Y_LO, Y_END = TH_LO, YS_LO + YS_N   # the card form's Y image: TH .. the state block's end ($7a5-$feb)
 RAWF = X_LO + 1
 TABLES_END = 0x7a92 + 2 * 128       # past the Modwerk base's dispatch tables (128 effect ids)
 assert X_LO >= TABLES_END and X_LO + X_N <= 0x8000, 'the X claim is not between the dispatch tables and $8000'
+assert not (TH_LO + TH_N > 0xc00 and TH_LO < 0xcc1) and not (YS_LO + YS_N > 0xc00 and YS_LO < 0xcc1), \
+    'a Y claim meets Output Matrix\'s Y $c00-$cc0'
 
 
 class _moved:
@@ -97,6 +110,17 @@ def source():
         text, ysyms = H.source('A', host=True, wrap=_wrap(), lay=dict(XD=0, NXD=0, CONT=0, RAWP=1))
     text = _one(text, '\not303:\n', '\n        bra     sg_entry                        ; a chain member is entered at its '
                 'word 0\not303:\n', 'the engine\'s first label')
+    # the lite table in X (the header): its two reads become X moves (the same words' cost), and LTBASE starts at LTX
+    if not H.LITE:
+        raise ValueError('the base form moves the lite table: build it with the lite voice')
+    lt = re.search(r'^LT\s+equ\s+\$([0-9a-f]+)\s.*$', text, flags=re.M)
+    if not lt or text.count(lt.group(0)) != 1:
+        raise ValueError('the engine: LT\'s equ no longer matches exactly once')
+    text = text.replace(lt.group(0), lt.group(0) + f'\nLTX     equ     ${LTX:x}          ; the base form: the lite table in X '
+                        f'(X:${LTX:x}-${LTX + LT_N - 1:x}), LTBASE\'s initial word', 1)
+    text = _one(text, '        do      #7,zlrp\n        move    y:(r6)+,a\n        move    y:(r6)+,x0\n',
+                '        do      #7,zlrp\n        move    x:(r6)+,a                       ; the base form: the table is in X\n'
+                '        move    x:(r6)+,x0\n', 'the lite table\'s reads')
     return asm_macros.expand(text), ysyms
 
 
@@ -121,9 +145,20 @@ def claims(tag):
             raise ValueError(f'payload {tag}: {name} is not the card form\'s initial word')
         x[a] = v
     y = [v & 0xffffff for v in card['y']]          # yimage: YBEG ($7a5, TH) .. YEND
-    if card['syms']['YBEG'] != Y_LO or len(y) != Y_N:
-        raise ValueError(f'payload {tag}: the Y image is not exactly the Y claim')
-    return x, y
+    if (s['YBEG'], s['YEND'], s['TH'], s['YS']) != (Y_LO, Y_END, TH_LO, YS_LO) or len(y) != Y_END - Y_LO:
+        raise ValueError(f'payload {tag}: the Y image is not TH .. the state block\'s end')
+    lt = s['LT'] - Y_LO
+    if not (TH_N <= lt and lt + LT_N <= YS_LO - Y_LO):
+        raise ValueError(f'payload {tag}: the lite table is not between TH and the state block')
+    # the lite table goes to X; LTBASE (in run 1) points at it there
+    x[RUN1_N:] = y[lt:lt + LT_N]
+    a = s['LTBASE'] - X_LO
+    if not 0 <= a < RUN1_N or x[a] != s['LT']:
+        raise ValueError(f'payload {tag}: LTBASE is not the card form\'s initial word')
+    x[a] = LTX
+    if any(y[TH_N:lt]) or any(y[lt + LT_N:YS_LO - Y_LO]):
+        raise ValueError(f'payload {tag}: Y words outside TH, the lite table and the state block are not zero')
+    return x, ((TH_LO, y[:TH_N]), (YS_LO, y[YS_LO - Y_LO:]))
 
 
 def build(tag):
@@ -149,7 +184,7 @@ def build(tag):
     S = dict(consts); S.update(syms)
     x, y = claims(tag)
     return dict(org=d['org'], words=words, syms=S, ysyms=ysyms, x={X_LO + i: v for i, v in enumerate(x)},
-                y={Y_LO + i: v for i, v in enumerate(y)}, xd=0, seam_entry=S['sg_entry'], seam=d['seam'],
+                y={lo + i: v for lo, w in y for i, v in enumerate(w)}, xd=0, seam_entry=S['sg_entry'], seam=d['seam'],
                 cont=d['cont'], rawp=d['rawp'])
 
 
@@ -178,14 +213,17 @@ def main():
     (OUT / 'bp_base_data.py').write_text('\n'.join([
         '# BLACKPYRAMIDS_303\'s voice, the Modwerk-base form: the claims\' initial words. GENERATED by',
         '# tools/ot303/base_engine.py from the card form\'s placement (hwprobe_image.py, host=True). Do not edit.',
-        f'X_START, Y_START, RAWF = 0x{X_LO:05x}, 0x{Y_LO:05x}, 0x{RAWF:05x}',
+        '# X: run 1 and the lite table, per core (RAWF differs); Y_CLAIMS: (start, words), the same on both cores',
+        f'X_START, RAWF = 0x{X_LO:05x}, 0x{RAWF:05x}',
         'X = {',
         f'    "A": (' + ','.join(f'0x{v:06x}' for v in xa) + '),',
         f'    "B": (' + ','.join(f'0x{v:06x}' for v in xb) + '),',
         '}',
-        'Y = (' + ','.join(f'0x{v:06x}' for v in ya) + ')',
+        'Y_CLAIMS = (',
+        *(f'    (0x{lo:05x}, (' + ','.join(f'0x{v:06x}' for v in w) + ')),' for lo, w in ya),
+        ')',
         f'X_SHA256 = {{"A": {sha(xa)!r}, "B": {sha(xb)!r}}}',
-        f'Y_SHA256 = {sha(ya)!r}',
+        f'Y_SHA256 = (' + ', '.join(repr(sha(w)) for _, w in ya) + ',)',
         '# bp_base_runtime.s linked alone at RUNTIME_ADDR (5407 and 54455 alike): its bytes\' sha256',
         f'RUNTIME_ADDR = 0x{dram.RESERVE:08x}',
         f'RUNTIME_SHA256 = {rsha!r}',
@@ -194,7 +232,8 @@ def main():
     for tag in ('A', 'B'):
         b = build(tag)
         print(f'  payload {tag}: {len(b["words"])} words at its own org P:{b["org"]:x} (card form '
-              f'{len(H.build(tag, host=True)["words"])}), X claim {X_N} words, Y claim {Y_N}')
+              f'{len(H.build(tag, host=True)["words"])}), X claim {X_N} words, Y claims '
+              + ', '.join(f'${lo:x}+{len(w)}' for lo, w in claims(tag)[1]))
 
 
 if __name__ == '__main__':

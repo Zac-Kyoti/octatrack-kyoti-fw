@@ -23,6 +23,7 @@
 XB      equ     $7c40           ;@LAYOUT X block, 64-aligned, $70 words
 YS      equ     $f40           ;@LAYOUT Y state block, 64-aligned, $ab words
 LT      equ     $ba7           ;@LAYOUT Y lite table, 756 words
+LTX     equ     $7cfc          ; the base form: the lite table in X (X:$7cfc-$7fef), LTBASE's initial word
 TH      equ     $7a5           ;@LAYOUT Y tanh table, 1,026 words (the square's and the drive's)
 ; ---- the X walker's block (r2), per output sample, in reading order
 XW      equ     XB              ; 64-aligned
@@ -322,8 +323,8 @@ zcgo:
         lua     (r0+D_LR),r0
 ; seven (value, slope) pairs: v + slope f, each stored (limited) as twin_lite.h col()
         do      #7,zlrp
-        move    y:(r6)+,a
-        move    y:(r6)+,x0
+        move    x:(r6)+,a                       ; the base form: the table is in X
+        move    x:(r6)+,x0
         mac     x0,y1,a
         move    a,x:(r0)+
 zlrp:

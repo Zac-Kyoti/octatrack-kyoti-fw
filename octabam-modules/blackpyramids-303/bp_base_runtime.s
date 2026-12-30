@@ -16,11 +16,20 @@
 | leaves OT-303, its knobs parked in their place); reselecting keeps the patch. Each stub is reached by a detour (tools/build_blackpyramids_303.py) and replays the stock
 | instructions it displaced. ANALOG BD's engine browser is not ported (no detours on the pool).
         .text
+| octabam's MACHINES client form (OT303_MC_CLIENT, tools/ot303/octabam_module.py): MACHINES holds the machine list,
+| SRC SETUP, their commits, the Part validator, the page resolver, LFO SETUP's names and the UI tick, so the stubs for
+| those sites are left out and bp_mc_admit (below) answers its admit question; control.c has the other hooks.
+        .ifndef OT303_MC_CLIENT
         .global ot_machine_name, ot_src_names, ot_main_commit, ot_src_commit, ot_src_commit2
         .global ot_name_a, ot_name_b, ot_setup_row, ot_chooser_row, ot_setup_open, ot_chooser_open
         .global ot_setup_edit6, ot_setup_draw6, ot_resolve_pb, ot_validate, ot_stock_validate
-        .global ot_tick_hook, ot_glyph, ot_step_hook, ot_note_hook, ot_chooser_level, ot_setup_value_hook
-        .global ot_slic_a, ot_slic_b, ot_slic_c, ot_pmtr_pb
+        .global ot_tick_hook, ot_pmtr_pb
+        .else
+        .global bp_mc_admit
+        .global ot_row_type             | HOOKS' machine_ui asks it at the [TRACK] double-tap (d0 the type -> the row)
+        .endif
+        .global ot_glyph, ot_step_hook, ot_note_hook, ot_chooser_level, ot_setup_value_hook
+        .global ot_slic_a, ot_slic_b, ot_slic_c
         .global ot_live_req_hook, ot_live_midi_hook, ot_live_chrom_hook, ot_live_rel_hook, ot_oneshot_hook
         .global ot_rec_chrom_hook, ot_rec_midi_hook, ot_idle_hook, ot_render
         .global ot_plock_hook
@@ -37,6 +46,7 @@
         .equ    PAGE2_GAP, 0x1da - 0x2a
         .equ    PB_TABLE, 0x400d5f38
 
+        .ifndef OT303_MC_CLIENT         | MACHINES' sites: the list, SRC SETUP, the commits
 | a0 = the Part, d0 = the track, d1 = 1 sign / 0 clear: control.c ot_assign (FLEX's values stashed
 | while the track is an OT-303, put back when it leaves; both Part copies). Keeps every register.
 ot_sig_write:
@@ -230,6 +240,8 @@ ot_chooser_open:
         pea	(0x460e7386).l
         jmp	(0x40078890).l
 
+        .endif
+
 | the machine window's focus (0x400788c4, a0 = the track's type byte): stock opens STATIC and FLEX
 | (type < 2) on the sample list, any other machine on the machine list. An OT-303 (stored as FLEX)
 | reads as its row (5): a track double-tap shows the machine list, as for THRU / NEIGHBOR / PICKUP.
@@ -240,6 +252,7 @@ ot_chooser_level:
         cmp.l	%d0,%d2
         jmp	(0x400788ca).l
 
+        .ifndef OT303_MC_CLIENT         | MACHINES' sites: the names, the row highlights
 ot_name_a:
         bsr.s	ot_name_pick
         jmp	(0x4003d722).l
@@ -264,6 +277,8 @@ ot_chooser_row:
         bne.s	1f
         jmp	(0x400786ce).l
 1:      jmp	(0x400786fc).l
+        .endif
+
 | d0 = the stored type, a0 -> it in the Part: 5 for an OT-303 track
 ot_row_type:
         lea	-20(%sp),%sp
@@ -275,6 +290,7 @@ ot_row_type:
         lea	20(%sp),%sp
         rts
 
+        .ifndef OT303_MC_CLIENT         | MACHINES' sites: the page resolver, LFO SETUP's names
 ot_resolve_pb:
         mvs.b	%d5,%d0
         bsr	ot_row_type
@@ -295,6 +311,8 @@ ot_pmtr_pb:
         bsr	ot_row_type
         lea	(PB_TABLE).l,%a0
         jmp	(0x4003c054).l | a2 = PB_TABLE[d0]
+
+        .endif
 
 | MT18, live notes (control.c ot_live_*). The stock voice request 0x40005030(track, cmd, flags, slot):
 | its callers for a track key, a chromatic key, the trig preview and MIDI notes 36-43 mark the track's
@@ -520,6 +538,7 @@ ot_chrom_img_hook:
 1:      moveq	#1,%d1
         jmp	(0x40044988).l
 
+        .ifndef OT303_MC_CLIENT         | MACHINES' sites: the validator, the UI tick
 ot_validate:
         jmp	ot_validate_part.l
 ot_stock_validate:
@@ -533,6 +552,8 @@ ot_tick_hook:
         jsr	0x4007e940
         jsr	ot_ui_tick.l
         jmp	0x40052228
+
+        .endif
 
 | the side columns' machine letter: the stock drawer (0x40040088, track d4, its type in a4) pushes the
 | glyph from a table at fp - 24 indexed by type, or the M glyph (0x400bb3a6) for a MASTER T8; an
@@ -552,6 +573,24 @@ ot_glyph:
         jmp	(0x4004013c).l
 1:      pea	ot_glyph3.l
         jmp	(0x4004013c).l
+
+        .ifdef OT303_MC_CLIENT
+| MACHINES' admit hook, in HOOKS' admit ABI: a0 = the Part (or a Part'), d0 = the track, a1 = the signature's place ->
+| d0 = 0 to admit, else the message (control.c bp_admit: one BLKPYRAMD per DSP core); every other register kept, the
+| flags set by tst.l d0.
+bp_mc_admit:
+        lea	-12(%sp),%sp
+        movem.l	%d1/%a0-%a1,(%sp)
+        move.l	%a1,-(%sp)
+        move.l	%d0,-(%sp)
+        move.l	%a0,-(%sp)
+        jsr	bp_admit
+        lea	12(%sp),%sp
+        movem.l	(%sp),%d1/%a0-%a1
+        lea	12(%sp),%sp
+        tst.l	%d0
+        rts
+        .endif
 
 | One BLKPYRAMD per DSP core (control.c, "One BLKPYRAMD per DSP core, on every path"). TRACK PASTE: stock's paste
 | wrapper 0x4002b988(pattern, track) -- the paste key's handler calls it (0x4005eb50) after saving the undo copy;
@@ -688,10 +727,16 @@ bp_ut_full:
         tst.l	(0x46c7c72c).l
         rts
 
+        .ifndef OT303_MC_CLIENT         | (the client's name is MACHINES' CLIENTS entry)
 ot_name:                                | MT17: the machine's display name (BlackPyramids_303; 9 characters fit
         .asciz  "BLKPYRAMD"             | the chooser, SRC SETUP, the track box and PLAYBACK>name, ot_emu)
-ot_reject_name:
+        .endif
+ot_reject_name:                         | the refusal toast (one BLKPYRAMD per DSP core)
+        .ifdef OT303_MC_CLIENT
+        .asciz  "MACHINE LIMIT"         | octabam: MACHINES' own wording, as every machine's (the author, 2026-12-30)
+        .else
         .asciz  "ONE 303 PER CORE!"
+        .endif
         .balign 2
 
 | the sequencer's step handler 0x4009d1e8 (track, bank, pattern, step, ...; about 3 frames before the
