@@ -22,8 +22,8 @@
 #     writes every claim at every placement, so no chunk is streamed;
 #   * its first word branches to the seam's entry (sg_entry): a chain member is entered at its word 0.
 # And its own ColdFire runtime, bp_base_runtime.s: octabam_module.py's unit with OT303_BASE_RUNTIME (cf/record.c: the
-# accent sweep's 64-bit products without __muldi3 and skipped while idle, bit-exact; no table chunks, so no copy of the
-# Y image in the unit). Over the base every render pays
+# accent sweep's 64-bit products without __muldi3 and skipped while idle, the steady frame resending the last words;
+# all bit-exact, steady_check.sh; no table chunks, so no copy of the Y image in the unit). Over the base every render pays
 # the controller's write lease first (~20 % of a frame on an MKI), so the voice's own share has to shrink there; the
 # card builds keep their runtime and bytes. Its pin, RUNTIME_SHA256, is in bp_base_data.py.
 # The chain's contract is the card seam's: the engine replays `move a,x:>$20e` itself, returns (rts) for a track that

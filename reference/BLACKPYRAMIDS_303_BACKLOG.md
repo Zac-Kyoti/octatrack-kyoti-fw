@@ -83,6 +83,20 @@ author decides by ear (A/B pack, at most 10 comparisons).
     only compute). The second BP already costs less (warm caches: twin, medium pattern, CPU meter 57 FLEX / 77 one BP /
     85 two; curve +23 then +6), so likely 2-4 points of mean CPU. Risks: a guard-dropped last render loses every
     record that frame; earlier tracks' records reach the DSP later in the frame. One BP (the release figure) unchanged.
+    **50 and 51 are BLOCKED on BP's side (found 2026-12-30):** the DSP takes a record only once (rec[0] carries a
+    number; a repeated one means silence, host.asm sg_sig), and the frame's first call (stock's silent source) writes
+    over the slot's start, so BP must write a whole record under a lease every frame. What is left is the base's:
+    later Begins in one frame trusting the first one's owner check, asked as repeat98/modwerk#3308.
+52. **Modwerk form: the steady frame and the idle sweep** (2026-12-30, in tools/ot303/cf, base form only; every card
+    form compiles to the same assembly). A frame with no event, the same knobs / CUT / ENV as the last one and the voice
+    settled resends last frame's words without working them out again. Found on the way: after any accent the capacitor
+    keeps ~300 counts (Q30): its discharge floors to 0 below 2^30 / DIS (276-413), so the old idle skip never fired
+    again. Those counts never reach the cutoff word (below 512, oct >> 11 is 0), so the idle skip now takes them too,
+    keeping them (bit-exact). A true full discharge would move word 14 by 1 LSB on 0.05-0.08 % of frames (the next
+    accent's charge): inaudible, not done. Emulator (ot_record): quiet frame after an accent 123 -> 43 code lines,
+    1,444 -> 308 instructions; CUT moving after an accent 266 -> 237 / 3,188 -> 2,356; unaccented note 241 -> 202 /
+    3,027 -> 2,166; busy frames +10..14 instructions. Proof: steady_check.sh (native, 400 M frames), ColdFire lockstep
+    and the whole renderer (out/cfprof, scratch). DSP words unchanged. NEXT: MKI twin, mean CPU with two BPs.
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other

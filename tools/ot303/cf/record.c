@@ -37,6 +37,8 @@ ot_w ot_ease(ot_w s, ot_w t) {
  * same value for every input. */
 #ifdef OT303_BASE_RUNTIME
 #define OT_IDLE_SKIP 1
+#define OT_STEADY 1     /* the steady frame (below): the base form only, for now */
+typedef uint32_t __attribute__((may_alias)) ot_u32a;
 static int64_t __attribute__((noinline)) m64(int64_t a, int64_t b) {   /* one copy: the runtime's size counts */
     if (a != (int32_t)a || b != (int32_t)b) return a * b;
     uint32_t ua = a < 0 ? 0u - (uint32_t)a : (uint32_t)a, ub = b < 0 ? 0u - (uint32_t)b : (uint32_t)b;
@@ -48,6 +50,7 @@ static int64_t __attribute__((noinline)) m64(int64_t a, int64_t b) {   /* one co
 }
 #else
 #define OT_IDLE_SKIP 0
+#define OT_STEADY 0
 #define m64(a, b) ((int64_t)(a) * (int64_t)(b))
 #endif
 static uint32_t pk(ot_w v) {
@@ -60,8 +63,35 @@ static uint32_t pk(ot_w v) {
 #define OT_CONT_KNOBS ((1u << OT_CUT) | (1u << OT_RES) | (1u << OT_ENV) | (1u << OT_WAVE) | \
                        (1u << OT_SLID) | (1u << OT_VOL))
 
+
 void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12], unsigned ev, uint32_t gl,
                unsigned cut_q8, unsigned env_q8) {
+    const struct ot_cont *c = &v->c;
+    ot_w sc_out, gd8_out;
+    int64_t lw;
+    struct ot_note n;
+    uint8_t k[12];
+#if OT_STEADY
+    /* the steady frame: no event, the same knobs, CUT and ENV as the last frame, and the voice settled after it (the
+     * eased words at their targets, the level and the drive settled, no accent charge, the capacitor still: empty, or
+     * the few counts an accent leaves, which its discharge no longer moves). The full path below would then change
+     * nothing but the gate's countdown and send the words it sent last frame; this sends them without working them out
+     * again. The same record and the same voice, every frame (tools/ot303/steady_check.sh). */
+    unsigned still = 0;
+    if (!ev && !v->wmeg) {                               /* (a note's or an accent's frame: no bookkeeping) */
+        const ot_u32a *kw = (const ot_u32a *)k_in;      /* (4-aligned: control.c) */
+        const uint32_t k0 = kw[0], k1 = kw[1], k2 = kw[2];
+        still = v->kin_ok && k0 == v->kin[0] && k1 == v->kin[1] && k2 == v->kin[2] && cut_q8 == v->cut_in
+             && env_q8 == v->env_in && v->wcap == v->wcap_was && v->rs == c->rs && v->bg == c->bg && v->ag_8 == c->ag_8
+             && v->sc == c->sc && v->sco == v->sc && v->split == 1u << 16 && v->drv != 3 && (v->drv == 1) == (c->gd8 != 0);
+        v->kin[0] = k0; v->kin[1] = k1; v->kin[2] = k2; v->cut_in = cut_q8; v->env_in = env_q8; v->kin_ok = v->have != 0;
+        v->wcap_was = v->wcap;                           /* (did this frame move it) */
+    } else v->kin_ok = 0;                                /* the next quiet frame works them out again */
+    if (still) {
+        sc_out = v->sc; gd8_out = v->drv == 1 ? c->gd8 : 0; lw = v->lw;
+        if (v->wgl != 0x7fffffff) v->wgl = v->wgl > 16 ? v->wgl - 16 : 0;
+    } else {
+#endif
     /* body: the RES knob through its taper (evenly spaced by the resonance's boost); params.c reads the 8.8 value, and
      * every other RES use (the level trim, the soft attack) the rounded one */
     /* body: the CUT knob: the real 303's range on knob 0 .. OT_CUT_KNEE, evenly in octaves, then the extension (8.8,
@@ -89,7 +119,6 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
 #else
     (void)cut_knob;
 #endif
-    uint8_t k[12];
     for (unsigned i = 0; i < 12; ++i) k[i] = k_in[i];
     k[OT_RES] = (uint8_t)((rq8 + 128) >> 8);
     k[OT_CUT] = (uint8_t)((cut_q8 + 128) >> 8);
@@ -105,7 +134,6 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
      * some trigs). 2^22 / inc_t = one cycle in samples (TUNE included); a held or longer gate is left alone. */
     if (C6_REC) k[OT_PTCH] = (uint8_t)ot_ptch_top(k[OT_PTCH]);
 #endif
-    struct ot_note n;
     if (ev & OT_EV_NOTE) {
         ot_params_note_memo(k, &n, &v->m);
 #ifdef OT303_C6
@@ -135,7 +163,6 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
 #if defined(OT303_LITE) || defined(OT303_MIXED) || defined(OT303_R4F)
     else if (R4_REC && pitch) ot_params_lite_pitch_memo(k, k_in[OT_RES], &v->c, LITE_REC, &v->m);
 #endif
-    const struct ot_cont *c = &v->c;
     /* MT20: RES steps (and locks) ease in instead of jumping at the frame: each word moves 1/6 of
      * the way a frame (tau ~2 ms; the engine glides the cutoff and env amount itself, per sample) */
     v->rs = ot_ease(v->rs, c->rs); v->bg = ot_ease(v->bg, c->bg); v->ag_8 = ot_ease(v->ag_8, c->ag_8);
@@ -146,7 +173,7 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
      * over a few frames instead, their product held: the level sent is the target x split, the drive / split, split
      * easing to 1 (going up: from 4, the drive entering at unity; going down: from 1/4, the drive leaving at unity once
      * the level is back). */
-    ot_w sc_out = v->sc, gd8_out = c->gd8;
+    sc_out = v->sc; gd8_out = c->gd8;
     {
         const unsigned want = c->gd8 != 0;
         /* a path change (or a reversal mid-way): the level jumps to its new target and split takes up the difference,
@@ -178,11 +205,15 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     /* body: the 303's accent sweep capacitor (Whittle; service notes D24 / R46 / VR4b / C13), a frame at a time: it
      * charges from the accent envelope only above ACCENT's threshold, charge and discharge by RES, and moves the
      * cutoff by the direct path (1 - RES) and the capacitor path (RES) */
-    int64_t lw;
     {
-        v->wmeg = (int32_t)(m64(v->wmeg, OT_WOW_DECAY) >> 30);
-        if (OT_IDLE_SKIP && !v->wmeg && !v->wcap) {
-            lw = c->l0_16;          /* no accent charge and an empty capacitor: no sweep (what the full path gives then) */
+        if (!OT_IDLE_SKIP || v->wmeg) v->wmeg = (int32_t)(m64(v->wmeg, OT_WOW_DECAY) >> 30);   /* the base form: 0 stays 0, no call */
+        if (OT_IDLE_SKIP && !v->wmeg && (!v->wcap || ((uint32_t)v->wcap < 512u
+                && (uint32_t)v->wcap * (uint32_t)OT_WOW_DIS[k_in[OT_RES] & 127] < 1u << 30))) {
+            /* no accent charge, and the capacitor empty or holding the few counts an accent leaves: the discharge
+             * rounds them away to nothing (count x DIS < 2^30), and below 512 counts the capacitor path's octaves
+             * ((OT_WOW_C_Q16 x 511 >> 16) x the pot's position >> 16 < 2048) vanish at oct >> 11: no sweep, and the
+             * capacitor kept as it is -- what the full path gives then, to the bit */
+            lw = c->l0_16;
         } else {
         int64_t vin = m64(v->wmeg, v->wamt) >> 16;   /* the envelope through the threshold, Q30 */
         /* the split and the timing follow the RES pot's position the engine value stands for (the 303's VR4b gangs with
@@ -209,6 +240,10 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
         }
         if (v->wgl != 0x7fffffff) v->wgl = v->wgl > 16 ? v->wgl - 16 : 0;
     }
+#if OT_STEADY
+    v->lw = (int32_t)lw;                             /* (the sweep's word, for the steady frame) */
+    }
+#endif
     const ot_w cw[14] = {c->cs, c->es8, v->rs, v->bg, sc_out, c->sq, c->w1, c->w1, c->w2, c->w3, c->rc1, gd8_out, (ot_w)lw, v->ag_8};
     rec[0] = 0x33030000u | (++v->seq & 0xffffu);
     rec[1] = 0x09090000u | (ev & 7u);

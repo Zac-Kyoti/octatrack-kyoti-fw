@@ -657,7 +657,11 @@ struct ot_qn { uint32_t gl, sl; uint8_t step, slide, call, acc, len, toend, gate
 static struct ot_qn q[8][QN] = {{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}};
 static uint8_t qn[8] = {0}, qcall[8] = {0}, qlast[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, qlen[8] = {0};
 static uint32_t qctx[8] = {0};          /* the step being scheduled: 1 << 24 | bank << 16 | pattern << 8 | step */
-static struct ot_voice voice[8] = {{{0}, 0, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {0}}};
+static struct ot_voice voice[8] = {{{0}, 0, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {0}
+#ifdef OT303_BASE_RUNTIME
+                                     , {0}, 0, 0, 0, 0, 0               /* the steady frame's (record.h) */
+#endif
+                                     }};
 /* MT26: a push-and-turn (coarse) knob step. The editor writes such a step to the engine's base value at
  * once, without the 1/16-a-frame slew it gives a normal turn (0x40055190: the knob's coarse flag
  * 0x46c7d244 + 20 k + 8 -> 0x400551bc), so CUT / ENV jumped several values. Only the knob writes the
@@ -1160,7 +1164,11 @@ int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) 
         fr_last = track;
         unsigned core = track >= 4, held = own_prev[core] < 8 && own_prev[core] > track;
         own_cur[core] = (uint8_t)track;
+#ifdef OT303_BASE_RUNTIME
+        uint8_t p[12] __attribute__((aligned(4)));   /* (record.c reads it as three words) */
+#else
         uint8_t p[12];
+#endif
         for (unsigned k = 0; k < 12; ++k) p[k] = k < 6 ? (uint8_t)(fp[k] >> 8) : (uint8_t)knob_now(track, k);
         /* PTCH rounded, not truncated (2026-12-11): stock's slew (0x4000d63c, 1/16 a frame) stalls a few 1/256 short
          * of a higher target and snaps only 160 frames after the editor's last detent (0x400551ec), so a turn up

@@ -52,6 +52,13 @@ struct ot_voice {
     uint32_t split;         /* body: the level / drive trade while the path changes, Q16 (1 = settled; 0 = never set) */
     ot_w sco;               /* body: the level last sent */
     struct ot_memo m;       /* the words that do not follow CUT / ENV, kept (params.h; zeroed: none yet) */
+#ifdef OT303_BASE_RUNTIME
+    uint32_t kin[3];        /* the steady frame (record.c): the last frame's knobs (k, as three words), CUT and ENV */
+    uint32_t cut_in, env_in;
+    int32_t wcap_was;       /* the capacitor before the last full frame */
+    int32_t lw;             /* and the sweep's word it sent */
+    uint32_t kin_ok;        /* kin .. wcap_was are the last frame's, the voice made (have)  */
+#endif
 };
 
 /* the frame's record: the continuous words from knobs k (made again only when they change), a
