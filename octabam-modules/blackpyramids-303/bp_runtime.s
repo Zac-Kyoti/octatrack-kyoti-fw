@@ -731,8 +731,12 @@ bp_ut_full:
 ot_name:                                | MT17: the machine's display name (BlackPyramids_303; 9 characters fit
         .asciz  "BLKPYRAMD"             | the chooser, SRC SETUP, the track box and PLAYBACK>name, ot_emu)
         .endif
-ot_reject_name:
+ot_reject_name:                         | the refusal toast (one BLKPYRAMD per DSP core)
+        .ifdef OT303_MC_CLIENT
+        .asciz  "MACHINE LIMIT"         | octabam: MACHINES' own wording, as every machine's (the author, 2026-12-30)
+        .else
         .asciz  "ONE 303 PER CORE!"
+        .endif
         .balign 2
 
 | the sequencer's step handler 0x4009d1e8 (track, bank, pattern, step, ...; about 3 frames before the

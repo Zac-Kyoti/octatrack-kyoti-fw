@@ -25,7 +25,7 @@ leaves the machine; the machine's own knobs are kept there while the track is an
 switching away and back keeps them, as with stock machines.
 
 **One per core, on every path.** A second BLKPYRAMD on a DSP core is refused wherever it would arrive, with
-`ONE 303 PER CORE!`, and nothing changes: the machine list and SRC SETUP, TRACK PASTE, and an SRC page paste.
+`MACHINE LIMIT` (the standalone says `ONE 303 PER CORE!`), and nothing changes: the machine list and SRC SETUP, TRACK PASTE, and an SRC page paste.
 Copying a BLKPYRAMD's SRC page copies the machine: pasted onto another track it makes that track a BLKPYRAMD
 with the same knobs; a FLEX or STATIC page pasted onto a BLKPYRAMD makes it that machine with the pasted
 values (choosing BLKPYRAMD again brings its knobs back); UNDO puts either back. Anything else that would put

@@ -9,7 +9,7 @@ from the octabam clone that built it (`make bus REMIX=test/blackpyramids-303`).
 
   ui T2 / T6    STATIC -> BLKPYRAMD on either core: signed in both Part copies, the defaults, the page as its
                 row's (bp_mc_row, as MACHINES gives it, in mc_pb_table)
-  ui T3         a second one on T2's core: refused (bp_mc_admit, ONE 303 PER CORE!), nothing changed
+  ui T3         a second one on T2's core: refused (bp_mc_admit, MACHINE LIMIT), nothing changed
   flex round trip   BLKPYRAMD -> FLEX: the Part as stock left it, outside NEIGHBOR's twelve bytes (MACHINES' new-track
                 init skipped: the change hook owns the switch), the defaults parked
   park away / return / pokes   its knobs kept while the track is another machine and back when it returns -- the

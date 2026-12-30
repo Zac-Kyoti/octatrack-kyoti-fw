@@ -23,7 +23,7 @@ tools/ot303/octabam_module.py (the C as `m68k-elf-gcc -S` output, libgcc's __mul
 client form (OT303_MC_CLIENT): the standalone's sources with MACHINES' sites left to MACHINES. The generator first
 proves the same sources without the switch are the standalone image's runtime byte for byte, then writes this
 form; its `reference` is its own bytes, linked alone at 0x40a955e0: sha256
-2d5d448d..., for -mcpu=5407 and 54455 alike. The other detours and the FLEX renderer slot (0x400d6438 ->
+ca71da62..., for -mcpu=5407 and 54455 alike. The other detours and the FLEX renderer slot (0x400d6438 ->
 ot_render) are the standalone builder's (tools/build_blackpyramids_303.py).
 
 A MACHINES CLIENT (docs/specs/MACHINES.md). MACHINES gives BLKPYRAMD its row and holds the machine list, SRC
@@ -45,7 +45,7 @@ claims. Decoded, the section is the standalone's instructions, with one-word bra
 table.
 
 ONE PER CORE, ON EVERY PATH (2026-11-17/18). Two BLKPYRAMD tracks on one DSP core are always refused, with
-the toast ONE 303 PER CORE!: the machine chooser and SRC SETUP (MACHINES' admit question); TRACK PASTE (the wrapper 0x4002b988, refused
+the toast MACHINE LIMIT (MACHINES' wording; the standalone's ONE 303 PER CORE!): the machine chooser and SRC SETUP (MACHINES' admit question); TRACK PASTE (the wrapper 0x4002b988, refused
 whole); an SRC page paste, which now carries the machine (the copy 0x40026314 notes a BLKPYRAMD source; the
 paste 0x40028fc4 and the page UNDO's push 0x40028f94 turn the track into what was copied before stock writes:
 a FLEX / STATIC page onto a BLKPYRAMD makes that machine, a BLKPYRAMD page makes a BLKPYRAMD, refused on a
@@ -88,7 +88,7 @@ _D = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_D)
 
 RUNTIME_AT = 0x40A955E0        # the standalone image's DRAM reserve (tools/ot303/dram.py RESERVE)
-RUNTIME_SHA256 = "2d5d448df264751bf7a1e2f2811d3978a2b3619fd51ac4396572b80ec411e3b1"
+RUNTIME_SHA256 = "ca71da62e3e2c7ef4d5cadc6097048f6dccf36a5fae950cd5cce837d9375e124"
 
 DETOURS = (
     Detour(0x4003D552, H("4eb940031d18"), "bp_runtime", "ot_slot_rec", "the label builder's sample", kind="jsr"),
