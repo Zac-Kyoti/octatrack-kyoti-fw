@@ -71,6 +71,18 @@ author decides by ear (A/B pack, at most 10 comparisons).
 20. **The one-per-core net's repair-pass cost and the unit's real UI message rate**: never measured. NOTES 2026-11-18.
 21. **SC word reclaim** (612 -> 566 words, pinned) and the **remaining ColdFire hot-path trims** (VARISPEED,
     MUTE_MODES, SIDE-CHAIN; BP's own non-BP-track check is done): memory ot-sc-word-reclaim-pin, ot-cf-hotpath-audit.
+50. **Modwerk form: skip the write lease on frames whose record is unchanged** (2026-12-30; for UI speed). Each BP
+    takes a lease every frame (~21 µs average, ~6 % of a frame) even when it rewrites the same words (between notes, no
+    knob or LFO moving). Near 100 % the UI only gets what is left, so a few points of MEAN CPU are noticeable (two BPs
+    read 96-100 % on the twin, UI sluggish); the longest frame / release figure does not move. Keep ot_render's
+    sequencing every frame, take the lease only when a word changes. Check: controller_board.c use_tick marks a
+    feature used once its lease is seen in the bank (sticky until a bank change), so ask at least once per bank;
+    confirm on the unit that the engine is never parked. Measure mean CPU with two BPs before/after.
+51. **Modwerk form: one lease a frame for all BP tracks** (2026-12-30; smaller than 50). A lease is per call site and
+    feature, not per track, so the frame's last BP render could write every BP's record under one lease (the others
+    only compute). The second BP already costs less (warm caches: twin, medium pattern, CPU meter 57 FLEX / 77 one BP /
+    85 two; curve +23 then +6), so likely 2-4 points of mean CPU. Risks: a guard-dropped last render loses every
+    record that frame; earlier tracks' records reach the DSP later in the frame. One BP (the release figure) unchanged.
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other
