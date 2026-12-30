@@ -84,9 +84,6 @@ author decides by ear (A/B pack, at most 10 comparisons).
 
 ## octabam port
 
-28. **BP's refusal wording**: octabam#1364 is closed (a tab letter per machine, double-tap to the list, MACHINES'
-    `MACHINE LIMIT`, the admit hooks). BP's own refusal stays `ONE 303 PER CORE!` through bp_mc_admit; switching to a
-    shared wording is the author's call.
 29. **Optional, UX only: BP's list could count a waiting CLYPS load** (V1.9BC). Not a bug: two BLKPYRAMD on a core
     never stick, because BP's net (bp_uitail) repairs a landed clash itself (CLYPS port NOTES 2026-12-04, "waiting
     loads asked again"). CLYPS adds cl_mcwait in V1.9BC so such a load is refused with the toast instead of the net
@@ -94,7 +91,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
 40. **BP beside OCTA303 and WAVE CF: octabam PR sambanks/octabam#1638 OPEN** (2026-12-29, ready, CI pending): BP last on
     HOOKS' flex_render, machine_ui draws its 3 and asks ot_row_type, OCTA303 / WAVE CF conflicts dropped (SAWWW's kept:
     the DSP seam), test remix bp-machines; pin 24f31c1. Test image OCTABAM89 (bp-machines) built, not flashed. Left:
-    the unit, then Sam's merge.
+    OCTABAM89 passed its checks on the unit (two of each machine: too heavy -> octabam#1641); refusal now MACHINE
+    LIMIT (beb3eaa). Left: Sam's merge.
+49. **octabam#1641 (opened 2026-12-30)**: a per-Part limit counting every added machine (HOOKS' MC_LIMIT = 2, not kept
+    by MACHINES) and every machine keeping its own knobs like BP's change hook. Sam's to decide; follow up there.
 41. **BP's DSP source seam chained** (larger; after 40). BP's DspHook (A P:$39C / B P:$1A2) returns a non-BP record
     to stock; SAWWW (DspOverride into OCTA303 SEAM), OCTA303 SEAM and ANALOG BD hook the same seam. BP's section would
     hand a non-BP record on to the next seam owner. Then BP beside SAWWW, ANALOG BD and OCTA303 SEAM, DSP time per
