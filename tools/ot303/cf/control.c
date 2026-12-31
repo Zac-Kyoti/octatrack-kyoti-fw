@@ -1128,13 +1128,30 @@ static int render_idle(unsigned start, unsigned end) {
     U32(0x80001c80u) = (uint32_t)(uintptr_t)c;
     return 0;
 }
+#ifdef OT303_BASE_RUNTIME
+/* The Modwerk-base form: the same, and in the frame's second call a release in the record slot (OT_EV_FREE): the DSP frees
+ * the voice now, as it did at the silent record before. A stock record on the voice's own track now holds the voice two
+ * frames (the frame guard's dropped render: base_engine.py), so a release of ours has to say so. */
+static int render_free(unsigned track, unsigned ping, unsigned start, unsigned end) {
+    render_idle(start, end);
+    if (end == 16) {
+        volatile uint32_t *record = (volatile uint32_t *)(uintptr_t)(0x80001c90u + (ping & 1) * 0xa80u + 336u * track);
+        record[0] = 0x33030000u | (++voice[track].seq & 0xffffu);
+        record[1] = 0x09090000u | OT_EV_FREE;
+    }
+    return 0;
+}
+#define RENDER_RELEASE(track, ping, start, end) render_free(track, ping, start, end)
+#else
+#define RENDER_RELEASE(track, ping, start, end) render_idle(start, end)
+#endif
 /* the renderer, after machine.s ot_render's front (which passes the plain FLEX case to stock's renderer directly) */
 int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) {
     forget_stale();
     const volatile uint8_t *pp = track < 8 ? play_part(track) : 0;
     if (track >= 8 || !signed_track(pp, track)) {
         if (track < 8 && ot_was_ot[track]) {
-            if (!(U8(0x46104d0cu + track) & 16)) { if (end == 16) ++ot_quiet_frames; return render_idle(start, end); }
+            if (!(U8(0x46104d0cu + track) & 16)) { if (end == 16) ++ot_quiet_frames; return RENDER_RELEASE(track, ping, start, end); }
             ot_was_ot[track] = 0;                           /* its trig: stock's new voice */
         }
         return ((int (*)(unsigned, unsigned, unsigned, unsigned))FLEX_RENDER)(track, ping, start, end);
@@ -1144,7 +1161,7 @@ int ot_render_full(unsigned track, unsigned ping, unsigned start, unsigned end) 
          * first trig has the voice): quiet too -- the idle record is no OT-303 record either, so the DSP frees the
          * voice at it as at a FLEX one (host.asm sg_sig / sg_stock); a yielding track's own trig moves its pair, and
          * the branch above takes it then */
-        if (ot_was_ot[track]) { if (end == 16) ++ot_quiet_frames; return render_idle(start, end); }
+        if (ot_was_ot[track]) { if (end == 16) ++ot_quiet_frames; return RENDER_RELEASE(track, ping, start, end); }
         return ((int (*)(unsigned, unsigned, unsigned, unsigned))FLEX_RENDER)(track, ping, start, end);
     }
     ot_was_ot[track] = 1;

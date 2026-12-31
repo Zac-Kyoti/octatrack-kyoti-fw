@@ -72,6 +72,74 @@ class _moved:
         H.PAYLOAD = self.saved
 
 
+# the base form's hold (_wrap): host.asm's words it replaces, and its own
+HOLD_OLD_STOCK = """        eor     x0,b
+        bne     sg_sret
+        clr     b
+        move    b1,x:>OWN
+        move    b1,x:>LIVE
+sg_sret:
+        rts
+"""
+HOLD_NEW_STOCK = """        eor     x0,b
+        bne     sg_sret
+        move    x:>HOLD,b                       ; the base form: a dropped render (stock's silent source in its
+        add     #<$1,b                          ;  place) or a machine change: the voice plays on, two frames
+        move    b1,x:>HOLD
+        cmp     #<$2,b
+        ble     sg_hold
+        clr     b
+        move    b1,x:>OWN
+        move    b1,x:>LIVE
+        move    b1,x:>HOLD
+sg_sret:
+        rts
+sg_hold:
+        move    #>$40,b                         ; TRF bit 6: held (no record taken, the last words kept)
+        bra     sg_ourt
+"""
+HOLD_OLD_CLAIM = """        move    x1,x:(r1+n1)
+; the claim: this track when the voice is free or already ours
+"""
+HOLD_NEW_CLAIM = """        move    x1,x:(r1+n1)
+; a release (OT_EV_FREE): the voice is freed now if it is this track's, and the track is silent
+        move    x:>TRF,b
+        jclr    #3,b1,sg_hseq
+        move    x:>$418,b
+        add     #<$1,b
+        move    x:>OWN,x0
+        eor     x0,b
+        bne     sg_silent
+        clr     b
+        move    b1,x:>OWN
+        move    b1,x:>LIVE
+        move    b1,x:>HOLD
+        bra     sg_silent
+sg_hseq:
+; the claim: this track when the voice is free or already ours
+"""
+HOLD_OLD_CONT = """        move    x0,x:(r5+D_OUTA)
+; the record's words: the continuous ones, then the note's (they follow) when a note starts here.
+; r4 still holds the record's address (sg_sig).
+        move    #>CB,r1
+        lua     (r4+W_CONT),r4
+        move    #>14,x1
+        bsr     hq_unp
+"""
+HOLD_NEW_CONT = """        move    x0,x:(r5+D_OUTA)
+; the record's words: the continuous ones, then the note's (they follow) when a note starts here.
+; r4 still holds the record's address (sg_sig). A held frame keeps the last ones (CB); a record taken restarts the hold.
+        move    x:>TRF,b
+        jset    #6,b1,sg_hunp
+        move    x0,x:>HOLD                      ; x0 = 0
+        move    #>CB,r1
+        lua     (r4+W_CONT),r4
+        move    #>14,x1
+        bsr     hq_unp
+sg_hunp:
+"""
+
+
 def _one(text, old, new, what):
     if text.count(old) != 1:
         raise ValueError(f'host.asm: {what} no longer matches exactly once')
@@ -94,6 +162,23 @@ def _wrap():
     wrap = _one(wrap, '        dc      $0c0000+CONT                    ; jmp <CONT: CONT is below $1000 (checked by disassembly)\n',
                 'bp_exit:\n        dc      $0d10c0,0                       ; the site\'s exit, a long BRA: the base writes its '
                 'displacement per core\n', 'the exit')
+    # The frame guard (Modwerk machine_registry.c guarded_as): a render it drops is stock's silent source on the track, so
+    # the DSP saw its own track's stock record and freed the voice: a 16-sample hole, the next record claiming it again (an
+    # MKI with two voices, 2026-12-30: before most of T1's notes). Here the voice plays on through such frames on its last
+    # words with no event, two at most (the longest run the unit showed), then is freed as before. BlackPyramids' own
+    # releases (a track no longer one, or yielding its voice: control.c render_free) say so in their record (OT_EV_FREE,
+    # TRF bit 3) and free it at once, as the stock record did. HOLD is SIGA's word (the base form copies nothing); TRF bit 6
+    # marks a held frame (no record number taken, the last words kept).
+    wrap = _one(wrap, 'SIGA    equ     XB-$3c', 'HOLD    equ     XB-$3c          ; the base form: frames the voice has '
+                "been held through its own track's stock record\nSIGA    equ     XB-$3c", 'SIGA (HOLD)')
+    wrap = _one(wrap, HOLD_OLD_STOCK, HOLD_NEW_STOCK, "the voice's own stock record")
+    wrap = _one(wrap, '        and     #>$ffff,b\n        move    b1,x:>TRF\n',
+                '        and     #>$ffff,b\nsg_ourt:\n        move    b1,x:>TRF\n', 'the event bits')
+    wrap = _one(wrap, "; the record's number: new, or an old record (silence, no claim)\n",
+                "; the record's number: new, or an old record (silence, no claim); a held frame takes none\n"
+                '        move    x:>TRF,b\n        jset    #6,b1,sg_hseq\n', 'the record number')
+    wrap = _one(wrap, HOLD_OLD_CLAIM, HOLD_NEW_CLAIM, 'the claim')
+    wrap = _one(wrap, HOLD_OLD_CONT, HOLD_NEW_CONT, 'the continuous words')
     # host.asm's comments name the card form's X addresses ($7b04 .. $7bfb): name the base form's
     wrap = re.sub(r'\$7b([0-9a-f]{2})\b', lambda m: f'${0x7b00 + int(m.group(1), 16) + XSHIFT:x}', wrap)
     return wrap

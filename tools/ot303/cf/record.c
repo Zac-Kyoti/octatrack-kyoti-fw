@@ -261,7 +261,7 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
 #endif
     const ot_w cw[14] = {c->cs, c->es8, v->rs, v->bg, sc_out, c->sq, c->w1, c->w1, c->w2, c->w3, c->rc1, gd8_out, (ot_w)lw, v->ag_8};
     rec[0] = 0x33030000u | (++v->seq & 0xffffu);
-    rec[1] = 0x09090000u | (ev & 7u);
+    rec[1] = 0x09090000u | (ev & 7u);              /* (a release, OT_EV_FREE, is control.c's own record) */
     for (unsigned i = 0; i < 14; ++i) rec[2 + i] = pk(cw[i]);
     if (ev & OT_EV_NOTE) {
         const ot_w nw[11] = {n.c_meg, n.ag8, n.agf, n.k8_on, n.m_amp_off, (ot_w)gl, n.m_amp_on, n.inc_t, n.m48h, n.m48l, n.amp2};

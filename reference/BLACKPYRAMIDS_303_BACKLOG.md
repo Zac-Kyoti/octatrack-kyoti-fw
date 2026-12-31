@@ -115,6 +115,18 @@ author decides by ear (A/B pack, at most 10 comparisons).
     - the Y-table chunk copy (the base form sends none, ~3 % of a frame on an MKI): the card forms copy a chunk every
       frame forever; streaming only until the DSP holds the tables needs a sign of a DSP restart or reload (research).
     Expect less than in Modwerk where the card form's frame is warmer (no lease); measure before and after.
+54. **Modwerk form: the voice held through the frame guard's dropped renders** (2026-12-30, the author's go; base form
+    only, base_engine.py + control.c render_free). The unit (diagnostic twin, two BPs, DJ EQs on both cores): the guard's
+    ceiling drops BP's render on step frames, 451 of 531 T1 notes in 83 s, longest run 2 frames, no note lost (the base
+    raises the start again a frame later). A drop was stock's silent source on the track: the DSP freed the voice, a
+    16-sample hole. Now the DSP plays the voice on through up to two such frames on its last words; BP's own releases send
+    OT_EV_FREE and free at once. Bench (host_check OT303_BASE=1, lite/host_probe_lite.cpp OT_DROPS / OT_DROPMAX /
+    OT_DROPNOTE / OT_FREE): bit-exact against the model in every mode; the largest jump around a dropped frame against
+    the undropped output: median x1.00, 95th percentile x1.01 (holes: x6.6 / x13, up to 0.535 of full scale). Costs: DSP
+    +1.5 cycles a sample (281.3 -> 282.8 saw; re-measure the 408 price on the unit), 911 -> 952 words. A machine change
+    the base never tells BP about rings BP's voice up to two frames over the new machine's first ones (bench: B takes
+    the voice at 15266, was 15264). Card forms: they never drop BP's render (no per-track guard), so nothing to carry.
+    Open: the ColdFire voice state still skips a dropped frame (eases, accent envelope a frame behind: -46 dB), as before.
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other

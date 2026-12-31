@@ -879,6 +879,7 @@ CDST    equ     WB+32           ; 12: the continuous X words' addresses (CS .. G
 NDST    equ     WB+44           ; 6: the note words' X addresses (C_MEG AG8 AGFM K8, WB's MOFF, EVC)
 OLD1    equ     PB+XD           ; the loader's copy of PB..PB+215 (X run 1)
 RAWF    equ     XB-$3b          ; X:$7c05: 1 on core 0 (the raw path's test), 0 on core 1 (the claim's initial words)
+HOLD    equ     XB-$3c          ; the base form: frames the voice has been held through its own track's stock record
 SIGA    equ     XB-$3c          ; X:$7c04, below run 1 in the unreferenced region: the copy's mark
 TRF     equ     XB+$75          ; this frame's event bits (the record's w3); bit 7: an old record (WB+5: x:(r5+d) reaches it)
 ; The claim and the record numbers live in run 1, in the engine block's gap after XC (XB+$49-$4f), as zeros
@@ -954,14 +955,24 @@ sg_stock:
         move    x:>OWN,x0                       ;  a later track can claim it this same frame
         eor     x0,b
         bne     sg_sret
+        move    x:>HOLD,b                       ; the base form: a dropped render (stock's silent source in its
+        add     #<$1,b                          ;  place) or a machine change: the voice plays on, two frames
+        move    b1,x:>HOLD
+        cmp     #<$2,b
+        ble     sg_hold
         clr     b
         move    b1,x:>OWN
         move    b1,x:>LIVE
+        move    b1,x:>HOLD
 sg_sret:
         rts
+sg_hold:
+        move    #>$40,b                         ; TRF bit 6: held (no record taken, the last words kept)
+        bra     sg_ourt
 sg_ours:
         move    x:(r4+$3),b                     ; the event bits
         and     #>$ffff,b
+sg_ourt:
         move    b1,x:>TRF
 ; ---- m0-m7: saved as found into MSAV, then m0, m1, m2, m4 and m5 linear (m1 first: r1 is the save pointer;
 ; the engine sets m3, m6 and m7 itself, and the host never addresses through r3, r6 or r7). Before RELOC: it leaves m1 linear for the copy. Uses
@@ -999,7 +1010,9 @@ sg_ring:
         add     #>$80,b                         ; x0 is reloaded below before it is read
         move    b1,x:>$20b
 sg_noring:
-; the record's number: new, or an old record (silence, no claim)
+; the record's number: new, or an old record (silence, no claim); a held frame takes none
+        move    x:>TRF,b
+        jset    #6,b1,sg_hseq
         move    x:>$418,a
         lsr     #5,a
         move    #>LSEQ,r1
@@ -1016,6 +1029,20 @@ sg_noring:
         eor     x0,b
         beq     sg_silent                       ; the one before
         move    x1,x:(r1+n1)
+; a release (OT_EV_FREE): the voice is freed now if it is this track's, and the track is silent
+        move    x:>TRF,b
+        jclr    #3,b1,sg_hseq
+        move    x:>$418,b
+        add     #<$1,b
+        move    x:>OWN,x0
+        eor     x0,b
+        bne     sg_silent
+        clr     b
+        move    b1,x:>OWN
+        move    b1,x:>LIVE
+        move    b1,x:>HOLD
+        bra     sg_silent
+sg_hseq:
 ; the claim: this track when the voice is free or already ours
         move    x:>$418,b
         add     #<$1,b
@@ -1067,11 +1094,15 @@ sg_voice:
         move    #0,x0
         move    x0,x:(r5+D_OUTA)
 ; the record's words: the continuous ones, then the note's (they follow) when a note starts here.
-; r4 still holds the record's address (sg_sig).
+; r4 still holds the record's address (sg_sig). A held frame keeps the last ones (CB); a record taken restarts the hold.
+        move    x:>TRF,b
+        jset    #6,b1,sg_hunp
+        move    x0,x:>HOLD                      ; x0 = 0
         move    #>CB,r1
         lua     (r4+W_CONT),r4
         move    #>14,x1
         bsr     hq_unp
+sg_hunp:
         move    #>$7fffff,a                     ; no note this frame
         move    x:(r5+D_TRF),b
         jclr    #2,b1,sg_noff                   ; a release: the gate's end now (hq_gateoff closes an

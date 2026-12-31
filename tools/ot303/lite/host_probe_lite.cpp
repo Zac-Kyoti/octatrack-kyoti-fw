@@ -278,6 +278,15 @@ int main(int argc, char** argv) {
     long sample = 0, aFrames = 0, bFrames = 0, takeover = -1, notesHeard = 0, slidesHeard = 0, retrigSlides = 0, fromSilence = 0, releases = 0;
     uint64_t sawCyc = 0, sawN = 0, sqCyc = 0, sqN = 0, evWorst = 0, evSawWorst = 0, offSawWorst = 0, sawWorst = 0, sqWorst = 0;
     uint32_t own = 0; int live = 0; bool tablesChecked = false, relocated = false; long initFrames = 0;
+    // the base form's hold (base_engine.py): OT_DROPS=P drops A's render (stock's silent source in its place, as the
+    // Modwerk frame guard does) in runs of 1-3 frames about every P frames; OT_DROPNOTE=1 lets a run cover a note's frame
+    // (the base raises the start again in the next frame: here it comes there at sample 0); OT_FREE=1: A's end is a
+    // release record (control.c render_free) instead of a stock record
+    const long DROPS = std::getenv("OT_DROPS") ? std::atol(std::getenv("OT_DROPS")) : 0;
+    const bool DROPNOTE = std::getenv("OT_DROPNOTE") != nullptr, FREEREC = std::getenv("OT_FREE") != nullptr;
+    const long DROPMAX = std::getenv("OT_DROPMAX") ? std::atol(std::getenv("OT_DROPMAX")) : 3;   // the longest run
+    std::vector<long> heldAt, noteAt;
+    int hold = 0; long dropLeft = 0, dropped = 0, heldFrames = 0, droppedNotes = 0, freed = 0; unsigned owedEv = 0; uint32_t owedGl = 0;
     for (long f = 0; f < frames; f++) {
         const bool sigA = f < frames * 3 / 4, sigB = f >= frames / 2;
         // this frame's notes: a step starts at sample STEPS * s (+ a little, B)
@@ -297,21 +306,43 @@ int main(int argc, char** argv) {
                 (w ? evB : evA) = ev; (w ? glB : glA) = gl; (w ? offB : offA) = int(at - f * 16);
             }
         }
+        bool late = false;
+        if (owedEv) { if (!evA) { evA = owedEv; glA = owedGl; offA = 0; late = true; } owedEv = 0; }   // the base's start, a frame late
+        bool dropA = false;
+        if (DROPS && sigA && f > frames / 8 && !(f >= STALE0 - 2 && f < STALE1 + 2)) {
+            if (!dropLeft && (f * 2654435761u) % uint32_t(DROPS) == 0) dropLeft = 1 + long((f * 40503u >> 7) % uint32_t(DROPMAX));
+            if (!dropLeft && DROPNOTE && (evA & 1) && !late && f % 3 != 0) dropLeft = 1 + long((f >> 3) % uint32_t(DROPMAX));   // most notes
+            if (dropLeft && (!evA || DROPNOTE)) { dropA = true; dropLeft--; dropped++; if (evA & 1) { owedEv = evA; owedGl = glA; evA = 0; droppedNotes++; } }
+            else if (dropLeft && evA) dropLeft = 0;
+        }
         // MT18: a live note's release now and then, in a frame with no note (an open gate closes at the
         // frame's start; a closed one is left alone)
         if (!evA && f % 997 == 500) evA = OT_EV_OFF;
         if (!evB && f % 1301 == 650) evB = OT_EV_OFF;
         for (uint32_t t : {0x00u, 0x20u, 0x40u, 0x60u}) {
-            const bool sig = (t == 0x20 && sigA) || (t == 0x40 && sigB);
+            const bool freeRec = FREEREC && t == 0x20 && f == frames * 3 / 4;
+            const bool sig = ((t == 0x20 && sigA && !dropA) || (t == 0x40 && sigB)) || freeRec;
             if (t == 0 && live > 0 && --live == 0) own = 0;
+            bool held = false;
+#ifdef OT303_BASE_RUNTIME
+            if (!sig && own == t + 1) {                                     // a dropped render or a machine change:
+                if (++hold <= 2) { live = 2; held = true; heldFrames++; }   // the voice plays on two frames, then is freed
+                else { own = 0; live = 0; hold = 0; }
+            }
+#else
             if (!sig && own == t + 1) { own = 0; live = 0; }                // the owner's own stock record frees it
+#endif
             Want want = STOCK;
             bool voice = false;
             const bool isA0 = t == 0x20, isB0 = t == 0x40;
             bool old = false;
             if (sig) {
                 uint32_t* slot = slots[isB0][f & 1];
-                if (!(isA0 && f >= STALE0 && f < STALE1)) {
+                if (freeRec) {
+#ifdef OT303_BASE_RUNTIME
+                    slot[0] = 0x33030000u | (++va.seq & 0xffffu); slot[1] = 0x09090000u | OT_EV_FREE;
+#endif
+                } else if (!(isA0 && f >= STALE0 && f < STALE1)) {
                     unsigned ev0 = isA0 ? evA : evB; uint32_t gl0 = isA0 ? glA : glB;
                     const uint8_t* kk = isA0 ? kA : kB;                       // MT24: a fraction half the time
                     const unsigned fr = (f >> 11) & 1 ? (f * 37u) & 0xffu : 0u;
@@ -328,15 +359,20 @@ int main(int argc, char** argv) {
             if (sig && old) {
                 if (!relocated) { own = 0; live = 0; relocated = true; }
                 want = SILENT;
+            } else if (freeRec) {
+                if (own == t + 1) { own = 0; live = 0; hold = 0; freed++; }
+                want = SILENT;
             } else if (sig) {
                 if (!relocated) { own = 0; live = 0; relocated = true; }    // the first frame copies run 1 and frees the voice
                 if (own == 0 || own == t + 1) {
                     own = t + 1; live = 2;
                     voice = gx(sym("XM") + sym("D_STG")) == 2;
                     if (!voice) initFrames++;
+                    else hold = 0;                                          // a record taken
                 }
                 want = voice ? VOICE : SILENT;
             }
+            if (held) { voice = true; want = VOICE; }
             if (voice && !tablesChecked) {
                 int bad = 0;
                 // the Modwerk-base form keeps the lite table in X at LTX (tools/ot303/base_engine.py): its card-form Y
@@ -384,7 +420,7 @@ int main(int argc, char** argv) {
             const bool isA = t == 0x20, isB = t == 0x40;
             unsigned ev = isA ? evA : isB ? evB : 0; uint32_t gl = isA ? glA : glB; int off = isA ? offA : isB ? offB : int((f * 3) % 16);
             const uint8_t* k = isA ? kA : kB;
-            if (old) ev = 0;                                                // the old record's bits are not read
+            if (old || held || freeRec) ev = 0;                             // the old record's bits are not read
             {   static const long TF = std::getenv("OT_TRACEF") ? std::atol(std::getenv("OT_TRACEF")) : -1;
                 oscTrace = f == TF && want == VOICE; if (oscTrace) { ZOSC = sym("zosc"); PPY = sym("PP"); dspOsc.clear(); twinOsc.clear(); e.dbgIn = &twinOsc; } else e.dbgIn = nullptr; }
             seam(t, sig, ev & 1, off, want);
@@ -393,6 +429,7 @@ int main(int argc, char** argv) {
             if (isB && takeover < 0) takeover = f;
             const ot_voice& vv = isA ? va : vb;                              // MT20: the eased resonance words, as sent
             const ot_cont& c = vv.c;                                         // MT24: made with CUT / ENV's fraction
+            if (!held) {                                                    // a held frame keeps the last frame's words
             e.CS = c.cs; e.ES8T = c.es8; e.RS = vv.rs; e.BG = vv.bg; e.SQ = c.sq != 0; e.S70H = c.sq;             // (the SQ word is the square's S70H)
             { uint32_t u = rec[2 + 4]; e.SC = sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); }      // the record's level and
             // drive (the new voice trades them over a few frames crossing VOL 64 / 65; else vv.sc and c.gd8)
@@ -401,6 +438,7 @@ int main(int argc, char** argv) {
             // (the new voice's accent sweep capacitor moves it; else c.l0_16)
             e.RC1 = c.rc1;                                                  // MT10: from RES and VOL, every frame
             { uint32_t u = rec[2 + 11]; e.GD8 = sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); }
+            }
             // the note's words and gate as the record carries them (the DSP's): record.c may change both (the lite voice's
             // C6 fold and one-cycle minimum gate), so they are not made again from the host's knobs here
             auto rw = [&](int i) { uint32_t u = rec[i]; return sx(((u >> 8) & 0xffff00u) | (u & 0xffu)); };
@@ -410,6 +448,7 @@ int main(int argc, char** argv) {
                 recGl = long(uint32_t(rw(21)) & 0xffffff); n.m_amp_on = rw(22); n.inc_t = rw(23); n.m48h = rw(24); n.m48l = rw(25); n.amp2 = rw(26);
             }
             (void)k; (void)gl;
+            if (held) heldAt.push_back(sample);                            // (held.txt: each held frame's first sample)
             long trg = (ev & 1) ? off : BIG;
             if (ev & OT_EV_OFF) { evc = 0; releases++; }
             bool gateEnded = false;
@@ -502,6 +541,8 @@ int main(int argc, char** argv) {
     }
     if (!tablesChecked || !aFrames || !bFrames) { std::printf("the voice did not run on both tracks (A %ld, B %ld frames)\n", aFrames, bFrames); return 1; }
     float pk = 0; for (float x : wav) pk = std::max(pk, std::fabs(x));
+    if (DROPS || FREEREC) std::printf("drops: %ld of A's renders dropped (%ld of them a note's frame, started a frame late), %ld frames held "
+                                     "through, the voice freed by a release record %ld times\n", dropped, droppedNotes, heldFrames, freed);
     std::printf("claims: A ($20) voiced %ld frames (silent for its %ld old records, its claim lapsed); B ($40) silent beside it, "
                 "then took the voice at frame %ld (A stopped at %ld) and voiced %ld; $00/$60 always stock\n", aFrames, staleFrames,
                 takeover, frames * 3 / 4, bFrames);
@@ -517,6 +558,7 @@ int main(int argc, char** argv) {
         std::ofstream pf(pcprof);
         for (auto& [pc, e] : prof) pf << std::hex << pc << std::dec << ' ' << e.first << ' ' << e.second << '\n';
     }
+    { std::ofstream h(dir + "/held.txt"); for (long a : heldAt) h << a << '\n'; }
     std::ofstream o(dir + "/host_out.f32", std::ios::binary);
     o.write(reinterpret_cast<const char*>(wav.data()), std::streamsize(wav.size() * sizeof(float)));
     return 0;
