@@ -97,6 +97,19 @@ author decides by ear (A/B pack, at most 10 comparisons).
     1,444 -> 308 instructions; CUT moving after an accent 266 -> 237 / 3,188 -> 2,356; unaccented note 241 -> 202 /
     3,027 -> 2,166; busy frames +10..14 instructions. Proof: steady_check.sh (native, 400 M frames), ColdFire lockstep
     and the whole renderer (out/cfprof, scratch). DSP words unchanged. NEXT: MKI twin, mean CPU with two BPs.
+53. **Card forms (standalone, KYOTI, octabam): the ColdFire speed-ups made so far only in the Modwerk form**
+    (logged 2026-12-30, the author's rule: every Modwerk-port gain that would help the card forms goes here). All keep
+    the record words to the bit (record.c, under OT303_BASE_RUNTIME / OT_IDLE_SKIP / OT_STEADY today); moving any into
+    a card form changes its FINAL bytes, so: steady_check.sh-style proof, bench on both CPUs, a flash, re-promotion.
+    - the sweep's exact 64-bit products without __muldi3 (Modwerk since 2a85d72, 2026-12-02); the card forms still
+      multiply through __muldi3; 2026-12-30 m32 (32-bit operands, ~52 instructions a call against m64's 91) faster still;
+    - the idle sweep (no accent charge, the capacitor empty or holding the counts an accent leaves): the card forms run
+      the whole sweep every frame, after the first accent for good (backlog 52's finding);
+    - the accent envelope's decay skipped at 0;
+    - the steady frame (backlog 52);
+    - the Y-table chunk copy (the base form sends none, ~3 % of a frame on an MKI): the card forms copy a chunk every
+      frame forever; streaming only until the DSP holds the tables needs a sign of a DSP restart or reload (research).
+    Expect less than in Modwerk where the card form's frame is warmer (no lease); measure before and after.
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other
