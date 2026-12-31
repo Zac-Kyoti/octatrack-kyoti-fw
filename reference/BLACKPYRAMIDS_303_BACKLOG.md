@@ -97,8 +97,12 @@ author decides by ear (A/B pack, at most 10 comparisons).
     1,444 -> 308 instructions; CUT moving after an accent 266 -> 237 / 3,188 -> 2,356; unaccented note 241 -> 202 /
     3,027 -> 2,166; busy frames +10..14 instructions. Proof: steady_check.sh (native, 400 M frames), ColdFire lockstep
     and the whole renderer (out/cfprof, scratch). DSP words unchanged. NEXT: MKI twin, mean CPU with two BPs.
-53. **Card forms (standalone, KYOTI, octabam): the ColdFire speed-ups made so far only in the Modwerk form**
-    (logged 2026-12-30, the author's rule: every Modwerk-port gain that would help the card forms goes here). All keep
+53. **Card forms <-> Modwerk form: what one has and the other lacks** (the author's standing rule, 2026-12-30, for all
+    our Octatrack firmware: gains flow both ways where they help, one shared source, as few form splits as possible).
+    Card forms -> Modwerk: nothing outstanding. The Modwerk form is built from the same cf/ sources and host.asm
+    (base_engine.py); at b262007's parent it regenerated the port's vendored bp_base_runtime.s (5ec5f2a6) and
+    bp_base_engine.asm (bfa087e0) byte for byte. Re-vendor the port whenever cf/ or host.asm moves.
+    Modwerk -> card forms: the ColdFire speed-ups made so far only in the Modwerk form. All keep
     the record words to the bit (record.c, under OT303_BASE_RUNTIME / OT_IDLE_SKIP / OT_STEADY today); moving any into
     a card form changes its FINAL bytes, so: steady_check.sh-style proof, bench on both CPUs, a flash, re-promotion.
     - the sweep's exact 64-bit products without __muldi3 (Modwerk since 2a85d72, 2026-12-02); the card forms still
