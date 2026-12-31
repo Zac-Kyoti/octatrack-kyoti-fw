@@ -106,7 +106,8 @@ author decides by ear (A/B pack, at most 10 comparisons).
     the record words to the bit (record.c, under OT303_BASE_RUNTIME / OT_IDLE_SKIP / OT_STEADY today); moving any into
     a card form changes its FINAL bytes, so: steady_check.sh-style proof, bench on both CPUs, a flash, re-promotion.
     - the sweep's exact 64-bit products without __muldi3 (Modwerk since 2a85d72, 2026-12-02); the card forms still
-      multiply through __muldi3; 2026-12-30 m32 (32-bit operands, ~52 instructions a call against m64's 91) faster still;
+      multiply through __muldi3; m32 (32-bit operands, ~52 instructions a call against m64's 91; in the Modwerk form
+      since 2026-12-30: an accent tail's ot_record 1,577 -> 1,261 instructions) faster still;
     - the idle sweep (no accent charge, the capacitor empty or holding the counts an accent leaves): the card forms run
       the whole sweep every frame, after the first accent for good (backlog 52's finding);
     - the accent envelope's decay skipped at 0;

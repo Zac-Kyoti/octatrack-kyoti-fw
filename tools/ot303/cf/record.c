@@ -39,7 +39,18 @@ ot_w ot_ease(ot_w s, ot_w t) {
 #define OT_IDLE_SKIP 1
 #define OT_STEADY 1     /* the steady frame (below): the base form only, for now */
 typedef uint32_t __attribute__((may_alias)) ot_u32a;
-static int64_t __attribute__((noinline)) m64(int64_t a, int64_t b) {   /* one copy: the runtime's size counts */
+/* a x b for 32-bit a and b, exact (m64's four products on 32-bit operands: m64 took 91 instructions a call, its
+ * 64-bit operands spilled) */
+static int64_t __attribute__((noinline)) m32(int32_t a, int32_t b) {
+    const uint32_t ua = a < 0 ? 0u - (uint32_t)a : (uint32_t)a, ub = b < 0 ? 0u - (uint32_t)b : (uint32_t)b;
+    const uint32_t ah = ua >> 16, al = ua & 0xffffu, bh = ub >> 16, bl = ub & 0xffffu;
+    const uint32_t lh = al * bh, hl = ah * bl, lo = ua * ub;           /* the low word: the 32-bit product */
+    const uint32_t mid = ((al * bl) >> 16) + (lh & 0xffffu) + (hl & 0xffffu);
+    uint32_t hi = ah * bh + (lh >> 16) + (hl >> 16) + (mid >> 16);
+    if ((a ^ b) < 0) { hi = ~hi + (lo == 0); return (int64_t)((uint64_t)hi << 32 | (0u - lo)); }
+    return (int64_t)((uint64_t)hi << 32 | lo);
+}
+static int64_t __attribute__((noinline)) m64_any(int64_t a, int64_t b) {   /* one copy: the runtime's size counts */
     if (a != (int32_t)a || b != (int32_t)b) return a * b;
     uint32_t ua = a < 0 ? 0u - (uint32_t)a : (uint32_t)a, ub = b < 0 ? 0u - (uint32_t)b : (uint32_t)b;
     uint32_t al = ua & 0xffffu, ah = ua >> 16, bl = ub & 0xffffu, bh = ub >> 16;
@@ -47,6 +58,10 @@ static int64_t __attribute__((noinline)) m64(int64_t a, int64_t b) {   /* one co
     uint32_t mid = (ll >> 16) + (lh & 0xffffu) + (hl & 0xffffu);
     uint64_t p = (uint64_t)(hh + (lh >> 16) + (hl >> 16) + (mid >> 16)) << 32 | (uint32_t)((ll & 0xffffu) | mid << 16);
     return (a < 0) != (b < 0) ? -(int64_t)p : (int64_t)p;
+}
+/* the sweep's operands fit in 32 bits (the decay, the capacitor and both paths' octaves); any other takes m64_any */
+static inline int64_t m64(int64_t a, int64_t b) {
+    return __builtin_expect(a == (int32_t)a && b == (int32_t)b, 1) ? m32((int32_t)a, (int32_t)b) : m64_any(a, b);
 }
 #else
 #define OT_IDLE_SKIP 0
