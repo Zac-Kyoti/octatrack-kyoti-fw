@@ -181,6 +181,12 @@ author decides by ear (A/B pack, at most 10 comparisons).
     values, three in the Part (the same on OCTABAM90 before the fix). Also: BP's ot_assign(1) onto a WAVE track keeps
     WAVE's signature and stash as its pre-303 bytes. Fix on BP's side: in the OT303_MC_CLIENT form drop the three
     page detours and bp_pg[] (MACHINES carries the page), re-pin, check a BLKPYRAMD page both ways on the unit.
+    **2027-01-01 (author's go, done in `mc-1641`):** dfb9dda drops the three hooks in the client form (standalone
+    byte-identical, eba9e0c6...; client runtime 54,892 B, RUNTIME_SHA256 55f9a11e...); octabam side = HOOKS /
+    MACHINES page carry with stock's rule (no AMP / LFO init) + the refused-undo key guard, one octabam PR (NOT
+    posted yet). ot_emu tools/ot303/verify_mc_page_paste.py on the bp-machines image: ALL GOOD (5 cases); on the old
+    pin bp_third FAILS (T5 signed though the paste is refused): the bug, reproduced. Remove this item once the unit
+    confirms (the author's rule).
 41. **BP's DSP source seam chained** (larger; after 40). BP's DspHook (A P:$39C / B P:$1A2) returns a non-BP record
     to stock; SAWWW (DspOverride into OCTA303 SEAM), OCTA303 SEAM and ANALOG BD hook the same seam. BP's section would
     hand a non-BP record on to the next seam owner. Then BP beside SAWWW, ANALOG BD and OCTA303 SEAM, DSP time per

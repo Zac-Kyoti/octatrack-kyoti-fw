@@ -43263,3 +43263,24 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
 - **Test image OCTABAM91** (test/bp-machines on main a41efbc9 + 3fa5c874), NOT flashed:
   `out/octabam-mc/out/OB_MC1641P/OCTATRACK_OCTABAM91.bin` sha256 275e70b2e4e0e67d81ba7e179536e4eafb4ba2c748f07c0a1139ca6aaf6f5069,
   syx 3dfcdc5d…, RMX "BP-MACHINES 91" d17a94a1….
+
+## 2027-01-01 later (`mc-1641`) — page paste follows stock (no AMP / LFO init), refused page undo, BP page hooks dropped
+
+- **Author's decisions:** undo = follow stock unless Sam or octabam MACHINES go another way (they do not: CX OSC's paste
+  is no machine change, BP's own page paste left AMP / LFO alone) -> a page paste changes the machine WITHOUT the
+  new-track init; BP's page hooks: fix here (author's go), backlog 56 removed once the unit confirms.
+- **Stock, C on our reading:** CLEAR PAGE (`0x4005cbd8`, undo kind 0x2e) and PASTE PAGE (`0x4005df40`, 0x2d) try the
+  page undo `0x40028f40` first and clear / paste (`0x40027d64` + `0x40028fc4`) when it returns 0; 1 shows UNDO PAGE. So
+  a refused undo (HOOKS' store guard's "nothing stored", d0 = 0) cleared or pasted instead (pre-existing in HOOKS).
+  Machine commits never clear the pending undo (every write of `0x460c80f4` is in `0x40026..0x4002c`), so an undo past
+  the limit is reachable (FLEX page onto a WAVE track, WAVE chosen elsewhere, UNDO).
+- **octabam (clone out/octabam-mc, branch machines-page-paste, uncommitted on top of 3fa5c874):** MACHINES `commit(...,
+  init)`: mc_page_change skips trk_init and the sign hook; HOOKS-only: the signature alone (+ FLEX's defaults when a
+  track leaves for another stock machine's page), no sigwrite (the `.global` edits reverted); undo refusal marks
+  `hk_pg_refused`, new detours `0x4005cc08` hk_pg_undo_clear / `0x4005df68` hk_pg_undo_paste end the key (the undo
+  stays). BP submodule -> our dfb9dda+ (client form without its page hooks).
+- **Gates:** verify_hooks 147 PASS (page_paste x4 incl. AMP / LFO untouched, STATIC page -> FLEX defaults, undo mark,
+  the key guards by stock's own beq), machines verify PASS (no init, no sign hook), c_units; mutations (init back: 2
+  FAIL; guard ignores the mark: 1 FAIL); 15 remixes build (official three included); docs 0 problems; changelog.
+  ot_emu `tools/ot303/verify_mc_page_paste.py out/octabam-mc` (bp-machines): ALL GOOD; control on the old pin beb3eaa:
+  bp_third FAIL (T5 signed although the paste is refused) = backlog 56 reproduced.
