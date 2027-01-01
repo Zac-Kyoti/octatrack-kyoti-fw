@@ -43233,3 +43233,33 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   .bin c8ceee03…, syx 5b02f72e…, RMX "BP-MACHINES 90" ae20b0bc…, in
   ~/Documents/octatrack-kyoti-fw-mc-1641/out/octabam-mc/out/OB_MC1641/. MACHINES installed checks pass on it.
 - Scratch clone: mc-1641 worktree out/octabam-mc (remote `fork`, user.name Zac Kyoti; downloads -> ~/Documents/octabam).
+
+## 2027-01-01 (`mc-1641`, octabam MACHINES / HOOKS) — #1652 + #1653 merged; SRC page paste carries its machine (WIP)
+
+- Sam merged **#1652** (039a1dda) and **#1653** (a41efbc9), heads unchanged; main's `modules/machines` and
+  `modules/hooks` are what OCTABAM90 was built from.
+- **OCTABAM90 on the MKI (author):** 1 (two machines playable) passes; 2 (a third refused) passes from the machine
+  list, SRC SETUP and TRACK PASTE, **fails on an SRC page paste**: a WAVE page pasted onto a FLEX track gave it WAVE's
+  knob values, no MACHINE LIMIT. Tests 3-4 (own knobs round trip, save / reload) not run yet.
+- **Cause (stock, C on our reading):** the SRC page copy `0x40026314` (page 0 at `0x4002636a`) puts the machine's six
+  PLAYBACK and six SETUP bytes in the buffer's bytes 0..11, the slot at 18, the machine at 19 (kind 26 at +0x8ed8); the
+  store `0x40027e4c` writes them back into that machine's column and the machine byte, never NEIGHBOR's column, so an
+  added machine's signature never travelled: the page made a FLEX track with another machine's numbers, no third
+  machine, nothing for the limit to refuse. The same in the HOOKS-only official remixes (octabam, -bus, -verbs:
+  OCTA303 + WAVE CF + CX OSC without MACHINES). Bytes 12..17 are unread by the SRC store. The copy routine fills both
+  the clipboard (`0x40027d38`) and, before a paste, the undo buffer (`0x40027d64`).
+- **Fix, octabam clone `out/octabam-mc` branch machines-page-paste, commit 3fa5c874 (NOT pushed, no PR yet):**
+  HOOKS' paste_guard takes the copy's tail `0x400263cc` (hk_pg_copy: a FLEX track's signature into bytes 12..14, zeros
+  otherwise) and its store guard hk_pg_page now carries the machine: a page that changes the track to or from
+  OCTA303 / WAVE CF / SAWWW (beside MACHINES any client) asks every admit routine for the page's machine (refusal =
+  nothing stored, the message), then makes the change as the list does (MACHINES `mc_page_change` -> `mc_commit`;
+  HOOKS-only: the machines' `*_sigwrite`, now `.global`), and the store writes the values over it. CX OSC's page
+  carries no machine (its port's rule: a paste is no machine change). Undo restores page + machine, not AMP / LFO.
+  Gates: verify_hooks 143 PASS (new page_paste: the real units, HOOKS-only x3 and MACHINES + OCTA303 + WAVE CF;
+  mutations "no admit" and "copy keeps nothing" each 4 FAIL), machines verify PASS (section 15 mc_page_change), c_units,
+  docs 0 problems, changelog; make bus OK for octabam, hooks, bp-machines, clyps-bp, cxosc, sawww, drummer, granular.
+- **BP gap (backlog 56, BP owner's):** BP's client form keeps its own page detours, which run first and check only one
+  per core, so a BLKPYRAMD page as a third added machine still ends inconsistent (pre-existing on OCTABAM90).
+- **Test image OCTABAM91** (test/bp-machines on main a41efbc9 + 3fa5c874), NOT flashed:
+  `out/octabam-mc/out/OB_MC1641P/OCTATRACK_OCTABAM91.bin` sha256 275e70b2e4e0e67d81ba7e179536e4eafb4ba2c748f07c0a1139ca6aaf6f5069,
+  syx 3dfcdc5d…, RMX "BP-MACHINES 91" d17a94a1….
