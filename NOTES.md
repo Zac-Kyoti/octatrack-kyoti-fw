@@ -43207,3 +43207,29 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   host_check OT303_BASE=1 BIT-EXACT, cycles unchanged. Card forms untouched.
 - **Modwerk:** #3299 head 578bedd9d (regions, claims, three resident-engine tests that only run with the DSP toolchain);
   Fix PR repeat98/modwerk#3302 (ledger refuses cross-feature overlaps unless implied). twin-3299b built, not on a unit yet.
+
+## 2026-12-31 (`mc-1641`, octabam MACHINES) — #1641 answered: one Part limit (#1652) and own knobs (#1653)
+- **Sam on #1641 (2026-12-31):** yes to both: MACHINES keeps HOOKS' rule of two added machines a Part, all kinds
+  together, BLKPYRAMD's one per core on top; every added machine keeps its own knobs as BLKPYRAMD does. Separate PRs.
+- **#1652 (part 1), fork branch machines-part-limit 412c68f5 on octabam main eed342bf:** `PART_LIMIT = 2` (= HOOKS'
+  MC_LIMIT, the gate checks it). `limit` 0 now means "not counted" (DRUMMER, ANALOG BD: their READMEs promise every
+  track); WAVE / OCTA-303 / SAWWW keep 2, BLACKPYRAMIDS_303 and GRANULAR 0 -> 2. Kept at the commits (before admit), in
+  the validator, and on paste / undo / mc_admit_part through a new `mc_part_admit` at the head of HOOKS' admit table
+  (client-mode wc/o3/sw_admit count only their own kind). GRANULAR-only remixes now bridge paste_guard. Questions in
+  the body: DRUMMER / ANALOG BD uncounted, GRANULAR counted, CLYPS waiting loads (cl_mc_after) not counted at MACHINES'
+  commit. Local: verify.py 100 PASS, mutation (Part count 8) caught; CI run 53073720547 all 35 jobs green.
+- **#1653 (part 2), branch machines-own-knobs 7712054b, stacked on #1652:** the author chose "MACHINES does it all".
+  Stash (client holds the track): FLEX's 12 values in NEIGHBOR bytes 3..11, 57 bits (TSTR 3 bits: VARI = 4) + 6-bit
+  mark 0x2a, raw (no VARI take needed: FLEX's bytes come back bit-exact, VARISPEED keeps off signed tracks). Park
+  (client left for a stock machine): byte 1 = park_id(sig)+1 (never 0 / capital), byte 0 six bits (never BP's 'P'),
+  bytes 2..11 seven bits: 76 bits, widths from the client's page counts (P+0x9a, mins P+0x6a), PARK_BITS for hidden
+  knobs that hold state (ANALOG BD's engine, 1 bit). One park a track (the last client left); client -> client keeps
+  the stash, new one from defaults. DRUMMER = NOKEEP (its KIT BALANCE / FILLS / NEXT marks and FILLS live in NEIGHBOR's
+  spare bytes). BP's change hook unchanged; MACHINES gives FLEX's bytes back before BP's enter. VARISPEED's rp_migrate
+  no longer has the 0x50 repair (dropped 2026-12-02), so a park (byte 1 != 0) is safe. Not done (questions in the body):
+  AMP / LFO still reset on a change (trk_init); SRC SETUP FLEX-row preview on a client track. verify.py 114 PASS
+  (section 14 "own knobs"); mutations: stash never read -> 10 FAIL, park ignoring the id -> 8 FAIL.
+- **Test image OCTABAM90** (test/bp-machines: BLKPYRAMD + OCTA-303 + WAVE, both PRs, octabam BUILD 90), NOT flashed:
+  .bin c8ceee03…, syx 5b02f72e…, RMX "BP-MACHINES 90" ae20b0bc…, in
+  ~/Documents/octatrack-kyoti-fw-mc-1641/out/octabam-mc/out/OB_MC1641/. MACHINES installed checks pass on it.
+- Scratch clone: mc-1641 worktree out/octabam-mc (remote `fork`, user.name Zac Kyoti; downloads -> ~/Documents/octabam).

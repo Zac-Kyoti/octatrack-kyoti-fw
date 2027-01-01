@@ -105,8 +105,11 @@ author decides by ear (A/B pack, at most 10 comparisons).
     the DSP seam), test remix bp-machines; pin 24f31c1. Test image OCTABAM89 (bp-machines) built, not flashed. Left:
     OCTABAM89 passed its checks on the unit (two of each machine: too heavy -> octabam#1641); refusal now MACHINE
     LIMIT (beb3eaa). Left: Sam's merge.
-49. **octabam#1641 (opened 2026-12-30)**: a per-Part limit counting every added machine (HOOKS' MC_LIMIT = 2, not kept
-    by MACHINES) and every machine keeping its own knobs like BP's change hook. Sam's to decide; follow up there.
+49. **octabam#1641**: Sam said yes to both (2026-12-31), separate PRs. **Part 1 = sambanks/octabam#1652** (one Part limit,
+    PART_LIMIT 2 over every client with a limit; BP counts, one per core on top; DRUMMER / ANALOG BD not counted; CI green).
+    **Part 2 = sambanks/octabam#1653**, stacked on it (MACHINES stashes FLEX's values and parks the client's knobs in
+    NEIGHBOR's bytes; BP keeps its own change hook, unchanged). Test image OCTABAM90 (bp-machines, both PRs), not on a
+    unit yet. BP files untouched. Left: the unit run, Sam's answers, merges. NOTES 2026-12-31 (`mc-1641`).
 41. **BP's DSP source seam chained** (larger; after 40). BP's DspHook (A P:$39C / B P:$1A2) returns a non-BP record
     to stock; SAWWW (DspOverride into OCTA303 SEAM), OCTA303 SEAM and ANALOG BD hook the same seam. BP's section would
     hand a non-BP record on to the next seam owner. Then BP beside SAWWW, ANALOG BD and OCTA303 SEAM, DSP time per
