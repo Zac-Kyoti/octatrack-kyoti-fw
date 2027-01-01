@@ -77,7 +77,8 @@ def split(asm, tag):
             cur = "data"; continue
         if s.startswith(".section"):
             name = s.split()[1].rstrip(",")
-            cur = "rodata.str" if name.startswith(".rodata.") else "rodata" if name == ".rodata" else None
+            cur = ("rodata.str" if name.startswith(".rodata.") else "rodata" if name == ".rodata"
+                   else "text" if name == ".text" or name.startswith(".text.") else None)   # (.text.unlikely: a cold function)
             if cur is None:
                 sys.exit(f"{tag}: section {name} not handled")
             continue

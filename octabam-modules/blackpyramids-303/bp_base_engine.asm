@@ -879,6 +879,7 @@ CDST    equ     WB+32           ; 12: the continuous X words' addresses (CS .. G
 NDST    equ     WB+44           ; 6: the note words' X addresses (C_MEG AG8 AGFM K8, WB's MOFF, EVC)
 OLD1    equ     PB+XD           ; the loader's copy of PB..PB+215 (X run 1)
 RAWF    equ     XB-$3b          ; X:$7c05: 1 on core 0 (the raw path's test), 0 on core 1 (the claim's initial words)
+NSER    equ     XB-$3a          ; the base form: the last note number started (TRF bits 15-8)
 HOLD    equ     XB-$3c          ; the base form: frames the voice has been held through its own track's stock record
 SIGA    equ     XB-$3c          ; X:$7c04, below run 1 in the unreferenced region: the copy's mark
 TRF     equ     XB+$75          ; this frame's event bits (the record's w3); bit 7: an old record (WB+5: x:(r5+d) reaches it)
@@ -969,6 +970,20 @@ sg_sret:
 sg_hold:
         move    #>$40,b                         ; TRF bit 6: held (no record taken, the last words kept)
         bra     sg_ourt
+sg_rep:
+        move    x:>$418,b
+        add     #<$1,b
+        move    x:>OWN,x0
+        eor     x0,b
+        bne     sg_silent
+        move    x:>HOLD,b
+        add     #<$1,b
+        move    b1,x:>HOLD
+        cmp     #<$2,b
+        bgt     sg_silent
+        move    #>$40,b                         ; TRF bit 6: held
+        move    b1,x:>TRF
+        bra     sg_hseq
 sg_ours:
         move    x:(r4+$3),b                     ; the event bits
         and     #>$ffff,b
@@ -1022,12 +1037,21 @@ sg_noring:
         move    b1,x1
         move    x:(r1+n1),x0                    ; the last one taken
         eor     x0,b
-        beq     sg_silent                       ; the same
+        beq     sg_rep                          ; the same
         move    x1,b
         add     #<$1,b
         and     #>$ffff,b
         eor     x0,b
-        beq     sg_silent                       ; the one before
+        beq     sg_rep                          ; the one before
+        move    x1,b
+        sub     x0,b
+        sub     #<$1,b
+        and     #>$ffff,b
+        beq     sg_ngap
+        move    x:>TRF,b
+        or      #>$20,b
+        move    b1,x:>TRF
+sg_ngap:
         move    x1,x:(r1+n1)
 ; a release (OT_EV_FREE): the voice is freed now if it is this track's, and the track is silent
         move    x:>TRF,b
@@ -1111,9 +1135,23 @@ sg_hunp:
         move    x0,x:(r5+D_EVC)
 sg_noff:
         jclr    #0,b1,sg_notrig
+        jset    #4,b1,sg_nrep
+        and     #>$ff00,b                       ; its number
+        move    b1,x:>NSER
         move    #>11,x1                         ; r1 = NB
         bsr     hq_unp
         move    x:>$20c,a                       ; the note's sample in this frame
+        bra     sg_notrig
+sg_nrep:
+        jclr    #5,b1,sg_notrig                 ; no record missed before this one: its own came
+        and     #>$ff00,b
+        move    x:>NSER,x0
+        cmp     x0,b
+        beq     sg_notrig                       ; its own record came: it plays already
+        move    b1,x:>NSER
+        move    #>11,x1                         ; r1 = NB
+        bsr     hq_unp
+        clr     a                               ; a frame late, at the frame's start
 sg_notrig:
         move    a,x:(r5+D_TRG)
         move    #>CB,r1

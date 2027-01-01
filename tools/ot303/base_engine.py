@@ -98,6 +98,54 @@ sg_hold:
         move    #>$40,b                         ; TRF bit 6: held (no record taken, the last words kept)
         bra     sg_ourt
 """
+# a record the DSP has taken already, or the one before it, on the voice's own track: a frame the DSP skipped (the
+# base's late-entry wait) left it in place. The voice plays on through it on its last words, two frames at most with
+# the stock records' (HOLD), then goes silent as before. On another track, or past that: silence, as before.
+HOLD_REP = """sg_rep:
+        move    x:>$418,b
+        add     #<$1,b
+        move    x:>OWN,x0
+        eor     x0,b
+        bne     sg_silent
+        move    x:>HOLD,b
+        add     #<$1,b
+        move    b1,x:>HOLD
+        cmp     #<$2,b
+        bgt     sg_silent
+        move    #>$40,b                         ; TRF bit 6: held
+        move    b1,x:>TRF
+        bra     sg_hseq
+"""
+# a note's record again (record.h OT_EV_NREP, TRF bit 4; its number in bits 15-8): started only if its number is not the
+# last one started (NSER), at the frame's start; a note's own record starts it as before and notes its number
+NOTE_OLD = """sg_noff:
+        jclr    #0,b1,sg_notrig
+        move    #>11,x1                         ; r1 = NB
+        bsr     hq_unp
+        move    x:>$20c,a                       ; the note's sample in this frame
+sg_notrig:
+"""
+NOTE_NEW = """sg_noff:
+        jclr    #0,b1,sg_notrig
+        jset    #4,b1,sg_nrep
+        and     #>$ff00,b                       ; its number
+        move    b1,x:>NSER
+        move    #>11,x1                         ; r1 = NB
+        bsr     hq_unp
+        move    x:>$20c,a                       ; the note's sample in this frame
+        bra     sg_notrig
+sg_nrep:
+        jclr    #5,b1,sg_notrig                 ; no record missed before this one: its own came
+        and     #>$ff00,b
+        move    x:>NSER,x0
+        cmp     x0,b
+        beq     sg_notrig                       ; its own record came: it plays already
+        move    b1,x:>NSER
+        move    #>11,x1                         ; r1 = NB
+        bsr     hq_unp
+        clr     a                               ; a frame late, at the frame's start
+sg_notrig:
+"""
 HOLD_OLD_CLAIM = """        move    x1,x:(r1+n1)
 ; the claim: this track when the voice is free or already ours
 """
@@ -179,6 +227,27 @@ def _wrap():
                 '        move    x:>TRF,b\n        jset    #6,b1,sg_hseq\n', 'the record number')
     wrap = _one(wrap, HOLD_OLD_CLAIM, HOLD_NEW_CLAIM, 'the claim')
     wrap = _one(wrap, HOLD_OLD_CONT, HOLD_NEW_CONT, 'the continuous words')
+    # The base's late-entry wait makes the DSP skip a frame (an MKI, 2026-12-31, recorded over USB): the voice's record
+    # stayed in place, was old at the next frame and silenced the voice for one or two frames (stock tracks play on), and
+    # a note whose record fell in the skipped frame was never started (step 1's accent, twice in 75 s). Now an old record
+    # on the voice's own track holds the voice as a stock one does, and a note is sent again in the two frames after it
+    # (record.c) and started from a repeat when its own record never came. NSER, the last note number started, is a word
+    # of the X claim nothing else uses (zero at each placement).
+    wrap = _one(wrap, 'HOLD    equ     XB-$3c', 'NSER    equ     XB-$3a          ; the base form: the last note number '
+                'started (TRF bits 15-8)\nHOLD    equ     XB-$3c', 'NSER')
+    wrap = _one(wrap, '        beq     sg_silent                       ; the same\n',
+                '        beq     sg_rep                          ; the same\n', 'the same record')
+    wrap = _one(wrap, '        beq     sg_silent                       ; the one before\n',
+                '        beq     sg_rep                          ; the one before\n', 'the record before')
+    wrap = _one(wrap, '        bra     sg_ourt\n', '        bra     sg_ourt\n' + HOLD_REP, 'the old record\'s hold')
+    wrap = _one(wrap, NOTE_OLD, NOTE_NEW, "the note's repeat")
+    # a record number more than one past the last taken: a record never came (TRF bit 5), the only case a repeat starts
+    # its note (a track that takes the voice over has taken its records all along: no gap, no late start)
+    wrap = _one(wrap, '        beq     sg_rep                          ; the one before\n        move    x1,x:(r1+n1)\n',
+                '        beq     sg_rep                          ; the one before\n'
+                '        move    x1,b\n        sub     x0,b\n        sub     #<$1,b\n        and     #>$ffff,b\n'
+                '        beq     sg_ngap\n        move    x:>TRF,b\n        or      #>$20,b\n        move    b1,x:>TRF\n'
+                'sg_ngap:\n        move    x1,x:(r1+n1)\n', 'the missed record')
     # host.asm's comments name the card form's X addresses ($7b04 .. $7bfb): name the base form's
     wrap = re.sub(r'\$7b([0-9a-f]{2})\b', lambda m: f'${0x7b00 + int(m.group(1), 16) + XSHIFT:x}', wrap)
     return wrap

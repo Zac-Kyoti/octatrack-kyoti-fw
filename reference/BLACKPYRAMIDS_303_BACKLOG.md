@@ -127,6 +127,21 @@ author decides by ear (A/B pack, at most 10 comparisons).
     the base never tells BP about rings BP's voice up to two frames over the new machine's first ones (bench: B takes
     the voice at 15266, was 15264). Card forms: they never drop BP's render (no per-track guard), so nothing to carry.
     Open: the ColdFire voice state still skips a dropped frame (eases, accent envelope a frame behind: -46 dB), as before.
+55. **Modwerk form: the voice through the base's skipped DSP frames** (2026-12-31, the author's go; base form only:
+    base_engine.py sg_rep / sg_nrep / TRF bit 5 / NSER, record.c rec_events, record.h OT_EV_NREP). The unit (twin-3299h +
+    USB Audio, MAIN recorded, T1 alone): every click left was a base late-entry wait, a DSP frame skipped. Stock tracks
+    play on; BP's DSP saw its old record again and went silent for 1-2 frames, and a note whose record fell in the skipped
+    frame never started (step 1's accent, twice in 75 s). The full-scale junk burst on MAIN at each wait is the base's
+    (its 2026-12-03 record; on T8's stem, not BP's). Now an old record on the voice's own track holds the voice (HOLD,
+    two frames with the stock records'), a note's record is sent again in the two frames after it with its number, and
+    the DSP starts a repeat only when a record was missed (its number jumped) and the note's number is not the last one
+    started: a frame late, not lost. A live release repeats the same way. Bench: normal play bit-identical to 2001afc
+    (OT_NOSTALE, both payloads); OT_SKIPS=300 OT_SKIPNOTE=1: 89 skips held, 21 of 21 skipped notes started a frame late,
+    no step larger than the clean run's (worst x1.01) but the late notes' onsets (x2.0); holes would give x6.6 median.
+    ColdFire lockstep 300k x2 (two seeds): identical but the repeats; the event work out of line (cold): quiet frames
+    -6 code lines, accent tails -7, note frames +5 (+34 instructions). DSP +0.6 cycles a sample, 1004 words (952).
+    **Card forms (rule 53):** check whether KYOTI / octabam ever skip a DSP frame (octabam's FRAME GUARD holds the
+    late frame); if they do, the same hold and note repeat carry over.
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other

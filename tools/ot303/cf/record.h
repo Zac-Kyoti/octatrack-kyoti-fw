@@ -27,6 +27,13 @@ extern "C" {
 #define OT_EV_OFF 4u        /* MT18: a live note's release: an open gate closes */
 #ifdef OT303_BASE_RUNTIME
 #define OT_EV_FREE 8u       /* the Modwerk-base form: a release, the voice freed now (control.c render_free; base_engine.py) */
+/* The Modwerk-base form: a note's record again in the two frames after it (OT_EV_NREP, with NOTE and SLIDE as it had them),
+ * and each note's number in bits 15-8. The base's late-entry wait makes the DSP skip a frame, and a note whose record
+ * fell in it was lost (an MKI, 2026-12-31: step 1's accent, twice in 75 s). The DSP starts a repeat only when its number
+ * is not the last one it started (base_engine.py), at the frame's start: a frame late, not lost. A live note's release
+ * (OT_EV_OFF) is sent again the same way; closing a closed gate does nothing. */
+#define OT_EV_NREP 16u
+#define OT_REPEATS 2u
 #endif
 #define OT_GL_HELD 0x7fffffu
 
@@ -61,6 +68,8 @@ struct ot_voice {
     int32_t wcap_was;       /* the capacitor before the last full frame */
     int32_t lw;             /* and the sweep's word it sent */
     uint32_t kin_ok;        /* kin .. wcap_was are the last frame's, the voice made (have)  */
+    uint32_t nw[11];        /* the last note's words as sent, for its repeats (OT_EV_NREP) */
+    uint8_t nser, nrep, nev, orep;   /* its number, repeats left, NOTE / SLIDE; a release's repeats left */
 #endif
 };
 

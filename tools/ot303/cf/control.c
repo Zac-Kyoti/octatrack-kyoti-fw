@@ -660,6 +660,7 @@ static uint32_t qctx[8] = {0};          /* the step being scheduled: 1 << 24 | b
 static struct ot_voice voice[8] = {{{0}, 0, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {0}
 #ifdef OT303_BASE_RUNTIME
                                      , {0}, 0, 0, 0, 0, 0               /* the steady frame's (record.h) */
+                                     , {0}, 0, 0, 0, 0                  /* the repeats' (record.h) */
 #endif
                                      }};
 /* MT26: a push-and-turn (coarse) knob step. The editor writes such a step to the engine's base value at

@@ -79,6 +79,31 @@ static uint32_t pk(ot_w v) {
                        (1u << OT_SLID) | (1u << OT_VOL))
 
 
+#ifdef OT303_BASE_RUNTIME
+/* The Modwerk-base form: a frame's event bits and note words (words 1, 16-26), out of line: most frames have neither
+ * an event nor a repeat, and the ColdFire loads each code line it runs cold (record.h OT_EV_NREP) */
+static void __attribute__((noinline, cold)) rec_events(volatile uint32_t *rec, struct ot_voice *v, unsigned ev,
+                                                       const struct ot_note *n, uint32_t gl) {
+    unsigned evw = ev & 7u;
+    if (ev & OT_EV_NOTE) {
+        v->nser = (uint8_t)(v->nser + 1u); v->nrep = OT_REPEATS; v->nev = (uint8_t)(ev & 3u); v->orep = 0;
+        evw |= (unsigned)v->nser << 8;
+        const ot_w nw[11] = {n->c_meg, n->ag8, n->agf, n->k8_on, n->m_amp_off, (ot_w)gl, n->m_amp_on, n->inc_t, n->m48h, n->m48l, n->amp2};
+        for (unsigned i = 0; i < 11; ++i) rec[16 + i] = v->nw[i] = pk(nw[i]);
+    } else {
+        if (ev & OT_EV_OFF) {
+            v->orep = OT_REPEATS; v->nrep = 0;       /* (a note the DSP missed is not started after its release) */
+        } else if (v->nrep) {
+            --v->nrep; evw |= v->nev | OT_EV_NREP | (unsigned)v->nser << 8;
+        } else if (v->orep) {
+            --v->orep; evw |= OT_EV_OFF;
+        }
+        if (evw & OT_EV_NREP) for (unsigned i = 0; i < 11; ++i) rec[16 + i] = v->nw[i];
+        else for (unsigned i = 0; i < 11; ++i) rec[16 + i] = 0;
+    }
+    rec[1] = 0x09090000u | evw;
+}
+#endif
 void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12], unsigned ev, uint32_t gl,
                unsigned cut_q8, unsigned env_q8) {
     const struct ot_cont *c = &v->c;
@@ -261,6 +286,14 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
 #endif
     const ot_w cw[14] = {c->cs, c->es8, v->rs, v->bg, sc_out, c->sq, c->w1, c->w1, c->w2, c->w3, c->rc1, gd8_out, (ot_w)lw, v->ag_8};
     rec[0] = 0x33030000u | (++v->seq & 0xffffu);
+#ifdef OT303_BASE_RUNTIME
+    for (unsigned i = 0; i < 14; ++i) rec[2 + i] = pk(cw[i]);
+    if (__builtin_expect((ev | v->nrep | v->orep) != 0, 0)) rec_events(rec, v, ev, &n, gl);
+    else {                                          /* (the common frame: no event, no repeat) */
+        rec[1] = 0x09090000u;
+        for (unsigned i = 0; i < 11; ++i) rec[16 + i] = 0;
+    }
+#else
     rec[1] = 0x09090000u | (ev & 7u);              /* (a release, OT_EV_FREE, is control.c's own record) */
     for (unsigned i = 0; i < 14; ++i) rec[2 + i] = pk(cw[i]);
     if (ev & OT_EV_NOTE) {
@@ -269,6 +302,7 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     } else {
         for (unsigned i = 0; i < 11; ++i) rec[16 + i] = 0;
     }
+#endif
 #ifdef OT303_BASE_RUNTIME
     /* the Modwerk-base form: the base writes the Y claim's initial words (the whole Y image) and the X claim's at every
      * placement, and the X claim's say the tables are complete (tools/ot303/base_engine.py), so the DSP never reads a

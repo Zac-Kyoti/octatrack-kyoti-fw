@@ -249,6 +249,7 @@ int main(int argc, char** argv) {
     long STALE0 = frames / 4;
     for (long st = frames / 4 * 16 / 4999 + 1;; st++)
         if (LA[st & 15].kind == 'N') { STALE0 = (st * 4999 + 15) / 16 + 1; break; }
+    if (std::getenv("OT_NOSTALE")) STALE0 = -1000;                  // no stale records (a comparison across versions)
     const long STALE1 = STALE0 + 12;
     long staleFrames = 0;
     long junk = 1;
@@ -287,6 +288,11 @@ int main(int argc, char** argv) {
     const long DROPMAX = std::getenv("OT_DROPMAX") ? std::atol(std::getenv("OT_DROPMAX")) : 3;   // the longest run
     std::vector<long> heldAt, noteAt;
     int hold = 0; long dropLeft = 0, dropped = 0, heldFrames = 0, droppedNotes = 0, freed = 0; unsigned owedEv = 0; uint32_t owedGl = 0;
+    // the base's late-entry wait (OT_SKIPS=P): about every P frames the DSP skips a frame: every track's record is the one
+    // it took last frame, and the record made for this frame never reaches it (record.c repeats a note in the next two)
+    const long SKIPS = std::getenv("OT_SKIPS") ? std::atol(std::getenv("OT_SKIPS")) : 0;
+    uint32_t lastRec[2][OT_REC_LONGS] = {};
+    long skipped = 0, skippedNotes = 0, lateNotes = 0, oldHeld = 0; unsigned twNser = 0;
     for (long f = 0; f < frames; f++) {
         const bool sigA = f < frames * 3 / 4, sigB = f >= frames / 2;
         // this frame's notes: a step starts at sample STEPS * s (+ a little, B)
@@ -319,6 +325,13 @@ int main(int argc, char** argv) {
         // frame's start; a closed one is left alone)
         if (!evA && f % 997 == 500) evA = OT_EV_OFF;
         if (!evB && f % 1301 == 650) evB = OT_EV_OFF;
+        // OT_SKIPNOTE=1: most of A's note frames skipped too, every third with the frame after it (two in a row)
+        static const bool SKIPNOTE = std::getenv("OT_SKIPNOTE") != nullptr;
+        static long skipLeft = 0;
+        bool skip = SKIPS && f > frames / 8 && !(f >= STALE0 - 4 && f < STALE1 + 4) && (f * 2246822519u) % uint32_t(SKIPS) == 0;
+        if (SKIPNOTE && sigA && f > frames / 8 && (evA & 1) && !late && f % 4 != 0) { skip = true; if (f % 3 == 0) skipLeft = 1; }
+        else if (skipLeft) { skip = true; skipLeft--; }
+        if (skip) { skipped++; if (evA & 1) skippedNotes++; }
         for (uint32_t t : {0x00u, 0x20u, 0x40u, 0x60u}) {
             const bool freeRec = FREEREC && t == 0x20 && f == frames * 3 / 4;
             const bool sig = ((t == 0x20 && sigA && !dropA) || (t == 0x40 && sigB)) || freeRec;
@@ -335,7 +348,7 @@ int main(int argc, char** argv) {
             Want want = STOCK;
             bool voice = false;
             const bool isA0 = t == 0x20, isB0 = t == 0x40;
-            bool old = false;
+            bool old = false, gapNow = false;
             if (sig) {
                 uint32_t* slot = slots[isB0][f & 1];
                 if (freeRec) {
@@ -350,14 +363,19 @@ int main(int argc, char** argv) {
                     const unsigned eq = kk[OT_ENV] < 127 ? (kk[OT_ENV] << 8) + fr : 0x7f00u;
                     ot_record(slot, isA0 ? &va : &vb, kk, ev0, gl0, cq, eq);
                 } else staleFrames++;
-                std::memcpy(rec, slot, sizeof rec);
+                std::memcpy(rec, skip ? lastRec[isB0] : slot, sizeof rec);   // a skipped frame: last frame's record again
+                std::memcpy(lastRec[isB0], rec, sizeof rec);
                 putRecord();
                 const uint32_t sq = rec[0] & 0xffff, L = lseq[t >> 5];
                 old = sq == L || ((sq + 1) & 0xffff) == L;
+                gapNow = !old && ((sq - L) & 0xffff) != 1;                 // a record never came (base_engine.py TRF bit 5)
                 if (!old) lseq[t >> 5] = sq;
             }
             if (sig && old) {
                 if (!relocated) { own = 0; live = 0; relocated = true; }
+#ifdef OT303_BASE_RUNTIME
+                if (own == t + 1 && ++hold <= 2) { live = 2; held = true; heldFrames++; oldHeld++; }   // base_engine.py sg_rep
+#endif
                 want = SILENT;
             } else if (freeRec) {
                 if (own == t + 1) { own = 0; live = 0; hold = 0; freed++; }
@@ -421,6 +439,15 @@ int main(int argc, char** argv) {
             unsigned ev = isA ? evA : isB ? evB : 0; uint32_t gl = isA ? glA : glB; int off = isA ? offA : isB ? offB : int((f * 3) % 16);
             const uint8_t* k = isA ? kA : kB;
             if (old || held || freeRec) ev = 0;                             // the old record's bits are not read
+#ifdef OT303_BASE_RUNTIME
+            else if (sig && (isA || isB)) {                                  // the record's bits, as the DSP reads them
+                ev = rec[1] & 0xffffu;
+                if (ev & OT_EV_NREP) {                                       // a note's repeat (record.c)
+                    if ((ev & 1) && gapNow && (ev & 0xff00u) != twNser) { twNser = ev & 0xff00u; off = 0; lateNotes++; }
+                    else ev &= ~3u;
+                } else if (ev & 1) twNser = ev & 0xff00u;
+            }
+#endif
             {   static const long TF = std::getenv("OT_TRACEF") ? std::atol(std::getenv("OT_TRACEF")) : -1;
                 oscTrace = f == TF && want == VOICE; if (oscTrace) { ZOSC = sym("zosc"); PPY = sym("PP"); dspOsc.clear(); twinOsc.clear(); e.dbgIn = &twinOsc; } else e.dbgIn = nullptr; }
             seam(t, sig, ev & 1, off, want);
@@ -541,6 +568,8 @@ int main(int argc, char** argv) {
     }
     if (!tablesChecked || !aFrames || !bFrames) { std::printf("the voice did not run on both tracks (A %ld, B %ld frames)\n", aFrames, bFrames); return 1; }
     float pk = 0; for (float x : wav) pk = std::max(pk, std::fabs(x));
+    if (SKIPS) std::printf("skips: %ld frames the DSP skipped (%ld of them A's note's frame), %ld old records held through, "
+                           "%ld notes started a frame late from a repeat\n", skipped, skippedNotes, oldHeld, lateNotes);
     if (DROPS || FREEREC) std::printf("drops: %ld of A's renders dropped (%ld of them a note's frame, started a frame late), %ld frames held "
                                      "through, the voice freed by a release record %ld times\n", dropped, droppedNotes, heldFrames, freed);
     std::printf("claims: A ($20) voiced %ld frames (silent for its %ld old records, its claim lapsed); B ($40) silent beside it, "
