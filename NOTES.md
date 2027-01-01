@@ -43284,3 +43284,9 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   FAIL; guard ignores the mark: 1 FAIL); 15 remixes build (official three included); docs 0 problems; changelog.
   ot_emu `tools/ot303/verify_mc_page_paste.py out/octabam-mc` (bp-machines): ALL GOOD; control on the old pin beb3eaa:
   bp_third FAIL (T5 signed although the paste is refused) = backlog 56 reproduced.
+- **octabam commit 538a955e** (clone out/octabam-mc, branch machines-page-paste, over main a41efbc9, NOT pushed, no PR;
+  body drafted for the author). BP pinned to ad86933; THIRD_PARTY row + wrapper docstring (29 detours) updated. FINALs
+  byte-identical: standalone BLACKPYRAMIDS_303 (matches its FINAL), KYOTI V1.9BC 067b34de (matches); the Modwerk base
+  form is built without OT303_MC_CLIENT. **Test image OCTABAM92** (test/bp-machines; its main OS = the ot_emu-tested
+  one), NOT flashed: `out/octabam-mc/out/OB_MC1641Q/OCTATRACK_OCTABAM92.bin`
+  sha256 e82677e0593878dfc954e35ec3eb6379e8f02bf4f9e3bcb7ab2352701c5e569f (syx f84d1a9b…, RMX 8f60c0b3…).
