@@ -43290,3 +43290,8 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   form is built without OT303_MC_CLIENT. **Test image OCTABAM92** (test/bp-machines; its main OS = the ot_emu-tested
   one), NOT flashed: `out/octabam-mc/out/OB_MC1641Q/OCTATRACK_OCTABAM92.bin`
   sha256 e82677e0593878dfc954e35ec3eb6379e8f02bf4f9e3bcb7ab2352701c5e569f (syx f84d1a9b…, RMX 8f60c0b3…).
+- **OCTABAM92 on the MKI (2027-01-01), the author's run: all pass.** Observed: a WAVE / BLKPYRAMD page pasted as a
+  Part's third added machine shows MACHINE LIMIT and changes nothing; with one other added machine the WAVE page makes
+  the track WAVE with the copied values, AMP unchanged; a FLEX page onto WAVE makes it FLEX and PASTE PAGE (undo)
+  brings WAVE back; an undo past the limit shows MACHINE LIMIT and pastes nothing; FLEX -> WAVE -> FLEX keeps each
+  machine's knobs, also after save + reload. BP backlog 56 removed (the author's rule). octabam PR still unposted.

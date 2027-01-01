@@ -169,24 +169,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
     **Part 2 = sambanks/octabam#1653**, stacked on it (MACHINES stashes FLEX's values and parks the client's knobs in
     NEIGHBOR's bytes; BP keeps its own change hook, unchanged). Both MERGED 2027-01-01 (039a1dda, a41efbc9). OCTABAM90
     on the MKI (2027-01-01): the Part limit from the list, SRC SETUP and TRACK PASTE passes; an SRC **page** paste did
-    not (a WAVE page gave a FLEX track WAVE's numbers, no toast: a FLEX page carried no machine). Fix = backlog 56.
-56. **BP's own SRC page copy / paste in the client form: drop it once MACHINES carries every page** (2027-01-01, found
-    in `mc-1641`; BP owner's work, nothing changed in BP). octabam clone commit 3fa5c874 (`mc-1641` out/octabam-mc,
-    branch machines-page-paste, NOT pushed): HOOKS' copy `0x400263cc` keeps the signature in the page's bytes 12..14
-    and the store's guard changes the track as the list does (`mc_page_change` -> `mc_commit`, so BP's change hook and
-    `bp_mc_admit` run) after the whole admit table. BP's client form still has its own three page detours
-    (`0x40026314` ot_pgcopy_hook, `0x40028fc4` ot_pgpaste_hook, `0x40028f94` ot_pgundo_hook; control.c
-    ot_pgpaste), which run first and ask only one per core: a BLKPYRAMD page pasted as a Part's third added machine
-    is made a BLKPYRAMD by BP, then HOOKS' store check refuses the paste, so the track stays a BLKPYRAMD with its old
-    values, three in the Part (the same on OCTABAM90 before the fix). Also: BP's ot_assign(1) onto a WAVE track keeps
-    WAVE's signature and stash as its pre-303 bytes. Fix on BP's side: in the OT303_MC_CLIENT form drop the three
-    page detours and bp_pg[] (MACHINES carries the page), re-pin, check a BLKPYRAMD page both ways on the unit.
-    **2027-01-01 (author's go, done in `mc-1641`):** dfb9dda drops the three hooks in the client form (standalone
-    byte-identical, eba9e0c6...; client runtime 54,892 B, RUNTIME_SHA256 55f9a11e...); octabam side = HOOKS /
-    MACHINES page carry with stock's rule (no AMP / LFO init) + the refused-undo key guard, one octabam PR (NOT
-    posted yet). ot_emu tools/ot303/verify_mc_page_paste.py on the bp-machines image: ALL GOOD (5 cases); on the old
-    pin bp_third FAILS (T5 signed though the paste is refused): the bug, reproduced. Remove this item once the unit
-    confirms (the author's rule).
+    not (a WAVE page gave a FLEX track WAVE's numbers, no toast: a FLEX page carried no machine). Fixed 2027-01-01:
+    the page carries its machine (stock rule, no AMP / LFO init), a refused page undo ends the key, BP's client form drops
+    its own page hooks (dfb9dda, pin ad86933); OCTABAM92 on the MKI: all page-paste checks + knob round trips + save /
+    reload pass. octabam commit 538a955e (branch machines-page-paste) NOT pushed; PR waits on the author's OK.
 41. **BP's DSP source seam chained** (larger; after 40). BP's DspHook (A P:$39C / B P:$1A2) returns a non-BP record
     to stock; SAWWW (DspOverride into OCTA303 SEAM), OCTA303 SEAM and ANALOG BD hook the same seam. BP's section would
     hand a non-BP record on to the next seam owner. Then BP beside SAWWW, ANALOG BD and OCTA303 SEAM, DSP time per
