@@ -43295,3 +43295,12 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   the track WAVE with the copied values, AMP unchanged; a FLEX page onto WAVE makes it FLEX and PASTE PAGE (undo)
   brings WAVE back; an undo past the limit shows MACHINE LIMIT and pastes nothing; FLEX -> WAVE -> FLEX keeps each
   machine's knobs, also after save + reload. BP backlog 56 removed (the author's rule). octabam PR still unposted.
+- **#1654 MERGED (f04f8299); Sam's AMP/LFO answer on #1653 (posted 08:35Z, missed before #1654): keep the reset on a
+  change to / from an added machine (WAVE's short AMP).** So the page paste now makes the list's change: octabam PR
+  sambanks/octabam#1655 (branch machines-page-init, cce5c4fd over f04f8299): mc_page_change -> mc_commit (init flag gone),
+  HOOKS-only back to each machine's sigwrite (.hk_pg_sign gone); an undo changes the machine back the same way (AMP/LFO
+  from that machine's start). BP untouched (its change hook leaves AMP/LFO alone, list and page alike), no re-pin.
+  verify_hooks 147 PASS (page vs list oracle), machines verify 112 PASS, mutations caught, 16 remixes build, ot_emu
+  verify_mc_page_paste ALL GOOD. **Test image OCTABAM93** (test/bp-machines), NOT flashed:
+  `out/octabam-mc/out/OB_MC1641R/OCTATRACK_OCTABAM93.bin`
+  sha256 43e340a50c1d72a5616bf36d9ef35f54239ee8584beba48c14357c3a96016e19 (syx b080ad15…, RMX dddc5a08…).
