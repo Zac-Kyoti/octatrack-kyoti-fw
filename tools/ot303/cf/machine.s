@@ -26,7 +26,10 @@
         .global ot_live_req_hook, ot_live_midi_hook, ot_live_chrom_hook, ot_live_rel_hook, ot_oneshot_hook
         .global ot_rec_chrom_hook, ot_rec_midi_hook, ot_idle_hook, ot_render
         .global ot_plock_hook
-        .global ot_paste_hook, bp_uitail, ot_reject_name, ot_pgcopy_hook, ot_pgpaste_hook, ot_pgundo_hook
+        .global ot_paste_hook, bp_uitail, ot_reject_name
+        .ifndef OT303_MC_CLIENT         | the client form: MACHINES carries the SRC page (HOOKS' page copy / paste)
+        .global ot_pgcopy_hook, ot_pgpaste_hook, ot_pgundo_hook
+        .endif
         .global ot_led_hook, ot_slices_hook, ot_slots_hook, ot_oct_hook, ot_chrom_key_hook, ot_chrom_limit_hook, ot_chrom_img_hook, ot_page_key_hook
 
         .equ    OT_ROW, 5
@@ -607,6 +610,8 @@ ot_paste_hook:
         cmp.l   (0x460d0ffa).l,%d0
         jmp     (0x4002b990).l          | its beq follows on these flags
 
+        .ifndef OT303_MC_CLIENT         | the client form: MACHINES carries the SRC page, with its limits (octabam's
+                                        | HOOKS paste_guard: the copy keeps the signature, the paste asks every admit)
 | SRC page copy / paste (control.c ot_pgcopy / ot_pgpaste). The page copy 0x40026314(buffer, part, track, page,
 | midi): what the page is copied from, then the displaced lea/movem.
 ot_pgcopy_hook:
@@ -649,6 +654,7 @@ ot_pgundo_hook:
         move.l  (%sp)+,%a1
         pea     (0x460bf218).l
         jmp     (%a1)
+        .endif
 
 | The UI task's message loop, common tail 0x40062d1c (`tst.l 0x46c7c72c`, then stock's beq.w on its flags): the
 | standalone image's jsr from there; KYOTI V1.8BC's Clyps owns the site (cl_uitail) and calls this first. The fast

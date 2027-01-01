@@ -471,6 +471,8 @@ unsigned ot_paste_ok(const volatile uint8_t *clip, unsigned pattern, unsigned t)
     bp_toast();
     return 0;
 }
+#ifndef OT303_MC_CLIENT   /* the client form: MACHINES carries the SRC page with every limit (octabam's HOOKS
+                           * paste_guard keeps the signature at the copy and asks the admit table at the paste) */
 /* SRC page copy / paste (the author, 2026-11-18, B3): a page holds one machine's twelve bytes and that machine
  * (0x40026314 copies them into the clipboard 0x460c8122 or the undo buffer 0x460bf218, kind 26 at +0x8ed8 for SRC;
  * 0x40027e4c writes them back with the machine byte). An OT-303 is FLEX in those bytes, so a FLEX page pasted onto
@@ -512,6 +514,7 @@ unsigned ot_pgpaste(uint32_t buf, unsigned part, unsigned t, unsigned page, unsi
     bp_wake = 1;
     return 1;
 }
+#endif
 /* KYOTI V1.8BC: Clyps' FULL loads (patch_clyps.s cl_bpgate, before anything is loaded or cued). dst = the Part the
  * loads land in; src[t] = the Part track t's slice will come from (this load's, or a FULL load still cued for t),
  * 0 = t keeps its own; mask = the tracks of this load. 1 = refused (the toast here): after it a core would hold two

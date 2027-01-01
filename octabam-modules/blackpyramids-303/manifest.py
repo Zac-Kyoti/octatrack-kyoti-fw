@@ -23,7 +23,7 @@ tools/ot303/octabam_module.py (the C as `m68k-elf-gcc -S` output, libgcc's __mul
 client form (OT303_MC_CLIENT): the standalone's sources with MACHINES' sites left to MACHINES. The generator first
 proves the same sources without the switch are the standalone image's runtime byte for byte, then writes this
 form; its `reference` is its own bytes, linked alone at 0x40a955e0: sha256
-ca71da62..., for -mcpu=5407 and 54455 alike. The other detours and the FLEX renderer slot (0x400d6438 ->
+55f9a11e..., for -mcpu=5407 and 54455 alike. The other detours and the FLEX renderer slot (0x400d6438 ->
 ot_render) are the standalone builder's (tools/build_blackpyramids_303.py).
 
 A MACHINES CLIENT (docs/specs/MACHINES.md). MACHINES gives BLKPYRAMD its row and holds the machine list, SRC
@@ -46,10 +46,11 @@ table.
 
 ONE PER CORE, ON EVERY PATH (2026-11-17/18). Two BLKPYRAMD tracks on one DSP core are always refused, with
 the toast MACHINE LIMIT (MACHINES' wording; the standalone's ONE 303 PER CORE!): the machine chooser and SRC SETUP (MACHINES' admit question); TRACK PASTE (the wrapper 0x4002b988, refused
-whole); an SRC page paste, which now carries the machine (the copy 0x40026314 notes a BLKPYRAMD source; the
-paste 0x40028fc4 and the page UNDO's push 0x40028f94 turn the track into what was copied before stock writes:
-a FLEX / STATIC page onto a BLKPYRAMD makes that machine, a BLKPYRAMD page makes a BLKPYRAMD, refused on a
-core that has one). A UI-task net at the loop's tail (0x40062d1c; idle pass 54 instructions) repairs anything
+whole); an SRC page paste and its UNDO, which carry the machine through MACHINES (octabam's HOOKS paste_guard
+keeps the signature at the page copy and, at the paste, asks every admit routine, this one's and the Part's
+limit, before MACHINES' commit switches the track with this module's change hook: a FLEX / STATIC page onto a
+BLKPYRAMD makes that machine, a BLKPYRAMD page makes a BLKPYRAMD, refused on a core that has one). The
+standalone keeps its own page copy / paste hooks (control.c ot_pgcopy / ot_pgpaste). A UI-task net at the loop's tail (0x40062d1c; idle pass 54 instructions) repairs anything
 else that gets there (a project or bank load, an undo): the previous holder, else the lowest track, keeps it,
 the others go back to FLEX with their pre-303 settings.
 
@@ -88,7 +89,7 @@ _D = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_D)
 
 RUNTIME_AT = 0x40A955E0        # the standalone image's DRAM reserve (tools/ot303/dram.py RESERVE)
-RUNTIME_SHA256 = "ca71da62e3e2c7ef4d5cadc6097048f6dccf36a5fae950cd5cce837d9375e124"
+RUNTIME_SHA256 = "55f9a11e4126ace9cfdc12411576264fc5a702b333d2d453747fd1f04b26959a"
 
 DETOURS = (
     Detour(0x4003D552, H("4eb940031d18"), "bp_runtime", "ot_slot_rec", "the label builder's sample", kind="jsr"),
@@ -121,9 +122,6 @@ DETOURS = (
     # one BLKPYRAMD per DSP core on every path (2026-11-17/18)
     Detour(0x4002B988, H("7004b0b9460d0ffa"), "bp_runtime", "ot_paste_hook", "the TRACK PASTE wrapper's entry", pad_to=8),
     Detour(0x40062D1C, H("4ab946c7c72c"), "bp_runtime", "bp_uitail", "the UI loop's tail: the one-per-core net", kind="jsr"),
-    Detour(0x40026314, H("4fefffe848d70c3c"), "bp_runtime", "ot_pgcopy_hook", "the page copy (clipboard or undo buffer)", pad_to=8),
-    Detour(0x40028FC4, H("2f2f00102f2f0010"), "bp_runtime", "ot_pgpaste_hook", "the page paste from the clipboard", pad_to=8),
-    Detour(0x40028F94, H("4879460bf218"), "bp_runtime", "ot_pgundo_hook", "the page UNDO's buffer push", kind="jsr"),
 )
 
 POKES = ()                     # the lists' row counts and bounds are MACHINES' (its client rows)
