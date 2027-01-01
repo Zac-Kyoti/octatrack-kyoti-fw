@@ -43304,3 +43304,7 @@ clean, a little crackle on core 0 with eight -- BLACKPYRAMIDS_303.md.) Not promo
   verify_mc_page_paste ALL GOOD. **Test image OCTABAM93** (test/bp-machines), NOT flashed:
   `out/octabam-mc/out/OB_MC1641R/OCTATRACK_OCTABAM93.bin`
   sha256 43e340a50c1d72a5616bf36d9ef35f54239ee8584beba48c14357c3a96016e19 (syx b080ad15…, RMX dddc5a08…).
+- **#1655 MERGED (c7d7b936, CI 37 pass); Sam on #1654:** (1) FLEX's defaults when a machine leaves for a stock page:
+  yes, as is (sigwrite). (2) CX OSC's page should carry its machine once CX OSC is a MACHINES client; today CX OSC
+  conflicts with MACHINES, so nothing to do now; beside MACHINES every client's page carries (page_switch), so it comes
+  with CX OSC's client port (keep its PG_SITES Override in mind then). Both PR bodies carry their CI runs. #1641 done.
