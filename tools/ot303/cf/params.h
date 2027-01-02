@@ -58,6 +58,11 @@ struct ot_memo {
     int64_t b;
     ot_w inc;                                /* PTCH x TUNE: the oscillator's increment */
     struct ot_note note[2];                  /* a note's words (its inc_t from inc): [0] DEC, [1] the accent (a line has both) */
+#ifdef OT303_BASE_RUNTIME
+    uint32_t k_cut;                          /* CUT x VOL x RES (and rs0 / ringd): cont_cut's words that ENV leaves alone */
+    int64_t cc, off, lfc;
+    ot_w rs, ag_8, bg, sc;
+#endif
 };
 void ot_params_cont_memo(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c, struct ot_memo *m);
 void ot_params_note_memo(const uint8_t k[12], struct ot_note *n, struct ot_memo *m);

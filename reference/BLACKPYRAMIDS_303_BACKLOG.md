@@ -111,7 +111,7 @@ author decides by ear (A/B pack, at most 10 comparisons).
     - the idle sweep (no accent charge, the capacitor empty or holding the counts an accent leaves): the card forms run
       the whole sweep every frame, after the first accent for good (backlog 52's finding);
     - the accent envelope's decay skipped at 0;
-    - the steady frame (backlog 52), and the settling frame (backlog 56);
+    - the steady frame (backlog 52), the settling frame (backlog 56) and the ENV-only memo (backlog 58);
     - the Y-table chunk copy (the base form sends none, ~3 % of a frame on an MKI): the card forms copy a chunk every
       frame forever; streaming only until the DSP holds the tables needs a sign of a DSP restart or reload (research).
     Expect less than in Modwerk where the card form's frame is warmer (no lease); measure before and after.
@@ -152,20 +152,33 @@ author decides by ear (A/B pack, at most 10 comparisons).
     settle_prof.py, five steps, an accent a loop): a settling frame 1,143 -> 946 instructions, 112 -> 92 code lines;
     ot_record 3,686 -> 3,830 bytes (an empty asm keeps jump threading from duplicating the sweep: +816 without it).
     Proof: steady_check.sh, the whole renderer 20,000 frames, the card forms' .text unchanged. Tried and not taken: an
-    unsigned m32 (inline 790 instructions but 124 lines; one copy 906 / 101). NEXT: MKI twin-3299v (the timed adapter,
-    as 3299p) against today's n-idle / n-knob readings.
+    unsigned m32 (inline 790 instructions but 124 lines; one copy 906 / 101). MKI twin-3299v (2027-01-01): T5 render
+    6.19 -> 5.53 % untouched, T1 unchanged (its cost was the slide step: backlog 58), the frame interrupt 82.5 -> 81.4 %,
+    waits as before; by ear the same (owner).
 57. **Where BP's frame goes on the unit** (2027-01-01, twins 3299p / 3299q, unit-0101/RESULTS.md in modwerk-bp-test):
     - the lease: Begin + End 4-5 % of a frame per BP per frame (T1 5.3, T5 4.1 with #3312's trust): the base's;
     - a moving CUT (LFO or press-sweep) puts T1's render at ~15 % (7.9 untouched): the cont memo, cont_cut's 21
       __muldi3 (989 of a knob frame's 2,926 instructions). Tried 2027-01-01: its products through m32 when the operands
       fit 32 bits: 3,216 instructions, 303 code lines (269 before), cont_cut 1,698 -> 2,906 bytes; __muldi3 is ~47 a
       call and the operand checks cost more. Every word cont_cut makes follows CUT, so nothing is reused while it moves.
-      No cheap bit-exact gain known; parked (an ENV-only move could skip the CUT-only words: small);
+      No cheap bit-exact gain known for a moving CUT; parked (an ENV-only move: backlog 58, not small after all). The
+      clicks under hard playing (twin-3299w, 13 waits = 13 clicks) come when both BPs take this path together: T1 swept
+      alone gave 0 waits on every twin, square at rest costs nothing on the ColdFire. The next target;
     - every frame pays ~3.4 % in sections that do little (entry, cursor + knobs, events, glides, words): cold code and
       data, not instructions;
     - one BP against two: T1's slot the same (14 %), the frame interrupt 82.5 -> 70.2 %: no cache fight between them.
     - T1 had an LFO on CUT in every two-BP session before 2027-01-01 (the owner found it): those CPU and drop numbers
       are the LFO case.
+58. **Modwerk form: the ENV-only memo** (2027-01-01, WIP in bp-mc, base form only: params.c cont_cut_m). A slide trig
+    makes the OS glide the step's locks across the step, so T1's ENV lock moved every frame for one step in five (v-idle:
+    ~19 % of T1's frames at ~19-23 % of a frame, as under a CUT sweep). ENV moves only cont_cut's cutoff base and env
+    amount; the ring law, the gains and the level follow CUT, RES and VOL, kept in the memo (k_cut) while those hold.
+    ColdFire (slide_prof.py): an ENV-moving frame 2,310 -> 1,296 instructions, a full slide step 2,324 -> 1,310 and
+    289 -> 230 code lines; a moving CUT +13. The base form leaves out cont_cut / ot_params_cont(_q8) (host tools and card
+    forms only): params 12,754 -> 12,326 bytes, the runtime 48,752 -> 48,676. steady_check.c hashes the memo to its note
+    words (the cache after them is derived). Proof: steady_check.sh 50M x 8 IDENTICAL, the whole renderer 20,000 frames,
+    the card forms' objects byte-identical in 5 flag sets. MKI twin-3299w: T1 render 7.91 -> 6.18 % untouched (-22 %),
+    15.82 -> 12.46 % press-swept; the frame interrupt 81.4 -> 80.9 / 86.7 -> 85.3 %.
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other

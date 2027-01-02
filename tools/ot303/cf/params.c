@@ -105,9 +105,11 @@ static ot_w inc_memo(const uint8_t k[12], struct ot_memo *m) {
     return m->inc;
 }
 
+#ifndef OT303_BASE_RUNTIME   /* (the host tools' and the card forms'; the base form calls the memo only) */
 void ot_params_cont(const uint8_t k[12], struct ot_cont *c) {
     ot_params_cont_q8(k, (unsigned)k[OT_CUT] << 8, (unsigned)k[OT_ENV] << 8, c);
 }
+#endif
 
 /* ot_params_cont_q8's groups: each word by the expressions that always made it (ot_params_cont_memo keeps all but the
  * last) */
@@ -163,6 +165,7 @@ static void cont_wave(uint32_t w, struct ot_cont *c) {
     }
 #endif
 }
+#ifndef OT303_BASE_RUNTIME   /* (the base form's is cont_cut_m, below) */
 /* the words that follow CUT / ENV: the cutoff, the env amount, the resonance through the ring law, the level */
 static void cont_cut(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, int64_t rs0, int64_t ringd, struct ot_cont *c) {
     /* cutoff 200 * 50^f Hz and env mod: Open303's measured mapping (scaler and offset lines), Q28 */
@@ -206,7 +209,52 @@ static void cont_cut(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, int6
         if ((k[OT_VOL] & 127) > 64) c->sc = clamp24(((int64_t)c->sc * OT_DRIVE_Q20[(k[OT_VOL] & 127) - 65]) >> 20);
     }
 }
+#endif
 
+#ifdef OT303_BASE_RUNTIME
+/* cont_cut with its CUT half memoized (the Modwerk base form): ENV moves only the cutoff base and the env amount (an ENV
+ * turn, an LFO on ENV, an ENV lock under a slide trig, which the OS glides across the step); the resonance through the
+ * ring law, the gains and the level follow CUT, RES and VOL alone. The same words as cont_cut (tools/ot303/steady_check.sh). */
+static void cont_cut_m(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_memo *m, struct ot_cont *c) {
+    const uint32_t key = MKEY((uint32_t)cut_q8 | (uint32_t)(k[OT_VOL] & 127) << 16 | (uint32_t)(k[OT_RES] & 127) << 23);
+    if (m->k_cut != key) {
+        int64_t fc = (((uint32_t)cut_q8 << 16) + 63) / 127;
+        m->cc = OT_A0 + ((OT_A1 * fc) >> 24);
+        m->off = ((OT_OF * m->cc) >> 28) + OT_OC;
+        m->lfc = (OT_LOG50 * fc) >> 24;
+        int64_t rs = m->rs0;
+        {
+            unsigned ci = cut_q8 >> 8, cf = cut_q8 & 255u; if (ci > 127) { ci = 127; cf = 256; }
+            int64_t rf = OT_RINGF[ci] + (((int64_t)(OT_RINGF[ci + 1] - OT_RINGF[ci]) * cf) >> 8);
+            int64_t mm = ((int64_t)1 << 20) - ((m->ringd * rf) >> 20);
+            rs = (rs * mm) >> 20;
+        }
+        if (rs > ((int64_t)1 << 30)) rs = (int64_t)1 << 30;
+        m->rs = q23(rs, 30);
+        int64_t rs2 = (rs * rs) >> 30;
+        m->ag_8 = q23(((int64_t)1 << 30) - rs2, 33);
+        int64_t p = (rs * (((int64_t)1 << 30) + rs)) >> 30;
+        m->bg = clamp24(((int64_t)q23((p * OT_RCP17X8) >> 32, 30) * OT_G_MULT_Q20) >> 20);
+        ot_w sc = (ot_w)(((int64_t)OT_SC[k[OT_VOL] & 127] * OT_RTRIM[k[OT_RES] & 127] + 8192) >> 14);
+        {
+            unsigned ci = cut_q8 >> 8, cf = cut_q8 & 255u; if (ci > 127) { ci = 127; cf = 256; }
+            int64_t lg = OT_LG[ci] + (((int64_t)(OT_LG[ci + 1] - OT_LG[ci]) * cf) >> 8);
+            sc = clamp24((((int64_t)sc * lg) >> 20) * OT_SC_MULT_Q20 >> 20);
+            if ((k[OT_VOL] & 127) > 64) sc = clamp24(((int64_t)sc * OT_DRIVE_Q20[(k[OT_VOL] & 127) - 65]) >> 20);
+        }
+        m->sc = sc;
+        m->k_cut = key;
+    }
+    int64_t e = (((uint32_t)env_q8 << 16) + 63) / 127;
+    int64_t slo = ((OT_SLOF * e) >> 24) + OT_SLOC, shi = ((OT_SHIF * e) >> 24) + OT_SHIC;
+    int64_t sc = slo + (((shi - slo) * m->cc) >> 28);
+    c->l0_16 = clamp24((((int64_t)q23(m->lfc - ((sc * m->off) >> 28), 28 + 4) + OT_LT_OFF_Q23) * OT_LT_SCALE_Q20) >> 20);
+    c->es8 = clamp24(((int64_t)q23(sc, 28 + 3) * OT_LT_SCALE_Q20) >> 20);
+    c->rs = m->rs; c->ag_8 = m->ag_8; c->bg = m->bg; c->sc = m->sc;
+}
+#endif
+
+#ifndef OT303_BASE_RUNTIME
 void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c) {
     c->cs = cont_cs(k[OT_SLID]);
     uint32_t rq8 = ot_body_res_q8 != 0xffffffffu ? ot_body_res_q8 : (uint32_t)k[OT_RES] << 8;
@@ -217,13 +265,19 @@ void ot_params_cont_q8(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
     c->sq = k[OT_WAVE] ? 1 : 0;
     c->w1b = c->w1; c->w2b = c->w2; c->w3b = c->w3; c->scb = c->sc;     /* (the lite voice's words before ot_params_lite_pitch) */
 }
+#endif
 
 void ot_params_cont_memo(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_cont *c, struct ot_memo *m) {
     if (m->k_cs != MKEY(k[OT_SLID])) { m->cs = cont_cs(k[OT_SLID]); m->k_cs = MKEY(k[OT_SLID]); }
     c->cs = m->cs;
     uint32_t rq8 = ot_body_res_q8 != 0xffffffffu ? ot_body_res_q8 : (uint32_t)k[OT_RES] << 8;
+#ifdef OT303_BASE_RUNTIME
+    if (m->k_res != MKEY(rq8)) { m->rs0 = cont_rs0(rq8); m->ringd = cont_ringd(rq8); m->k_res = MKEY(rq8); m->k_cut = 0; }
+    cont_cut_m(k, cut_q8, env_q8, m, c);
+#else
     if (m->k_res != MKEY(rq8)) { m->rs0 = cont_rs0(rq8); m->ringd = cont_ringd(rq8); m->k_res = MKEY(rq8); }
     cont_cut(k, cut_q8, env_q8, m->rs0, m->ringd, c);
+#endif
     c->gd8 = (k[OT_VOL] & 127) > 64 ? OT_GD8[(k[OT_VOL] & 127) - 65] : 0;
     if (m->k_rc1 != MKEY(k[OT_RES])) { cont_rc1(k[OT_RES], &m->rc1b, &m->rc1); m->k_rc1 = MKEY(k[OT_RES]); }
     c->rc1b = m->rc1b; c->rc1 = m->rc1;

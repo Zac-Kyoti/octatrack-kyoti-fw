@@ -74,7 +74,8 @@ int main(int argc, char **argv) {
             ot_record(rec, &vv[t], k, ev, gl, s->cut, s->env);
             mix(rec, sizeof rec);
 
-            mix(&vv[t], offsetof(struct ot_voice, m) + sizeof(struct ot_memo));
+            /* the voice to the memo's note words: a cache after them (the base form's k_cut ..) is derived, not compared */
+            mix(&vv[t], offsetof(struct ot_voice, m) + offsetof(struct ot_memo, note) + sizeof vv[t].m.note);
             if (!((f * 2 + t + 1) & ((1ul << 20) - 1))) printf("%lu %016llx\n", f, (unsigned long long)h);
         }
     printf("final %016llx\n", (unsigned long long)h);
