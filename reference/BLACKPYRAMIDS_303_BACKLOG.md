@@ -162,8 +162,10 @@ author decides by ear (A/B pack, at most 10 comparisons).
       fit 32 bits: 3,216 instructions, 303 code lines (269 before), cont_cut 1,698 -> 2,906 bytes; __muldi3 is ~47 a
       call and the operand checks cost more. Every word cont_cut makes follows CUT, so nothing is reused while it moves.
       No cheap bit-exact gain known for a moving CUT; parked (an ENV-only move: backlog 58, not small after all). The
-      clicks under hard playing (twin-3299w, 13 waits = 13 clicks) come when both BPs take this path together: T1 swept
-      alone gave 0 waits on every twin, square at rest costs nothing on the ColdFire. The next target;
+      clicks (waits = clicks 1:1, twin-3299w): ~1-1.5 a minute untouched, 13 in 2 min with one BP press-swept hard (both
+      at once cannot be swept by hand); square at rest costs nothing on the ColdFire. A wait follows a long frame (guard
+      max ~120-125 %), likely a note frame (each BP's render peaks 35-40 %); NEXT: find which frames run long, then cut
+      the peak (notes; notes during a sweep), not the mean;
     - every frame pays ~3.4 % in sections that do little (entry, cursor + knobs, events, glides, words): cold code and
       data, not instructions;
     - one BP against two: T1's slot the same (14 %), the frame interrupt 82.5 -> 70.2 %: no cache fight between them.
