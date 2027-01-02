@@ -183,6 +183,13 @@ author decides by ear (A/B pack, at most 10 comparisons).
     Audio playing, the note + knob path forced); map which task's stack sits above 0x460d59d4 (0x460d5de4?); if thin,
     cut BP's depth (ot_record's 260-byte frame, the pitch path's chain) and tell Jannik (base / USB Audio margin).
     Also: untimed twins had 0 waits in 90 s where timed ones had ~3/min: the profiling tips borderline frames.
+    Every form (GCC call graph, deepest path from ot_render_full, __muldi3 24 assumed): card lite (KYOTI / standalone)
+    644 B, octabam MC client 644, heavy 612, Modwerk base form 668; the stock task stacks (create 0x400005fc):
+    0x800 for the UI tick task (0x460d51d4), 0x4005593c (0x460d4780, p4) and 0x4001ee30 (0x460bc42c, p5); 0x1000 for
+    0x40005540; 0x2000-0x4000 for the rest (timestretch 0x4610555c). Modwerk adds the lease (32 B struct + Begin/End),
+    the guard and its hooks: the least margin. Measure every form: Modwerk twins by USB mem reads of each stack's
+    untouched (zero) bottom after play (if the stacks start zeroed); KYOTI / octabam need a diagnostic build that
+    reports the same marks (card or screen).
 58. **Modwerk form: the ENV-only memo** (2027-01-01, WIP in bp-mc, base form only: params.c cont_cut_m). A slide trig
     makes the OS glide the step's locks across the step, so T1's ENV lock moved every frame for one step in five (v-idle:
     ~19 % of T1's frames at ~19-23 % of a frame, as under a CUT sweep). ENV moves only cont_cut's cutoff base and env
