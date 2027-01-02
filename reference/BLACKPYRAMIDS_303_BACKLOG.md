@@ -200,6 +200,17 @@ author decides by ear (A/B pack, at most 10 comparisons).
     48,676 -> 48,464 B. tools/ot303/stack_probe.py (ot_emu, the standalone card form, 16,000 frames): BP adds 148-160 B at
     the deepest points reached, >= 1,252 B free on every 2 KB stack (UI tick 796 of 2,048). Unit check prepared:
     modwerk-bp-test RUNBOOK "the stack margin" (twins 3299y / 3299z, prof-lease/stack-read.py).
+60. **The clicks: T5's note frame, its words worked out ahead** (2027-01-01 night, a plan; after 59's unit check). The
+    twin-3299x frame log: every wait but one was T5's BP note (24.5 % of a frame, starting ~81 % in) on the one frame a
+    pattern pass where stock alone is ~97 %, ending at 120-124 % (a wait from ~122 %). ot_emu (the trace's frame stamps,
+    verify_ot303's scene): ot_note queues each note 440 frames (a step) before its trig, the frame after the previous
+    trig. A note's frame on the ColdFire (fnprof_note.py): 1,479 instructions / 238 code lines with its pitch and note
+    words memoized, 2,209 / 252 with a new pitch: ~730 instructions (~2-4 % of a frame on the unit) could move to the
+    queue frame. Plan (base form, bit-exact by construction): at ot_note, the step's predicted knobs (its PTCH / ACC
+    locks or the Part's, the taper as record.c) fill a SECOND memo slot (pitch words, inc, note words); at the trig the
+    memo lookups try both slots; a wrong prediction (an LFO on PTCH, a transpose, a live note) only misses. Needs: a
+    check that drives the step handler (steady_check drives ot_record only), stack cost 0 on the trig path (the slot is
+    in the voice), the unit's frame log to confirm. Not the code lines: a note's frame still touches ~240 lines.
 58. **Modwerk form: the ENV-only memo** (2027-01-01, WIP in bp-mc, base form only: params.c cont_cut_m). A slide trig
     makes the OS glide the step's locks across the step, so T1's ENV lock moved every frame for one step in five (v-idle:
     ~19 % of T1's frames at ~19-23 % of a frame, as under a CUT sweep). ENV moves only cont_cut's cutoff base and env
