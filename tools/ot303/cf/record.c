@@ -111,7 +111,11 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     const struct ot_cont *c = &v->c;
     ot_w sc_out, gd8_out;
     int64_t lw;
+#ifdef OT303_BASE_RUNTIME
+    static struct ot_note n;                         /* (static: the frame interrupt's stack, backlog 59; never nested) */
+#else
     struct ot_note n;
+#endif
     uint8_t k[12];
 #if OT_STEADY
     /* the steady frame: no event, the same knobs, CUT and ENV as the last frame, and the voice settled after it (the
@@ -299,16 +303,23 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
     v->lw = (int32_t)lw;                             /* (the sweep's word, for the steady frame) */
     }
 #endif
-    const ot_w cw[14] = {c->cs, c->es8, v->rs, v->bg, sc_out, c->sq, c->w1, c->w1, c->w2, c->w3, c->rc1, gd8_out, (ot_w)lw, v->ag_8};
-    rec[0] = 0x33030000u | (++v->seq & 0xffffu);
 #ifdef OT303_BASE_RUNTIME
-    for (unsigned i = 0; i < 14; ++i) rec[2 + i] = pk(cw[i]);
+    rec[0] = 0x33030000u | (++v->seq & 0xffffu);
+    {   /* the control words, as the card forms' cw below, from a static array (not 56 bytes on the frame interrupt's
+         * stack, backlog 59; written one by one, they took 29 more code lines on a note's frame) */
+        static ot_w cw[14];
+        cw[0] = c->cs; cw[1] = c->es8; cw[2] = v->rs; cw[3] = v->bg; cw[4] = sc_out; cw[5] = c->sq; cw[6] = c->w1;
+        cw[7] = c->w1; cw[8] = c->w2; cw[9] = c->w3; cw[10] = c->rc1; cw[11] = gd8_out; cw[12] = (ot_w)lw; cw[13] = v->ag_8;
+        for (unsigned i = 0; i < 14; ++i) rec[2 + i] = pk(cw[i]);
+    }
     if (__builtin_expect((ev | v->nrep | v->orep) != 0, 0)) rec_events(rec, v, ev, &n, gl);
     else {                                          /* (the common frame: no event, no repeat) */
         rec[1] = 0x09090000u;
         for (unsigned i = 0; i < 11; ++i) rec[16 + i] = 0;
     }
 #else
+    const ot_w cw[14] = {c->cs, c->es8, v->rs, v->bg, sc_out, c->sq, c->w1, c->w1, c->w2, c->w3, c->rc1, gd8_out, (ot_w)lw, v->ag_8};
+    rec[0] = 0x33030000u | (++v->seq & 0xffffu);
     rec[1] = 0x09090000u | (ev & 7u);              /* (a release, OT_EV_FREE, is control.c's own record) */
     for (unsigned i = 0; i < 14; ++i) rec[2 + i] = pk(cw[i]);
     if (ev & OT_EV_NOTE) {

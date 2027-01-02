@@ -215,9 +215,8 @@ static void cont_cut(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, int6
 /* cont_cut with its CUT half memoized (the Modwerk base form): ENV moves only the cutoff base and the env amount (an ENV
  * turn, an LFO on ENV, an ENV lock under a slide trig, which the OS glides across the step); the resonance through the
  * ring law, the gains and the level follow CUT, RES and VOL alone. The same words as cont_cut (tools/ot303/steady_check.sh). */
-static void cont_cut_m(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, struct ot_memo *m, struct ot_cont *c) {
-    const uint32_t key = MKEY((uint32_t)cut_q8 | (uint32_t)(k[OT_VOL] & 127) << 16 | (uint32_t)(k[OT_RES] & 127) << 23);
-    if (m->k_cut != key) {
+static void __attribute__((noinline)) cut_half(const uint8_t k[12], unsigned cut_q8, struct ot_memo *m) {
+    {
         int64_t fc = (((uint32_t)cut_q8 << 16) + 63) / 127;
         m->cc = OT_A0 + ((OT_A1 * fc) >> 24);
         m->off = ((OT_OF * m->cc) >> 28) + OT_OC;
@@ -243,8 +242,11 @@ static void cont_cut_m(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, st
             if ((k[OT_VOL] & 127) > 64) sc = clamp24(((int64_t)sc * OT_DRIVE_Q20[(k[OT_VOL] & 127) - 65]) >> 20);
         }
         m->sc = sc;
-        m->k_cut = key;
     }
+}
+/* (cut_half and cont_cut_m are called one after the other, out of line: the frame interrupt's deepest stack path
+ * stays within cont_cut's, backlog 59) */
+static void __attribute__((noinline)) cont_cut_m(unsigned env_q8, const struct ot_memo *m, struct ot_cont *c) {
     int64_t e = (((uint32_t)env_q8 << 16) + 63) / 127;
     int64_t slo = ((OT_SLOF * e) >> 24) + OT_SLOC, shi = ((OT_SHIF * e) >> 24) + OT_SHIC;
     int64_t sc = slo + (((shi - slo) * m->cc) >> 28);
@@ -273,7 +275,11 @@ void ot_params_cont_memo(const uint8_t k[12], unsigned cut_q8, unsigned env_q8, 
     uint32_t rq8 = ot_body_res_q8 != 0xffffffffu ? ot_body_res_q8 : (uint32_t)k[OT_RES] << 8;
 #ifdef OT303_BASE_RUNTIME
     if (m->k_res != MKEY(rq8)) { m->rs0 = cont_rs0(rq8); m->ringd = cont_ringd(rq8); m->k_res = MKEY(rq8); m->k_cut = 0; }
-    cont_cut_m(k, cut_q8, env_q8, m, c);
+    {
+        const uint32_t key = MKEY((uint32_t)cut_q8 | (uint32_t)(k[OT_VOL] & 127) << 16 | (uint32_t)(k[OT_RES] & 127) << 23);
+        if (m->k_cut != key) { cut_half(k, cut_q8, m); m->k_cut = key; }
+    }
+    cont_cut_m(env_q8, m, c);
 #else
     if (m->k_res != MKEY(rq8)) { m->rs0 = cont_rs0(rq8); m->ringd = cont_ringd(rq8); m->k_res = MKEY(rq8); }
     cont_cut(k, cut_q8, env_q8, m->rs0, m->ringd, c);

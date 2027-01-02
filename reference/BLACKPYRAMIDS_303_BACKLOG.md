@@ -190,6 +190,16 @@ author decides by ear (A/B pack, at most 10 comparisons).
     the guard and its hooks: the least margin. Measure every form: Modwerk twins by USB mem reads of each stack's
     untouched (zero) bottom after play (if the stacks start zeroed); KYOTI / octabam need a diagnostic build that
     reports the same marks (card or screen).
+    DONE offline 2027-01-01 night: (1) the ENV-only memo had made the base form 40 B deeper (628 -> 668: cont_cut_m
+    inlined into ot_params_cont_memo); its two halves are now out of line and called one after the other (cut_half,
+    cont_cut_m): 612. (2) ot_record's note words (struct ot_note) and control words (cw[14]) are static in the base form
+    (never nested: the frame interrupt only): ot_record 260 -> 164 B, the deepest path 516 B (-152 B, -23 %; now via
+    the pitch path). Cost: +8 code lines and +8 instructions a still frame, +8 lines / +22 instructions a note's frame
+    (writing the 14 words one by one instead cost 29 lines: not taken). Bit-exact: steady_check.sh 50M x 8 IDENTICAL,
+    the whole renderer 20,000 frames, settle_prof; the card forms' objects byte-identical (5 flag sets); runtime
+    48,676 -> 48,464 B. tools/ot303/stack_probe.py (ot_emu, the standalone card form, 16,000 frames): BP adds 148-160 B at
+    the deepest points reached, >= 1,252 B free on every 2 KB stack (UI tick 796 of 2,048). Unit check prepared:
+    modwerk-bp-test RUNBOOK "the stack margin" (twins 3299y / 3299z, prof-lease/stack-read.py).
 58. **Modwerk form: the ENV-only memo** (2027-01-01, WIP in bp-mc, base form only: params.c cont_cut_m). A slide trig
     makes the OS glide the step's locks across the step, so T1's ENV lock moved every frame for one step in five (v-idle:
     ~19 % of T1's frames at ~19-23 % of a frame, as under a CUT sweep). ENV moves only cont_cut's cutoff base and env
