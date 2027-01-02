@@ -171,6 +171,18 @@ author decides by ear (A/B pack, at most 10 comparisons).
     - one BP against two: T1's slot the same (14 %), the frame interrupt 82.5 -> 70.2 %: no cache fight between them.
     - T1 had an LFO on CUT in every two-BP session before 2027-01-01 (the owner found it): those CPU and drop numbers
       are the LFO case.
+59. **Modwerk form: interrupt-time stack margin (URGENT, before more savings)** (2027-01-01 night, RESULTS.md in
+    modwerk-bp-test/unit-0101). The profiling twins (3299w: the timed lease adapter; 3299x: + the frame log) crashed
+    twice with USB Audio 3c3c996d, ~35 s into a USB take: the stock UI tick task (stack 0x460d51d4+0x800, TCB
+    0x460d59d4) resumed at a bad PC (records 2 and 3: PC 0x40056f10 mid-instruction, then PC 0). Untimed 3299t (old
+    runtime) and 3299y (new runtime 66ab2087) + USB Audio: 90 s clean each, 0 waits. Guess, not proven: the frame
+    interrupt runs on the interrupted task's stack, and BP's deepest path is ~650-700 bytes (GCC -fstack-usage, base
+    form: ot_render_full 160, ot_record 260, lite_pitch_memo 44, pitch_words 72, exp2q 72, + __muldi3 and returns) on top
+    of the lease, the base and stock; the profiling's few tens of bytes tipped it, so the production margin may be tens
+    of bytes. NEXT: measure it (a twin that paints the task stacks and reports each one's deepest use with BP + USB
+    Audio playing, the note + knob path forced); map which task's stack sits above 0x460d59d4 (0x460d5de4?); if thin,
+    cut BP's depth (ot_record's 260-byte frame, the pitch path's chain) and tell Jannik (base / USB Audio margin).
+    Also: untimed twins had 0 waits in 90 s where timed ones had ~3/min: the profiling tips borderline frames.
 58. **Modwerk form: the ENV-only memo** (2027-01-01, WIP in bp-mc, base form only: params.c cont_cut_m). A slide trig
     makes the OS glide the step's locks across the step, so T1's ENV lock moved every frame for one step in five (v-idle:
     ~19 % of T1's frames at ~19-23 % of a frame, as under a CUT sweep). ENV moves only cont_cut's cutoff base and env
