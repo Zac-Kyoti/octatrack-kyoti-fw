@@ -59,7 +59,9 @@ static int64_t __attribute__((noinline)) m64_any(int64_t a, int64_t b) {   /* on
     uint64_t p = (uint64_t)(hh + (lh >> 16) + (hl >> 16) + (mid >> 16)) << 32 | (uint32_t)((ll & 0xffffu) | mid << 16);
     return (a < 0) != (b < 0) ? -(int64_t)p : (int64_t)p;
 }
-/* the sweep's operands fit in 32 bits (the decay, the capacitor and both paths' octaves); any other takes m64_any */
+/* the sweep's operands fit in 32 bits (the decay, the capacitor and both paths' octaves); any other takes m64_any.
+ * (An unsigned m32 beside it, 2027-01-01: inline, a settling frame 790 instructions but 124 code lines against 92; one
+ * copy, 906 and 101. Both dearer in code lines, which the MKI pays for more than instructions: not taken.) */
 static inline int64_t m64(int64_t a, int64_t b) {
     return __builtin_expect(a == (int32_t)a && b == (int32_t)b, 1) ? m32((int32_t)a, (int32_t)b) : m64_any(a, b);
 }
@@ -116,20 +118,30 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
      * eased words at their targets, the level and the drive settled, no accent charge, the capacitor still: empty, or
      * the few counts an accent leaves, which its discharge no longer moves). The full path below would then change
      * nothing but the gate's countdown and send the words it sent last frame; this sends them without working them out
-     * again. The same record and the same voice, every frame (tools/ot303/steady_check.sh). */
-    unsigned still = 0;
-    if (!ev && !v->wmeg) {                               /* (a note's or an accent's frame: no bookkeeping) */
+     * again. The same record and the same voice, every frame (tools/ot303/steady_check.sh).
+     * The settling frame: the same inputs and the words settled, but an accent still decaying or its capacitor still
+     * draining (after every accented note, for seconds). The knobs' tapers, the words they make and the level's path
+     * would come out as last frame's, so only the accent sweep runs. kin_ok: 0 the last frame not quiet (a note, no
+     * voice yet), 1 quiet with no accent charge (the steady frame's condition), 2 quiet with one. */
+    unsigned still = 0, settle = 0;
+    if (!ev) {                                           /* (a note's frame: no bookkeeping) */
         const ot_u32a *kw = (const ot_u32a *)k_in;      /* (4-aligned: control.c) */
         const uint32_t k0 = kw[0], k1 = kw[1], k2 = kw[2];
-        still = v->kin_ok && k0 == v->kin[0] && k1 == v->kin[1] && k2 == v->kin[2] && cut_q8 == v->cut_in
-             && env_q8 == v->env_in && v->wcap == v->wcap_was && v->rs == c->rs && v->bg == c->bg && v->ag_8 == c->ag_8
+        settle = v->kin_ok && k0 == v->kin[0] && k1 == v->kin[1] && k2 == v->kin[2] && cut_q8 == v->cut_in
+             && env_q8 == v->env_in && v->rs == c->rs && v->bg == c->bg && v->ag_8 == c->ag_8
              && v->sc == c->sc && v->sco == v->sc && v->split == 1u << 16 && v->drv != 3 && (v->drv == 1) == (c->gd8 != 0);
-        v->kin[0] = k0; v->kin[1] = k1; v->kin[2] = k2; v->cut_in = cut_q8; v->env_in = env_q8; v->kin_ok = v->have != 0;
+        still = settle && v->kin_ok == 1 && !v->wmeg && v->wcap == v->wcap_was;
+        v->kin[0] = k0; v->kin[1] = k1; v->kin[2] = k2; v->cut_in = cut_q8; v->env_in = env_q8;
+        v->kin_ok = v->have != 0 ? (v->wmeg ? 2u : 1u) : 0u;
         v->wcap_was = v->wcap;                           /* (did this frame move it) */
     } else v->kin_ok = 0;                                /* the next quiet frame works them out again */
+    __asm__("" : "+r"(still), "+r"(settle));            /* (opaque: threading them duplicated the sweep, +816 bytes) */
     if (still) {
         sc_out = v->sc; gd8_out = v->drv == 1 ? c->gd8 : 0; lw = v->lw;
         if (v->wgl != 0x7fffffff) v->wgl = v->wgl > 16 ? v->wgl - 16 : 0;
+    } else {
+    if (settle) {                                        /* the settling frame: last frame's words and level */
+        sc_out = v->sc; gd8_out = v->drv == 1 ? c->gd8 : 0;
     } else {
 #endif
     /* body: the RES knob through its taper (evenly spaced by the resonance's boost); params.c reads the 8.8 value, and
@@ -242,6 +254,9 @@ void ot_record(volatile uint32_t *rec, struct ot_voice *v, const uint8_t k_in[12
         }
         v->sco = sc_out;
     }
+#if OT_STEADY
+    }                                                    /* (the settling frame's skip ends) */
+#endif
     /* body: the 303's accent sweep capacitor (Whittle; service notes D24 / R46 / VR4b / C13), a frame at a time: it
      * charges from the accent envelope only above ACCENT's threshold, charge and discharge by RES, and moves the
      * cutoff by the direct path (1 - RES) and the capacitor path (RES) */

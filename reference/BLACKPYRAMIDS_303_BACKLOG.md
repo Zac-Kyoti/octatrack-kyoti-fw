@@ -111,7 +111,7 @@ author decides by ear (A/B pack, at most 10 comparisons).
     - the idle sweep (no accent charge, the capacitor empty or holding the counts an accent leaves): the card forms run
       the whole sweep every frame, after the first accent for good (backlog 52's finding);
     - the accent envelope's decay skipped at 0;
-    - the steady frame (backlog 52);
+    - the steady frame (backlog 52), and the settling frame (backlog 56);
     - the Y-table chunk copy (the base form sends none, ~3 % of a frame on an MKI): the card forms copy a chunk every
       frame forever; streaming only until the DSP holds the tables needs a sign of a DSP restart or reload (research).
     Expect less than in Modwerk where the card form's frame is warmer (no lease); measure before and after.
@@ -142,6 +142,30 @@ author decides by ear (A/B pack, at most 10 comparisons).
     -6 code lines, accent tails -7, note frames +5 (+34 instructions). DSP +0.6 cycles a sample, 1004 words (952).
     **Card forms (rule 53):** check whether KYOTI / octabam ever skip a DSP frame (octabam's FRAME GUARD holds the
     late frame); if they do, the same hold and note repeat carry over.
+56. **Modwerk form: the settling frame** (2027-01-01, WIP in bp-mc, base form only: record.c OT_STEADY). The unit
+    (twin-3299q, sections timed, the owner's project: two BPs, T1 five steps with a slide, a tie, one step locking
+    PTCH / ENV / ACC): 69 % of BP frames untouched were "worked" (no note, not steady) at 8.5 % of a frame against the
+    steady frame's 4.3 %: the tapers and parameters 2.7 %, the ease 0.5 %, the sweep 1.8 %. After every accented note the
+    accent envelope decays ~1.4 s and the capacitor drains seconds more, so a loop with an accent never reaches the
+    steady frame. Now a frame with the same inputs and the words settled skips the tapers, the parameters, the ease and
+    the level's path, and runs the sweep alone (kin_ok 2: quiet with an accent charge). ColdFire (out/cfprof/diff,
+    settle_prof.py, five steps, an accent a loop): a settling frame 1,143 -> 946 instructions, 112 -> 92 code lines;
+    ot_record 3,686 -> 3,830 bytes (an empty asm keeps jump threading from duplicating the sweep: +816 without it).
+    Proof: steady_check.sh, the whole renderer 20,000 frames, the card forms' .text unchanged. Tried and not taken: an
+    unsigned m32 (inline 790 instructions but 124 lines; one copy 906 / 101). NEXT: MKI twin-3299v (the timed adapter,
+    as 3299p) against today's n-idle / n-knob readings.
+57. **Where BP's frame goes on the unit** (2027-01-01, twins 3299p / 3299q, unit-0101/RESULTS.md in modwerk-bp-test):
+    - the lease: Begin + End 4-5 % of a frame per BP per frame (T1 5.3, T5 4.1 with #3312's trust): the base's;
+    - a moving CUT (LFO or press-sweep) puts T1's render at ~15 % (7.9 untouched): the cont memo, cont_cut's 21
+      __muldi3 (989 of a knob frame's 2,926 instructions). Tried 2027-01-01: its products through m32 when the operands
+      fit 32 bits: 3,216 instructions, 303 code lines (269 before), cont_cut 1,698 -> 2,906 bytes; __muldi3 is ~47 a
+      call and the operand checks cost more. Every word cont_cut makes follows CUT, so nothing is reused while it moves.
+      No cheap bit-exact gain known; parked (an ENV-only move could skip the CUT-only words: small);
+    - every frame pays ~3.4 % in sections that do little (entry, cursor + knobs, events, glides, words): cold code and
+      data, not instructions;
+    - one BP against two: T1's slot the same (14 %), the frame interrupt 82.5 -> 70.2 %: no cache fight between them.
+    - T1 had an LFO on CUT in every two-BP session before 2027-01-01 (the owner found it): those CPU and drop numbers
+      are the LFO case.
 
 36. **verify_ot303's DARK REV check fails on the current final too** (found 2026-12-09): core 1's fourth track runs
    3,276-3,299 instructions against stock's 3,252-3,276 in the last-8 window (it jitters in stock itself); every other

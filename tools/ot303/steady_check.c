@@ -26,7 +26,7 @@ static uint8_t knobv(void) { return chance(50000) ? (uint8_t)rnd() : (uint8_t)(r
 int main(int argc, char **argv) {
     unsigned long frames = argc > 1 ? strtoul(argv[1], 0, 0) : 1ul << 24;
     if (argc > 2) rs ^= strtoull(argv[2], 0, 0);
-    unsigned long fast = 0, events = 0;
+    unsigned long fast = 0, settling = 0, events = 0;
     for (int t = 0; t < 2; ++t) { for (int i = 0; i < 12; ++i) st[t].k[i] = knobv(); st[t].cut = rnd() % 0x7f01u; st[t].env = rnd() % 0x7f01u; }
     for (unsigned long f = 0; f < frames; ++f)
         for (int t = 0; t < 2; ++t) {
@@ -61,10 +61,12 @@ int main(int argc, char **argv) {
 #ifdef COUNT_STEADY
             {   /* the fast path's own test, from outside: counted, not used */
                 const struct ot_voice *v = &vv[t]; const struct ot_cont *c = &v->c; uint32_t kw[3]; memcpy(kw, k, 12);
-                fast += !ev && !v->wmeg && v->kin_ok && kw[0] == v->kin[0] && kw[1] == v->kin[1] && kw[2] == v->kin[2]
-                     && s->cut == v->cut_in && s->env == v->env_in && v->wcap == v->wcap_was && v->rs == c->rs && v->bg == c->bg
+                const int set = !ev && v->kin_ok && kw[0] == v->kin[0] && kw[1] == v->kin[1] && kw[2] == v->kin[2]
+                     && s->cut == v->cut_in && s->env == v->env_in && v->rs == c->rs && v->bg == c->bg
                      && v->ag_8 == c->ag_8 && v->sc == c->sc && v->sco == v->sc && v->split == 1u << 16 && v->drv != 3
                      && (v->drv == 1) == (c->gd8 != 0);
+                const int fst = set && v->kin_ok == 1 && !v->wmeg && v->wcap == v->wcap_was;
+                fast += fst; settling += set && !fst;
             }
 #endif
             uint32_t rec[29];
@@ -76,6 +78,7 @@ int main(int argc, char **argv) {
             if (!((f * 2 + t + 1) & ((1ul << 20) - 1))) printf("%lu %016llx\n", f, (unsigned long long)h);
         }
     printf("final %016llx\n", (unsigned long long)h);
-    fprintf(stderr, "frames %lu x2, notes %lu, steady-path calls %lu (%.1f %%)\n", frames, events, fast, 100.0 * fast / (2.0 * frames));
+    fprintf(stderr, "frames %lu x2, notes %lu, steady-path calls %lu (%.1f %%), settling %lu (%.1f %%)\n", frames, events, fast,
+            100.0 * fast / (2.0 * frames), settling, 100.0 * settling / (2.0 * frames));
     return 0;
 }
